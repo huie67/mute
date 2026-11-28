@@ -95,7 +95,9 @@
         // getDisplayMedia должен вызываться синхронно, пока действует «жест пользователя».
         navigator.mediaDevices.getDisplayMedia({
             video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps } },
-            audio: wantAudio
+            audio: wantAudio,
+            // Подсказка: предлагать системный звук вместе с экраном (Chrome 105+, неизвестное игнорируется).
+            systemAudio: wantAudio ? 'include' : 'exclude'
         }).then((s) => {
             const at = s.getAudioTracks()[0];
             emit('capture-info', {
