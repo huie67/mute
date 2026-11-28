@@ -95,10 +95,7 @@
         // getDisplayMedia должен вызываться синхронно, пока действует «жест пользователя».
         navigator.mediaDevices.getDisplayMedia({
             video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps } },
-            audio: wantAudio,
-            // Новые версии Chromium (141+) умеют отдавать звук именно выбранного окна.
-            // Старые версии неизвестный параметр просто игнорируют.
-            windowAudio: wantAudio ? 'window' : 'exclude'
+            audio: wantAudio
         }).then((s) => {
             console.log('[capture-helper] треки: видео', s.getVideoTracks().length,
                 ', звук', s.getAudioTracks().length);
