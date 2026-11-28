@@ -6881,11 +6881,6 @@ async function openDesktopSourcePicker(opts) {
     close.addEventListener('click', closeModal);
 
     const tiles = [];
-    // Экраны целиком показываем из основного окна (там работает restrictOwnAudio: звук самого Mute
-    // не попадает в демку), поэтому отдельные «Screen N» из списка убираем и ставим одну плитку.
-    const MAIN_SCREEN = '__MAIN_SCREEN__';
-    sources = sources.filter(([, m]) => m !== 'Entire screen' && !/^Screen \d+$/.test(m));
-    sources.unshift(['Экран целиком (без звука Mute)', MAIN_SCREEN]);
     sources.forEach(([label, match]) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -6908,11 +6903,10 @@ async function openDesktopSourcePicker(opts) {
         b.append(prev, cap);
         b.addEventListener('click', () => {
             closeModal();
-            if (match === MAIN_SCREEN) startMainScreenCapture(opts);
-            else startDesktopCapture(match, opts);
+            startDesktopCapture(match, opts);
         });
         grid.appendChild(b);
-        tiles.push({ match: match === MAIN_SCREEN ? 'Entire screen' : match, prev, img });
+        tiles.push({ match, prev, img });
     });
 
     card.append(head, grid);
@@ -6932,43 +6926,12 @@ async function openDesktopSourcePicker(opts) {
                 t.img.style.display = 'block';
                 t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = '');
             } catch (e) {
+                console.warn('[capture] capture_thumbnail:', t.match, e);
                 t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = 'нет превью');
             }
         }
     };
     worker(); worker(); worker();
-}
-
-// Показ экрана прямо из основного окна: окно выбора экрана рисует сам WebView2, зато
-// restrictOwnAudio убирает из захваченного системного звука всё, что играет в самом Mute.
-async function startMainScreenCapture(opts) {
-    opts = opts || {};
-    const preset = opts.preset || VIDEO_QUALITY_PRESETS['720p30'];
-    const video = {
-        width: { ideal: preset.width },
-        height: { ideal: preset.height },
-        frameRate: { ideal: preset.frameRate },
-        displaySurface: 'monitor'
-    };
-    let audio = false;
-    if (opts.withAudio !== false) {
-        audio = { restrictOwnAudio: true };
-        try {
-            const sup = navigator.mediaDevices.getSupportedConstraints();
-            console.log('[capture] restrictOwnAudio поддерживается:', !!sup.restrictOwnAudio);
-        } catch (e) {}
-    }
-    try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video, audio });
-        const vt = stream.getVideoTracks()[0];
-        if (vt && opts.priority && opts.priority !== 'auto') vt.contentHint = opts.priority;
-        const at = stream.getAudioTracks()[0];
-        if (at && at.getSettings) console.log('[capture] настройки звука:', at.getSettings());
-        startVideoStream(stream);
-    } catch (e) {
-        console.error('[capture]', e);
-        if (!/NotAllowed|AbortError/.test(String(e && e.name || e))) alert('Не удалось начать демонстрацию: ' + (e && e.message || e));
-    }
 }
 
 function startDesktopCapture(match, opts) {
