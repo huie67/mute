@@ -7005,6 +7005,13 @@ function startDesktopCapture(match, opts) {
                 if (!remoteSet) { pendingIce.push(ev.payload.c); return; }
                 try { await pc.addIceCandidate(ev.payload.c); } catch (e) {}
             }));
+            unlisten.push(await listen('capture-info', (ev) => {
+                if (ev.payload.sid !== sid) return;
+                console.log('[capture] пустышка получила:', ev.payload);
+                if (opts.withAudio !== false && !ev.payload.audio) {
+                    showToast('Звук не получен: источник отдал только видео (' + (ev.payload.surface || '?') + ')', 7000);
+                }
+            }));
             unlisten.push(await listen('capture-error', (ev) => {
                 if (ev.payload.sid === sid) fail(ev.payload.message);
             }));

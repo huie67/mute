@@ -97,8 +97,13 @@
             video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps } },
             audio: wantAudio
         }).then((s) => {
-            console.log('[capture-helper] треки: видео', s.getVideoTracks().length,
-                ', звук', s.getAudioTracks().length);
+            const at = s.getAudioTracks()[0];
+            emit('capture-info', {
+                video: s.getVideoTracks().length,
+                audio: s.getAudioTracks().length,
+                surface: (s.getVideoTracks()[0] && s.getVideoTracks()[0].getSettings().displaySurface) || '',
+                audioSettings: at ? at.getSettings() : null
+            });
             return run(s);
         }).catch((e) => {
             emit('capture-error', { message: (e && e.name ? e.name + ': ' : '') + (e && e.message || e) });
