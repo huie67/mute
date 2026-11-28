@@ -6861,7 +6861,7 @@ async function openDesktopSourcePicker(opts) {
     modal.style.display = 'flex';
     const card = document.createElement('div');
     card.className = 'modal-card fade-in';
-    card.style.cssText = 'width:480px;max-width:92vw;max-height:80vh;gap:12px;';
+    card.style.cssText = 'width:820px;max-width:94vw;max-height:84vh;gap:12px;';
     const head = document.createElement('div');
     head.className = 'modal-card-head';
     const h3 = document.createElement('h3');
@@ -6871,27 +6871,104 @@ async function openDesktopSourcePicker(opts) {
     close.className = 'settings-close';
     close.title = 'Закрыть';
     close.textContent = '✕';
-    close.addEventListener('click', () => modal.remove());
     head.append(h3, close);
-    const list = document.createElement('div');
-    list.style.cssText = 'display:flex;flex-direction:column;gap:6px;overflow-y:auto;';
+
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;overflow-y:auto;padding:2px;';
+
+    let closed = false;
+    const closeModal = () => { closed = true; modal.remove(); };
+    close.addEventListener('click', closeModal);
+
+    const tiles = [];
+    // Экраны целиком показываем из основного окна (там работает restrictOwnAudio: звук самого Mute
+    // не попадает в демку), поэтому отдельные «Screen N» из списка убираем и ставим одну плитку.
+    const MAIN_SCREEN = '__MAIN_SCREEN__';
+    sources = sources.filter(([, m]) => m !== 'Entire screen' && !/^Screen \d+$/.test(m));
+    sources.unshift(['Экран целиком (без звука Mute)', MAIN_SCREEN]);
     sources.forEach(([label, match]) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn-primary';
-        b.style.cssText = 'text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-        b.textContent = label;
         b.title = label;
+        b.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:6px;text-align:left;cursor:pointer;'
+            + 'background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-md);';
+        b.addEventListener('mouseenter', () => { b.style.background = 'var(--surface-hover)'; });
+        b.addEventListener('mouseleave', () => { b.style.background = 'var(--surface)'; });
+        const prev = document.createElement('div');
+        prev.style.cssText = 'aspect-ratio:16/9;width:100%;display:flex;align-items:center;justify-content:center;'
+            + 'background:var(--bg-sunken);border-radius:6px;overflow:hidden;color:var(--text-muted);font-size:12px;';
+        prev.textContent = '…';
+        const img = document.createElement('img');
+        img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:none;';
+        img.alt = '';
+        prev.appendChild(img);
+        const cap = document.createElement('div');
+        cap.textContent = label;
+        cap.style.cssText = 'font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        b.append(prev, cap);
         b.addEventListener('click', () => {
-            modal.remove();
-            startDesktopCapture(match, opts);
+            closeModal();
+            if (match === MAIN_SCREEN) startMainScreenCapture(opts);
+            else startDesktopCapture(match, opts);
         });
-        list.appendChild(b);
+        grid.appendChild(b);
+        tiles.push({ match: match === MAIN_SCREEN ? 'Entire screen' : match, prev, img });
     });
-    card.append(head, list);
+
+    card.append(head, grid);
     modal.appendChild(card);
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
     document.body.appendChild(modal);
+
+    // Миниатюры подгружаем по очереди (по 3 одновременно), чтобы окно выбора открылось сразу.
+    let next = 0;
+    const worker = async () => {
+        while (!closed && next < tiles.length) {
+            const t = tiles[next++];
+            try {
+                const url = await invoke('capture_thumbnail', { source: t.match });
+                if (closed) return;
+                t.img.src = url;
+                t.img.style.display = 'block';
+                t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = '');
+            } catch (e) {
+                t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = 'нет превью');
+            }
+        }
+    };
+    worker(); worker(); worker();
+}
+
+// Показ экрана прямо из основного окна: окно выбора экрана рисует сам WebView2, зато
+// restrictOwnAudio убирает из захваченного системного звука всё, что играет в самом Mute.
+async function startMainScreenCapture(opts) {
+    opts = opts || {};
+    const preset = opts.preset || VIDEO_QUALITY_PRESETS['720p30'];
+    const video = {
+        width: { ideal: preset.width },
+        height: { ideal: preset.height },
+        frameRate: { ideal: preset.frameRate },
+        displaySurface: 'monitor'
+    };
+    let audio = false;
+    if (opts.withAudio !== false) {
+        audio = { restrictOwnAudio: true };
+        try {
+            const sup = navigator.mediaDevices.getSupportedConstraints();
+            console.log('[capture] restrictOwnAudio поддерживается:', !!sup.restrictOwnAudio);
+        } catch (e) {}
+    }
+    try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video, audio });
+        const vt = stream.getVideoTracks()[0];
+        if (vt && opts.priority && opts.priority !== 'auto') vt.contentHint = opts.priority;
+        const at = stream.getAudioTracks()[0];
+        if (at && at.getSettings) console.log('[capture] настройки звука:', at.getSettings());
+        startVideoStream(stream);
+    } catch (e) {
+        console.error('[capture]', e);
+        if (!/NotAllowed|AbortError/.test(String(e && e.name || e))) alert('Не удалось начать демонстрацию: ' + (e && e.message || e));
+    }
 }
 
 function startDesktopCapture(match, opts) {
