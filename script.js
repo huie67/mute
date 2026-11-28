@@ -6633,6 +6633,12 @@ closeStreamModal.addEventListener('click', () => {
 
 shareScreenChoice.addEventListener('click', async () => {
     streamSelectModal.style.display = 'none';
+    // В десктопном клиенте (Tauri) вместо системного окна WebView2 показываем свой список источников.
+    // В обычном браузере остаётся стандартный getDisplayMedia.
+    if (isDesktopCaptureAvailable()) {
+        openDesktopSourcePicker();
+        return;
+    }
     try {
         // Разрешение/FPS берутся из настроек (от 720p30 до 4K30/2K60).
         const preset = getScreenQualityPreset();
@@ -6656,6 +6662,158 @@ shareCamChoice.addEventListener('click', async () => {
         startVideoStream(stream);
     } catch (e) { console.error(e); }
 });
+
+// ---------- Демонстрация в десктопном клиенте: свой выбор источника ----------
+// Rust (capture.rs) поднимает скрытое окно-пустышку, которое захватывает выбранное окно/экран
+// без системного диалога и отдаёт поток нам по локальному WebRTC (сигнализация — события Tauri).
+function isDesktopCaptureAvailable() {
+    return !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event);
+}
+
+async function openDesktopSourcePicker() {
+    const { invoke } = window.__TAURI__.core;
+    let sources = [];
+    try {
+        sources = await invoke('list_capture_sources');
+    } catch (e) {
+        console.error('list_capture_sources', e);
+        alert('Не удалось получить список окон: ' + e);
+        return;
+    }
+
+    const old = document.getElementById('desktop-source-modal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'desktop-source-modal';
+    modal.className = 'modal-overlay';
+    modal.style.display = 'flex';
+    const card = document.createElement('div');
+    card.className = 'modal-card fade-in';
+    card.style.cssText = 'width:480px;max-width:92vw;max-height:80vh;gap:12px;';
+    const head = document.createElement('div');
+    head.className = 'modal-card-head';
+    const h3 = document.createElement('h3');
+    h3.textContent = 'Что показывать?';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'settings-close';
+    close.title = 'Закрыть';
+    close.textContent = '✕';
+    close.addEventListener('click', () => modal.remove());
+    head.append(h3, close);
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:6px;overflow-y:auto;';
+    sources.forEach(([label, match]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-primary';
+        b.style.cssText = 'text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        b.textContent = label;
+        b.title = label;
+        b.addEventListener('click', () => {
+            modal.remove();
+            startDesktopCapture(match);
+        });
+        list.appendChild(b);
+    });
+    card.append(head, list);
+    modal.appendChild(card);
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+}
+
+function startDesktopCapture(match) {
+    const { invoke } = window.__TAURI__.core;
+    const { listen, emit } = window.__TAURI__.event;
+    const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const preset = getScreenQualityPreset();
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const stream = new MediaStream();
+    const unlisten = [];
+    const pendingIce = [];
+    let remoteSet = false;
+    let finished = false;
+    let timer = null;
+
+    const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        window.__muteCaptureCleanup = null;
+        unlisten.forEach(fn => { try { fn(); } catch (e) {} });
+        try { emit('capture-stop', { sid }); } catch (e) {}
+        try { pc.close(); } catch (e) {}
+        invoke('capture_helper_stop').catch(() => {});
+    };
+
+    return new Promise(async (resolve) => {
+        const fail = (msg) => {
+            cleanup();
+            console.error('[capture]', msg);
+            if (!/NotAllowed|AbortError/.test(String(msg))) alert('Не удалось начать демонстрацию: ' + msg);
+            resolve(false);
+        };
+
+        pc.ontrack = (e) => { stream.addTrack(e.track); };
+        pc.onicecandidate = (e) => {
+            if (e.candidate) emit('capture-ice-main', { sid, c: e.candidate.toJSON() });
+        };
+        pc.onconnectionstatechange = () => {
+            if (pc.connectionState === 'connected' && !finished && stream.getVideoTracks().length) {
+                clearTimeout(timer);
+                // Остановка из интерфейса вызовет это и закроет пустышку.
+                window.__muteCaptureCleanup = cleanup;
+                startVideoStream(stream);
+                resolve(true);
+            } else if ((pc.connectionState === 'failed' || pc.connectionState === 'closed') && !finished) {
+                // Соединение с пустышкой оборвалось уже во время показа — останавливаем демонстрацию.
+                const wasLive = activeVideoStream === stream;
+                cleanup();
+                if (wasLive) stopVideoStream();
+            }
+        };
+
+        try {
+            unlisten.push(await listen('capture-offer', async (ev) => {
+                if (ev.payload.sid !== sid || finished) return;
+                try {
+                    await pc.setRemoteDescription(ev.payload.sdp);
+                    remoteSet = true;
+                    while (pendingIce.length) await pc.addIceCandidate(pendingIce.shift());
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    emit('capture-answer', { sid, sdp: pc.localDescription.toJSON() });
+                } catch (e) { fail('offer: ' + (e && e.message || e)); }
+            }));
+            unlisten.push(await listen('capture-ice-helper', async (ev) => {
+                if (ev.payload.sid !== sid || finished) return;
+                if (!remoteSet) { pendingIce.push(ev.payload.c); return; }
+                try { await pc.addIceCandidate(ev.payload.c); } catch (e) {}
+            }));
+            unlisten.push(await listen('capture-error', (ev) => {
+                if (ev.payload.sid === sid) fail(ev.payload.message);
+            }));
+            unlisten.push(await listen('capture-ended', (ev) => {
+                if (ev.payload.sid !== sid) return;
+                // Закрыли показываемое окно (или выбранный источник пропал).
+                const wasLive = activeVideoStream === stream;
+                cleanup();
+                if (wasLive) stopVideoStream();
+                else resolve(false);
+            }));
+
+            timer = setTimeout(() => fail('таймаут: источник не ответил (проверьте выбранное окно)'), 15000);
+            await invoke('capture_helper_start', {
+                sid,
+                source: match,
+                width: preset.width,
+                height: preset.height,
+                fps: preset.frameRate,
+                audio: true
+            });
+        } catch (e) { fail(e && e.message || e); }
+    });
+}
 
 function startVideoStream(stream) {
     activeVideoStream = stream;
@@ -6723,6 +6881,8 @@ function showLocalVideo(stream) {
 }
 
 function stopVideoStream() {
+    // Если демонстрация шла через окно-пустышку десктопного клиента — закрываем и его.
+    if (typeof window.__muteCaptureCleanup === 'function') window.__muteCaptureCleanup();
     if (activeVideoStream) {
         activeVideoStream.getTracks().forEach(t => t.stop());
         activeVideoStream.getVideoTracks().forEach(t => {
