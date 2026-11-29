@@ -30,10 +30,90 @@
     function stopAll() {
         try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
         try { if (pc) pc.close(); } catch (e) {}
+        try { if (audioCtx) audioCtx.close(); } catch (e) {}
         pc = null; stream = null;
     }
 
+    // ---- Нативный звук от Rust (capture-audio): PCM f32, 48 кГц, 2 канала -> AudioWorklet -> дорожка ----
+    let audioCtx = null;
+    let audioNode = null;
+    let audioTrack = null;
+    let audioReady = Promise.resolve();
+
+    function setupAudio() {
+        const code = `
+        class P extends AudioWorkletProcessor {
+            constructor() {
+                super();
+                this.size = 48000;
+                this.buf = new Float32Array(this.size * 2);
+                this.r = 0; this.w = 0; this.n = 0;
+                this.port.onmessage = (e) => {
+                    const d = e.data, frames = d.length >> 1;
+                    for (let i = 0; i < frames; i++) {
+                        this.buf[this.w * 2] = d[i * 2];
+                        this.buf[this.w * 2 + 1] = d[i * 2 + 1];
+                        this.w = (this.w + 1) % this.size;
+                        if (this.n < this.size) this.n++; else this.r = (this.r + 1) % this.size;
+                    }
+                    // Не копим задержку: больше ~150 мс -> оставляем последние ~100 мс.
+                    if (this.n > 7200) {
+                        const drop = this.n - 4800;
+                        this.r = (this.r + drop) % this.size;
+                        this.n -= drop;
+                    }
+                };
+            }
+            process(inputs, outputs) {
+                const out = outputs[0], L = out[0], R = out[1] || out[0];
+                for (let i = 0; i < L.length; i++) {
+                    if (this.n > 0) {
+                        L[i] = this.buf[this.r * 2];
+                        R[i] = this.buf[this.r * 2 + 1];
+                        this.r = (this.r + 1) % this.size;
+                        this.n--;
+                    } else { L[i] = 0; R[i] = 0; }
+                }
+                return true;
+            }
+        }
+        registerProcessor('pcm-player', P);`;
+        audioReady = (async () => {
+            try {
+                audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+                const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+                await audioCtx.audioWorklet.addModule(url);
+                audioNode = new AudioWorkletNode(audioCtx, 'pcm-player', { numberOfInputs: 0, outputChannelCount: [2] });
+                const dest = audioCtx.createMediaStreamDestination();
+                audioNode.connect(dest);
+                audioTrack = dest.stream.getAudioTracks()[0] || null;
+                try { await audioCtx.resume(); } catch (e) {}
+            } catch (e) {
+                audioTrack = null;
+                emit('capture-error', { message: 'audio setup: ' + (e && e.message || e) });
+            }
+        })();
+    }
+
+    function b64ToF32(b64) {
+        const bin = atob(b64);
+        const buf = new ArrayBuffer(bin.length);
+        const u8 = new Uint8Array(buf);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return new Float32Array(buf, 0, bin.length >> 2);
+    }
+
+    if (wantAudio) {
+        setupAudio();
+        tauri.event.listen('capture-audio', (ev) => {
+            if (ev.payload.sid !== sid || !audioNode) return;
+            const f32 = b64ToF32(ev.payload.d);
+            audioNode.port.postMessage(f32, [f32.buffer]);
+        });
+    }
+
     async function run(s) {
+        await audioReady;
         stream = s;
         pc = new RTCPeerConnection({ iceServers: [] });
 
@@ -53,6 +133,8 @@
             const sender = pc.addTrack(t, s);
             if (t.kind === 'video') videoSender = sender;
         });
+        // Звук от Rust идёт отдельной дорожкой в тот же поток.
+        if (audioTrack) pc.addTrack(audioTrack, s);
 
         // Локальная петля: ограничивать битрейт нет смысла, иначе 2K60 развалится на блоки.
         // Реальное ограничение для собеседников ставит основное окно на своих соединениях.
@@ -95,16 +177,15 @@
         // getDisplayMedia должен вызываться синхронно, пока действует «жест пользователя».
         navigator.mediaDevices.getDisplayMedia({
             video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps } },
-            audio: wantAudio,
-            // Подсказка: предлагать системный звук вместе с экраном (Chrome 105+, неизвестное игнорируется).
-            systemAudio: wantAudio ? 'include' : 'exclude'
-        }).then((s) => {
-            const at = s.getAudioTracks()[0];
+            audio: false // звук приходит от Rust (capture-audio), Chromium при автовыборе его не отдаёт
+        }).then(async (s) => {
+            await audioReady;
             emit('capture-info', {
                 video: s.getVideoTracks().length,
-                audio: s.getAudioTracks().length,
+                audio: audioTrack ? 1 : 0,
+                native: true,
                 surface: (s.getVideoTracks()[0] && s.getVideoTracks()[0].getSettings().displaySurface) || '',
-                audioSettings: at ? at.getSettings() : null
+                audioSettings: null
             });
             return run(s);
         }).catch((e) => {
