@@ -6927,7 +6927,7 @@ async function openDesktopSourcePicker(opts) {
                 t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = '');
             } catch (e) {
                 console.warn('[capture] capture_thumbnail:', t.match, e);
-                t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = 'нет превью');
+                t.prev.firstChild.nodeType === 3 && (t.prev.firstChild.textContent = 'нет превью: ' + String((e && e.message) || e).slice(0, 90));
             }
         }
     };
@@ -7004,6 +7004,11 @@ function startDesktopCapture(match, opts) {
                 if (ev.payload.sid !== sid || finished) return;
                 if (!remoteSet) { pendingIce.push(ev.payload.c); return; }
                 try { await pc.addIceCandidate(ev.payload.c); } catch (e) {}
+            }));
+            unlisten.push(await listen('capture-audio-log', (ev) => {
+                if (ev.payload.sid !== sid) return;
+                console.log('[capture] звук:', ev.payload.msg);
+                showToast('Звук: ' + ev.payload.msg, 6000);
             }));
             unlisten.push(await listen('capture-info', (ev) => {
                 if (ev.payload.sid !== sid) return;
