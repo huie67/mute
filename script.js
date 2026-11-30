@@ -2705,7 +2705,14 @@ function playNotifySound(key, volume = 0.6, roomId = null) {
         const instance = base.cloneNode(true);
         instance.volume = volume;
         trackNotifyAudio(key, instance);
-        instance.play().catch(() => {});
+        const started = instance.play();
+        if (started && typeof started.catch === 'function') {
+            started.catch((err) => {
+                // Раньше ошибка глоталась молча — поэтому «иногда звука нет» было не отследить.
+                console.warn('[Звук] не удалось воспроизвести', key, err && err.name);
+                if (err && err.name === 'AbortError') setTimeout(() => { try { instance.play().catch(() => {}); } catch (e) {} }, 150);
+            });
+        }
         return instance;
     } catch (e) {
         console.warn('[Звук] Не удалось воспроизвести звук уведомления:', e);
@@ -2783,6 +2790,44 @@ function playCallstartSound(roomId) {
     if (callstartQuietInCall && isInCallWithSomeone()) return;
     // Это рингтон для того, кому уже звонят: вызывающий сам его не слышит.
     playNotifySound('callstart', getSoundVolume('callstart'), roomId);
+}
+
+// Исходящий звонок: когда вы сами зашли в пустой канал, вам играет мелодия ожидания, пока кто-нибудь
+// не зайдёт (или пока вы не выйдете, или не пройдёт минута). Если в канале уже кто-то есть, ничего не играет.
+// Мелодия — та же, что и «начало созвона», с теми же настройками громкости и отключения для канала.
+const outgoingRing = { armed: false, audio: null, timer: null };
+
+function outgoingRingStop() {
+    outgoingRing.armed = false;
+    if (outgoingRing.timer) { clearTimeout(outgoingRing.timer); outgoingRing.timer = null; }
+    if (outgoingRing.audio) {
+        try { outgoingRing.audio.pause(); outgoingRing.audio.currentTime = 0; } catch (e) {}
+        outgoingRing.audio = null;
+    }
+}
+
+function outgoingRingArm() {
+    outgoingRingStop();
+    outgoingRing.armed = true; // решение (играть или нет) принимаем по первому списку участников канала
+}
+
+function outgoingRingUpdate(othersCount) {
+    if (outgoingRing.armed) {
+        outgoingRing.armed = false;
+        if (othersCount === 0 && currentUser.room && isCallstartEnabledForChannel(currentUser.room)) {
+            try {
+                const a = getNotifyAudio('callstart').cloneNode(true);
+                a.loop = true;
+                a.volume = getSoundVolume('callstart');
+                trackNotifyAudio('callstart', a);
+                outgoingRing.audio = a;
+                a.play().catch((err) => console.warn('[Звук] исходящий звонок:', err && err.name));
+                outgoingRing.timer = setTimeout(outgoingRingStop, 60000);
+            } catch (e) { console.warn('[Звук] исходящий звонок:', e); }
+        }
+        return;
+    }
+    if (outgoingRing.audio && othersCount > 0) outgoingRingStop();
 }
 
 // ---------- UI настроек звука (громкость + свой файл) — общая логика для всех типов ----------
@@ -5255,8 +5300,8 @@ function connectToSelectedRoom() {
     socket.emit('join room', { room: selectedRoom, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
     if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     playJoinSound();
-    // Собственный звук начала созвона не проигрываем при исходящем подключении:
-    // пользователь сам инициировал звонок и не должен слышать локальный рингтон.
+    // Если вы зашли в пустой канал, пока никто не ответит, играет мелодия ожидания (см. outgoingRingUpdate).
+    outgoingRingArm();
     broadcastMuteState();
 }
 
@@ -5647,6 +5692,7 @@ socket.on('voice session taken', () => {
 });
 
 function leaveVoiceChannel() {
+    outgoingRingStop();
     if (activeVideoStream) {
         stopVideoStream();
     }
@@ -5722,6 +5768,7 @@ socket.on('room users', (usersInRoom, room) => {
     const prevPeerIds = Object.keys(connectedUsers || {});
     const wasAlreadyInCall = prevPeerIds.includes(myPeerId);
     connectedUsers = usersInRoom;
+    if (currentUser.room) outgoingRingUpdate(Object.keys(usersInRoom || {}).filter(id => id !== myPeerId).length);
     Object.keys(usersInRoom || {}).forEach(clearPeerLeft);
     if (currentUser.room && wasAlreadyInCall) {
         const nextPeerIds = Object.keys(usersInRoom || {});
@@ -6697,6 +6744,7 @@ function stopStreamPreview() {
 
 function closeStreamModalWindow() {
     stopStreamPreview();
+    hideDesktopSources();
     streamSelectModal.style.display = 'none';
 }
 
@@ -6766,9 +6814,13 @@ function applyStreamKind(kind) {
     const isCam = kind === 'cam';
     streamEls.deviceGroup.style.display = isCam ? '' : 'none';
     streamEls.preview.style.display = isCam ? '' : 'none';
-    streamEls.screenNote.style.display = isCam ? 'none' : '';
+    const desk = !isCam && isDesktopCaptureAvailable();
+    streamEls.screenNote.style.display = (isCam || desk) ? 'none' : '';
     streamEls.audioGroup.style.display = isCam ? 'none' : '';
-    streamEls.surfaceGroup.style.display = isCam ? 'none' : '';
+    streamEls.surfaceGroup.style.display = (isCam || desk) ? 'none' : '';
+    const streamCard = streamSelectModal.querySelector('.stream-modal');
+    if (streamCard) streamCard.classList.toggle('stream-modal-wide', desk);
+    if (desk) showDesktopSources(); else hideDesktopSources();
     if (isCam) {
         refreshStreamCameraList().then(() => { if (streamModalOpen() && streamKind === 'cam') startStreamPreview(); });
     } else {
@@ -6808,14 +6860,25 @@ streamEls.startBtn.addEventListener('click', async () => {
     else { patch.cameraQuality = key; if (cameraQualitySelect) cameraQualitySelect.value = key; if (deviceId) patch.cameraDeviceId = deviceId; }
     saveVideoSettings(patch);
 
+    // Десктопный клиент: источник выбран тут же, в списке с превью (как в Discord).
+    let desktopPick = null;
+    if (kind === 'screen' && isDesktopCaptureAvailable()) {
+        desktopPick = dsrc.selected;
+        if (!desktopPick) {
+            if (dsrc.box) { dsrc.box.classList.add('need-pick'); setTimeout(() => dsrc.box && dsrc.box.classList.remove('need-pick'), 900); }
+            showToast('Выберите окно или экран');
+            return;
+        }
+    }
+
     closeStreamModalWindow(); // заодно освобождает камеру, занятую предпросмотром
     try {
         const video = { width: { ideal: preset.width }, height: { ideal: preset.height }, frameRate: { ideal: preset.frameRate } };
         let stream;
         if (kind === 'screen') {
             // В десктопном клиенте (Tauri) вместо системного окна WebView2 показываем свой список источников.
-            if (isDesktopCaptureAvailable()) {
-                openDesktopSourcePicker({ preset, withAudio, priority });
+            if (desktopPick) {
+                startDesktopCapture(desktopPick, { preset, withAudio, priority });
                 return;
             }
             // displaySurface — только подсказка: системное окно выбора заранее откроет вкладку «Экран» или «Окно»
@@ -6840,6 +6903,143 @@ streamEls.startBtn.addEventListener('click', async () => {
 // без системного диалога и отдаёт поток нам по локальному WebRTC (сигнализация — события Tauri).
 function isDesktopCaptureAvailable() {
     return !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event);
+}
+
+// ---------- Список источников с превью внутри окна «Начать трансляцию» (десктопный клиент) ----------
+const dsrc = { box: null, grid: null, tab: 'windows', items: [], thumbs: new Map(), selected: null, token: 0 };
+
+function isScreenSourceName(match) { return match === 'Entire screen' || /^Screen \d+$/.test(match); }
+
+function ensureDesktopSourcesBox() {
+    if (dsrc.box) return dsrc.box;
+    const box = document.createElement('div');
+    box.id = 'stream-sources';
+    box.className = 'stream-sources';
+
+    const head = document.createElement('div');
+    head.className = 'stream-sources-head';
+    const tabs = document.createElement('div');
+    tabs.className = 'stream-src-tabs';
+    [['windows', 'Окна'], ['screens', 'Экраны']].forEach(([id, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'stream-src-tab';
+        b.dataset.tab = id;
+        b.textContent = label;
+        b.addEventListener('click', () => { dsrc.tab = id; renderDesktopSources(); });
+        tabs.appendChild(b);
+    });
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'stream-src-refresh';
+    refresh.title = 'Обновить список';
+    refresh.textContent = 'Обновить';
+    refresh.addEventListener('click', () => loadDesktopSources(true));
+    head.append(tabs, refresh);
+
+    const grid = document.createElement('div');
+    grid.className = 'stream-src-grid';
+    box.append(head, grid);
+    streamEls.screenNote.parentNode.insertBefore(box, streamEls.screenNote);
+    dsrc.box = box;
+    dsrc.grid = grid;
+    return box;
+}
+
+function showDesktopSources() {
+    ensureDesktopSourcesBox().style.display = '';
+    const saved = loadVideoSettings();
+    dsrc.tab = saved.streamSurface === 'monitor' ? 'screens' : 'windows';
+    loadDesktopSources(true);
+}
+
+function hideDesktopSources() {
+    dsrc.token++; // отменяет загрузку превью
+    if (dsrc.box) dsrc.box.style.display = 'none';
+}
+
+async function loadDesktopSources(reset) {
+    const { invoke } = window.__TAURI__.core;
+    const token = ++dsrc.token;
+    if (reset) { dsrc.thumbs.clear(); }
+    try {
+        dsrc.items = await invoke('list_capture_sources');
+    } catch (e) {
+        console.error('list_capture_sources', e);
+        dsrc.items = [];
+    }
+    if (token !== dsrc.token) return;
+    if (dsrc.selected && !dsrc.items.some(([, m]) => m === dsrc.selected)) dsrc.selected = null;
+    renderDesktopSources();
+
+    // Превью подгружаем по очереди (по 3 одновременно), чтобы список открылся сразу.
+    const todo = dsrc.items.map(([, m]) => m).filter(m => !dsrc.thumbs.has(m));
+    let next = 0;
+    const worker = async () => {
+        while (token === dsrc.token && next < todo.length) {
+            const m = todo[next++];
+            try {
+                dsrc.thumbs.set(m, await invoke('capture_thumbnail', { source: m }));
+            } catch (e) {
+                dsrc.thumbs.set(m, '');
+            }
+            if (token === dsrc.token) updateDesktopTile(m);
+        }
+    };
+    worker(); worker(); worker();
+}
+
+function updateDesktopTile(match) {
+    if (!dsrc.grid) return;
+    dsrc.grid.querySelectorAll('.stream-src-tile').forEach(tile => {
+        if (tile.dataset.match !== match) return;
+        const prev = tile.querySelector('.stream-src-prev');
+        const url = dsrc.thumbs.get(match);
+        prev.textContent = '';
+        if (url) {
+            const img = document.createElement('img');
+            img.alt = '';
+            img.src = url;
+            prev.appendChild(img);
+        } else {
+            prev.textContent = 'нет превью';
+        }
+    });
+}
+
+function renderDesktopSources() {
+    if (!dsrc.grid) return;
+    dsrc.box.querySelectorAll('.stream-src-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === dsrc.tab));
+    dsrc.grid.textContent = '';
+    const list = dsrc.items.filter(([, m]) => (dsrc.tab === 'screens') === isScreenSourceName(m));
+    if (!list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'stream-src-empty';
+        empty.textContent = dsrc.tab === 'screens' ? 'Экранов не найдено' : 'Открытых окон не найдено';
+        dsrc.grid.appendChild(empty);
+        return;
+    }
+    list.forEach(([label, match]) => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'stream-src-tile' + (dsrc.selected === match ? ' selected' : '');
+        tile.dataset.match = match;
+        tile.title = label;
+        const prev = document.createElement('div');
+        prev.className = 'stream-src-prev';
+        prev.textContent = '…';
+        const cap = document.createElement('div');
+        cap.className = 'stream-src-cap';
+        cap.textContent = label;
+        tile.append(prev, cap);
+        tile.addEventListener('click', () => {
+            dsrc.selected = match;
+            dsrc.grid.querySelectorAll('.stream-src-tile').forEach(t => t.classList.toggle('selected', t === tile));
+        });
+        tile.addEventListener('dblclick', () => { dsrc.selected = match; streamEls.startBtn.click(); });
+        dsrc.grid.appendChild(tile);
+        if (dsrc.thumbs.has(match)) updateDesktopTile(match);
+    });
 }
 
 async function openDesktopSourcePicker(opts) {
@@ -7008,14 +7208,10 @@ function startDesktopCapture(match, opts) {
             unlisten.push(await listen('capture-audio-log', (ev) => {
                 if (ev.payload.sid !== sid) return;
                 console.log('[capture] звук:', ev.payload.msg);
-                showToast('Звук: ' + ev.payload.msg, 6000);
             }));
             unlisten.push(await listen('capture-info', (ev) => {
                 if (ev.payload.sid !== sid) return;
                 console.log('[capture] пустышка получила:', ev.payload);
-                if (opts.withAudio !== false && !ev.payload.audio) {
-                    showToast('Звук не получен: источник отдал только видео (' + (ev.payload.surface || '?') + ')', 7000);
-                }
             }));
             unlisten.push(await listen('capture-error', (ev) => {
                 if (ev.payload.sid === sid) fail(ev.payload.message);

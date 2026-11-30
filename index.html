@@ -3950,6 +3950,44 @@
         .stream-options { display: flex; flex-direction: column; gap: 12px; }
         .stream-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .stream-options select { width: 100%; }
+        /* --- Десктопный клиент: выбор окна/экрана с превью прямо в окне трансляции (как в Discord) --- */
+        .modal-card.stream-modal.stream-modal-wide { width: min(880px, 95vw); max-height: 92vh; overflow-y: auto; }
+        .stream-sources { display: flex; flex-direction: column; gap: 10px; }
+        .stream-sources-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .stream-src-tabs { display: inline-flex; gap: 4px; padding: 3px; background: var(--bg-sunken); border-radius: var(--radius-md); }
+        .stream-src-tab {
+            border: 0; background: transparent; color: var(--text-muted); font-family: inherit; font-size: 13px; font-weight: 600;
+            padding: 6px 18px; border-radius: 8px; cursor: pointer;
+        }
+        .stream-src-tab:hover { color: var(--text); }
+        .stream-src-tab.active { background: var(--surface-hover); color: var(--text); }
+        .stream-src-refresh {
+            border: 1px solid var(--line); background: var(--surface); color: var(--text-muted); font-family: inherit; font-size: 12px;
+            padding: 6px 12px; border-radius: var(--radius-md); cursor: pointer;
+        }
+        .stream-src-refresh:hover { background: var(--surface-hover); color: var(--text); }
+        .stream-src-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px;
+            max-height: 300px; overflow-y: auto; padding: 4px; border-radius: var(--radius-md);
+        }
+        .stream-src-tile {
+            display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: left; cursor: pointer;
+            background: var(--surface); color: var(--text); font-family: inherit;
+            border: 2px solid transparent; border-radius: var(--radius-md);
+        }
+        .stream-src-tile:hover { background: var(--surface-hover); }
+        .stream-src-tile.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+        .stream-src-prev {
+            aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; overflow: hidden;
+            background: var(--bg-sunken); border-radius: 6px; color: var(--text-faint); font-size: 12px;
+        }
+        .stream-src-prev img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .stream-src-cap { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stream-src-empty { grid-column: 1 / -1; padding: 28px 8px; text-align: center; color: var(--text-faint); font-size: 13px; }
+        .stream-sources.need-pick .stream-src-grid { outline: 2px solid var(--danger); }
+        .stream-modal-wide .stream-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stream-modal-wide .stream-row { display: contents; }
+        .stream-modal-wide .stream-options .checkbox-label { grid-column: 1 / -1; }
 
         /* ===== Бегущая строка для длинных названий треков =====
            Обычное состояние — многоточие. Если название не помещается, JS ставит .is-marquee и считает
