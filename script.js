@@ -7440,7 +7440,10 @@ function renderSettingsSubtopics(tabName) {
             b.type = 'button';
             b.className = 'settings-subtopic';
             b.textContent = label;
+            b._sec = sec;
             b.addEventListener('click', () => {
+                setActiveSubtopic(b);
+                subtopicClickLock = Date.now() + 700; // пока идёт плавная прокрутка, подсветку не перебивает scroll-spy
                 sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 sec.classList.remove('flash-section');
                 void sec.offsetWidth;
@@ -7451,7 +7454,33 @@ function renderSettingsSubtopics(tabName) {
         });
         list.classList.toggle('open', list.children.length > 0);
     });
+    updateActiveSubtopic();
 }
+// Подсветка текущей подтемы: активной считается секция, которая сейчас у верхнего края окна настроек.
+let subtopicClickLock = 0;
+function setActiveSubtopic(btn) {
+    document.querySelectorAll('#settings-tabs .settings-subtopic').forEach(b => b.classList.toggle('active', b === btn));
+}
+function updateActiveSubtopic() {
+    const body = document.querySelector('#settings-modal .settings-body');
+    const items = Array.from(document.querySelectorAll('#settings-tabs .settings-subtopics.open .settings-subtopic'));
+    if (!body || !items.length) return;
+    let current = items[0];
+    const top = body.getBoundingClientRect().top + 40;
+    for (const b of items) {
+        if (b._sec && b._sec.getBoundingClientRect().top <= top) current = b;
+    }
+    // докрутили до самого низа — активна последняя секция
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) current = items[items.length - 1];
+    setActiveSubtopic(current);
+}
+(function () {
+    const body = document.querySelector('#settings-modal .settings-body');
+    if (body) body.addEventListener('scroll', () => {
+        if (Date.now() < subtopicClickLock) return;
+        updateActiveSubtopic();
+    }, { passive: true });
+})();
 settingsTabButtons.forEach(btn => {
     btn.addEventListener('click', () => {
         if (btn.classList.contains('active')) {

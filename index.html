@@ -4060,6 +4060,16 @@
         #settings-tabs { border: 0; background: transparent; box-shadow: none; padding: 0; }
         .settings-sidebar { scrollbar-width: none; -ms-overflow-style: none; }
         .settings-sidebar::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+        /* Подтемы: тонкая линия слева и точка у текущего раздела */
+        #settings-tabs .settings-subtopics { position: relative; }
+        .settings-subtopic { position: relative; }
+        .settings-subtopic.active { color: var(--text); font-weight: 600; }
+        .settings-subtopic.active::before {
+            content: ""; position: absolute; left: -14px; top: 50%; width: 7px; height: 7px;
+            margin-top: -3.5px; border-radius: 50%; background: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
         @media (max-width: 700px) {
             .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
             .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
