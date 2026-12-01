@@ -4055,6 +4055,11 @@
         .settings-body .control-group {
             background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px;
         }
+
+        /* Меню настроек: без рамки вокруг списка; ползунок не отнимает ширину у поиска и пунктов */
+        #settings-tabs { border: 0; background: transparent; box-shadow: none; padding: 0; }
+        .settings-sidebar { scrollbar-width: none; -ms-overflow-style: none; }
+        .settings-sidebar::-webkit-scrollbar { width: 0; height: 0; display: none; }
         @media (max-width: 700px) {
             .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
             .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
