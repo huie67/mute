@@ -4020,6 +4020,45 @@
             flex: 1 1 auto; width: auto !important; min-width: 0; border-left: 0;
         }
 
+    
+        /* ===== Выравнивание: плашка чата и левая панель — на одной нижней линии ===== */
+        .chat-input-area { margin-bottom: 8px; }
+
+        /* ===== Окно «Настройки» — в стиле окна настроек сервера (.srv-modal) ===== */
+        .modal-card.settings-modal-card {
+            width: min(820px, 94vw); height: min(620px, 90vh); max-height: none;
+            padding: 0; gap: 0; flex-direction: row; overflow: hidden;
+        }
+        .settings-sidebar {
+            width: 232px; gap: 12px; padding: 18px 12px;
+            background: var(--bg-raised); border-right: 1px solid var(--line);
+        }
+        .settings-sidebar-title {
+            font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text);
+            padding: 2px 6px 12px; border-bottom: 1px solid var(--line);
+        }
+        .settings-search { margin: 0; background: var(--surface); border: 1px solid var(--line); }
+        .settings-search:focus { border-color: var(--accent); }
+        #settings-tabs { gap: 2px; }
+        #settings-tabs .settings-tab {
+            padding: 9px 12px; font-size: 13px; border-radius: 8px; gap: 10px;
+        }
+        #settings-tabs .settings-tab:hover { background: var(--surface-hover); }
+        #settings-tabs .settings-tab.active {
+            background: var(--surface-hover); color: var(--text); box-shadow: inset 3px 0 0 var(--accent);
+        }
+        .settings-content-head {
+            gap: 12px; padding: 16px 20px 12px 24px; border-bottom: 1px solid var(--line);
+        }
+        .settings-content-head h3 { font-size: inherit; margin: 0; }
+        .settings-body { padding: 18px 24px; }
+        .settings-body .control-group {
+            background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px;
+        }
+        @media (max-width: 700px) {
+            .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
+            .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+        }
     </style>
 </head>
 <body>
