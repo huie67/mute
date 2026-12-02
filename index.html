@@ -4139,6 +4139,10 @@
         .pc-username { font-size: 13px; color: var(--text-muted); }
         .chat-message .msg-sender[data-user], .chat-message .msg-avatar[data-user] { cursor: pointer; }
         .chat-message .msg-sender[data-user]:hover { text-decoration: underline; }
+
+        .user-avatar-wrap.profile-link { cursor: pointer; }
+        .msg-text .mention[data-user] { cursor: pointer; }
+        .profile-banner-actions { flex-wrap: wrap; }
         @media (max-width: 700px) {
             .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
             .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -4632,6 +4636,20 @@
         </div>
     </div>
 
+    <div id="change-password-modal" class="modal-overlay" style="z-index:2150;">
+        <div class="modal-card fade-in" style="width:min(380px,94vw);gap:12px;">
+            <h3>Смена пароля</h3>
+            <div class="input-group"><label>Текущий пароль</label><input type="password" id="cp-current" autocomplete="current-password"></div>
+            <div class="input-group"><label>Новый пароль</label><input type="password" id="cp-new" autocomplete="new-password"></div>
+            <div class="input-group"><label>Повторите новый пароль</label><input type="password" id="cp-repeat" autocomplete="new-password"></div>
+            <div id="cp-error" class="auth-error" style="display:none;color:var(--danger);font-size:13px;"></div>
+            <div class="be-actions">
+                <button type="button" class="btn-secondary" id="cp-cancel">Отмена</button>
+                <button type="button" class="btn-primary" id="cp-save">Сменить</button>
+            </div>
+        </div>
+    </div>
+
     <div id="banner-editor-modal" class="modal-overlay">
         <div class="modal-card banner-editor-card fade-in">
             <h3>Рисование баннера</h3>
@@ -4694,6 +4712,7 @@
                     <div class="profile-banner-actions">
                         <button type="button" class="btn-file-label" id="banner-draw-btn">🎨 Нарисовать баннер</button>
                         <button type="button" class="btn-file-label" id="banner-remove-btn">Убрать</button>
+                        <button type="button" class="btn-file-label" id="profile-view-self-btn" title="Как вас видят другие">👁 Посмотреть профиль</button>
                     </div>
                 </div>
                 <div class="profile-row">
@@ -4716,6 +4735,11 @@
                     <label>Ник <span class="profile-hint" style="display:inline">(необязательно)</span></label>
                     <input type="text" id="profile-display-name" maxlength="32" placeholder="Как вас показывать другим">
                     <span class="profile-hint">Если указан, показывается вместо юзернейма в чате и в звонках.</span>
+                </div>
+                <div class="control-group" id="password-group">
+                    <label>Пароль</label>
+                    <button type="button" class="btn-secondary" id="change-password-btn" style="padding:10px 14px;align-self:flex-start;">Сменить пароль</button>
+                    <span class="profile-hint" id="password-hint"></span>
                 </div>
                 <button class="btn-primary" id="save-profile-btn">Сохранить профиль</button>
                 <button class="btn-danger-ghost settings-logout" id="logout-btn">Выйти из профиля</button>

@@ -4623,6 +4623,7 @@ async function initPeer() {
     // Входящий DataConnection — используется только для совместного прослушивания
     // плейлиста (см. handleIncomingListenDataConnection ниже).
     myPeer.on('connection', (conn) => {
+        if (conn.label === 'profile') { attachProfileConn(conn); return; }
         handleIncomingListenDataConnection(conn);
     });
 
@@ -5848,6 +5849,9 @@ socket.on('room users', (usersInRoom, room) => {
         const un = (connectedUsers[pid] && connectedUsers[pid].username) || '';
         if (remoteVoiceGainNodes[pid]) remoteVoiceGainNodes[pid].gain.value = remoteGainValue(un);
     });
+    // Профили (ник, баннер) собеседников по звонку: связываемся напрямую и применяем то, что уже пришло.
+    if (currentUser.room) Object.keys(usersInRoom || {}).forEach(ensureProfileConn);
+    applyPeerProfiles();
     // Список звонка рисуем всегда — он не зависит от того, какой канал открыт в чате.
     updateVoiceUsersList();
 
@@ -6344,6 +6348,9 @@ function buildOffCallRows(users) {
             <span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>
             <span class="offcall-sub">${m.online ? 'в сети' : 'не в сети'}</span>
         `;
+        row.classList.add('clickable');
+        row.title = 'Открыть профиль';
+        row.addEventListener('click', () => openProfileCard(m.username, m.avatar || ''));
         return row;
     });
 }
@@ -6373,6 +6380,13 @@ function buildVoiceUserRow(id, user, interactive = true) {
         ${user.micRevoked ? '<span class="mic-revoked-tag" title="Модератор отключил этому участнику микрофон">без микрофона</span>' : ''}
         ${netQualityHtml}
     `;
+    // Клик по аватарке — карточка профиля (клик по остальной строке по-прежнему открывает громкость).
+    const avWrap = row.querySelector('.user-avatar-wrap');
+    if (avWrap && user.username) {
+        avWrap.classList.add('profile-link');
+        avWrap.title = 'Открыть профиль';
+        avWrap.addEventListener('click', (e) => { e.stopPropagation(); openProfileCard(user.username, user.avatar || ''); });
+    }
     // Громкость каждого собеседника можно менять только у себя — по клику на его
     // строку в списке. На себя самого это не вешаем.
     if (interactive && id !== myPeerId) {
@@ -7450,6 +7464,7 @@ settingsBtn.addEventListener('click', () => {
     if (profileDisplayNameInput) profileDisplayNameInput.value = currentUser.displayName || '';
     resetPendingBanner();
     renderBannerPreview();
+    updatePasswordGroup();
     switchSettingsTab('profile');
     settingsModal.style.display = 'flex';
 });
@@ -8422,6 +8437,85 @@ function linkifyText(text) {
     return html + escapeHtml(text.slice(last));
 }
 
+// ---------- Обмен профилями напрямую между участниками звонка (без участия сервера) ----------
+// Каждый, кто сидит в одном канале, по маленькому PeerJS-соединению присылает ник и ссылку на
+// баннер. Так профили видны уже сейчас, даже если сервер про displayName/banner ничего не знает.
+const profileConns = {};      // peerId -> DataConnection
+const profileByPeer = {};     // peerId -> { displayName, banner } (на случай, если пришло раньше 'room users')
+function myProfilePayload() {
+    return { type: 'profile', displayName: currentUser.displayName || '', banner: currentUser.banner || '' };
+}
+function sanitizeProfilePayload(d) {
+    if (!d || d.type !== 'profile') return null;
+    const name = typeof d.displayName === 'string' ? d.displayName.trim().slice(0, 32) : '';
+    let banner = typeof d.banner === 'string' ? d.banner.trim() : '';
+    if (banner.length > 600 || !/^(https?:)?\/\/|^\/[^/]/i.test(banner)) banner = '';
+    return { displayName: name, banner };
+}
+function applyPeerProfiles() {
+    let changed = false;
+    Object.keys(profileByPeer).forEach(pid => {
+        const un = connectedUsers[pid] && connectedUsers[pid].username;
+        if (!un) return;
+        rememberProfile(un, profileByPeer[pid]);
+        changed = true;
+        if (profileCardEl && profileCardEl._user && profileKey(profileCardEl._user) === profileKey(un) && profileCardEl._fill) profileCardEl._fill();
+    });
+    return changed;
+}
+function attachProfileConn(conn) {
+    const pid = conn.peer;
+    profileConns[pid] = conn;
+    const send = () => { try { conn.send(myProfilePayload()); } catch (e) { /* ignore */ } };
+    conn.on('open', send);
+    conn.on('data', (d) => {
+        const clean = sanitizeProfilePayload(d);
+        if (!clean) return;
+        profileByPeer[pid] = clean;
+        if (applyPeerProfiles() && currentUser.room) updateVoiceUsersList();
+    });
+    conn.on('close', () => { if (profileConns[pid] === conn) delete profileConns[pid]; });
+    conn.on('error', () => {});
+    if (conn.open) send();
+}
+function ensureProfileConn(peerId) {
+    if (!peerId || peerId === myPeerId || profileConns[peerId]) return;
+    if (!myPeer || myPeer.destroyed) return;
+    if (!(String(myPeerId) > String(peerId))) return; // инициатор — тот, у кого id «больше»; второй просто принимает
+    try {
+        const conn = myPeer.connect(peerId, { label: 'profile', reliable: true, serialization: 'json' });
+        if (conn) attachProfileConn(conn);
+    } catch (e) { /* ignore */ }
+}
+function broadcastMyProfile() {
+    Object.values(profileConns).forEach(c => { if (c && c.open) { try { c.send(myProfilePayload()); } catch (e) {} } });
+}
+
+// Открывает ссылку во внешнем браузере. В десктопном приложении пробуем по очереди все
+// доступные способы (плагин opener, shell, команды); если ничего не сработало — копируем
+// ссылку в буфер и честно об этом говорим, чтобы клик не «молчал».
+async function openExternalLink(url) {
+    const t = window.__TAURI__;
+    if (t) {
+        const attempts = [];
+        if (t.opener && typeof t.opener.openUrl === 'function') attempts.push(() => t.opener.openUrl(url));
+        if (t.shell && typeof t.shell.open === 'function') attempts.push(() => t.shell.open(url));
+        if (t.core && typeof t.core.invoke === 'function') {
+            attempts.push(() => t.core.invoke('plugin:opener|open_url', { url }));
+            attempts.push(() => t.core.invoke('plugin:shell|open', { path: url }));
+            attempts.push(() => t.core.invoke('open_download', { url }));
+        }
+        for (const run of attempts) {
+            try { await run(); return; } catch (err) { /* пробуем следующий способ */ }
+        }
+    } else {
+        const w = window.open(url, '_blank', 'noopener');
+        if (w) return;
+    }
+    try { await navigator.clipboard.writeText(url); showToast('Не удалось открыть ссылку — она скопирована в буфер обмена', 5000); }
+    catch (err) { showToast('Не удалось открыть ссылку: ' + url, 6000); }
+}
+
 function renderMessageTextWithMentions(text, members, myUsername) {
     const tokens = [...findMentionMatches(text, members), ...findEveryoneMatches(text)]
         .sort((a, b) => a.index - b.index);
@@ -8437,7 +8531,7 @@ function renderMessageTextWithMentions(text, members, myUsername) {
             html += `<span class="mention mention-all">f@</span>`;
         } else {
             const isMe = tok.username.toLowerCase() === meLower;
-            html += `<span class="mention${isMe ? ' mention-me' : ''}${tok.whisper ? ' mention-whisper' : ''}">${tok.whisper ? 'wh' : ''}@${escapeHtml(tok.username)}</span>`;
+            html += `<span class="mention${isMe ? ' mention-me' : ''}${tok.whisper ? ' mention-whisper' : ''}" data-user="${escapeHtml(tok.username)}">${tok.whisper ? 'wh' : ''}@${escapeHtml(tok.username)}</span>`;
         }
         lastIndex = tok.index + tok.length;
     });
@@ -8779,9 +8873,10 @@ messagesDiv.addEventListener('click', (e) => {
     // скачивание «молча» не срабатывают — просим приложение открыть ссылку в браузере
     // по умолчанию, который и скачает файл (сервер отдаёт его под настоящим именем).
     // Клик по нику или аватарке автора — карточка профиля.
-    const whoEl = e.target.closest('.msg-sender[data-user], .msg-avatar[data-user]');
+    const whoEl = e.target.closest('.msg-sender[data-user], .msg-avatar[data-user], .mention[data-user]');
     if (whoEl && whoEl.dataset.user) {
-        const imgEl = whoEl.matches('.msg-avatar') ? whoEl.querySelector('img') : whoEl.closest('.chat-message')?.querySelector('.msg-avatar img');
+        const imgEl = whoEl.matches('.msg-avatar') ? whoEl.querySelector('img')
+            : (whoEl.matches('.msg-sender') ? whoEl.closest('.chat-message')?.querySelector('.msg-avatar img') : null);
         openProfileCard(whoEl.dataset.user, imgEl ? imgEl.src : '');
         return;
     }
@@ -8790,13 +8885,7 @@ messagesDiv.addEventListener('click', (e) => {
     if (msgLink) {
         e.preventDefault();
         e.stopPropagation();
-        const href = msgLink.href;
-        if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
-            window.__TAURI__.core.invoke('open_download', { url: href })
-                .catch(() => { window.open(href, '_blank', 'noopener'); });
-        } else {
-            window.open(href, '_blank', 'noopener');
-        }
+        openExternalLink(msgLink.href);
         return;
     }
     const fileLink = e.target.closest('a.chat-file');
@@ -10020,6 +10109,7 @@ saveProfileBtn.addEventListener('click', async () => {
             localWrapName.style.color = getUserColor(currentUser.username);
         }
 
+        broadcastMyProfile();
         socket.emit('update profile', {
             username: currentUser.username,
             displayName: currentUser.displayName || '',
@@ -10365,6 +10455,7 @@ function openProfileCard(username, avatarUrl) {
         overlay.querySelector('.pc-banner').classList.toggle('has-banner', !!prof.banner);
     };
     fill();
+    overlay._user = username; overlay._fill = fill;
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeProfileCard(); });
     document.body.appendChild(overlay);
     profileCardEl = overlay;
@@ -10382,6 +10473,76 @@ function openProfileCard(username, avatarUrl) {
     }
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && profileCardEl) closeProfileCard(); });
+
+// ---------- Смена пароля ----------
+const changePasswordBtn = document.getElementById('change-password-btn');
+const changePasswordModal = document.getElementById('change-password-modal');
+function updatePasswordGroup() {
+    const group = document.getElementById('password-group');
+    if (!group) return;
+    const hasAccount = !!currentUser.token;
+    if (changePasswordBtn) changePasswordBtn.disabled = !hasAccount;
+    const hint = document.getElementById('password-hint');
+    if (hint) hint.textContent = hasAccount ? 'Нужно знать текущий пароль.' : 'Пароль есть только у зарегистрированного аккаунта.';
+}
+function showPasswordError(msg) {
+    const el = document.getElementById('cp-error');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.style.display = msg ? 'block' : 'none';
+}
+function closeChangePassword() {
+    if (!changePasswordModal) return;
+    changePasswordModal.style.display = 'none';
+    ['cp-current', 'cp-new', 'cp-repeat'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
+    showPasswordError('');
+}
+changePasswordBtn?.addEventListener('click', () => {
+    if (!currentUser.token) { showToast('Сменить пароль можно только в зарегистрированном аккаунте'); return; }
+    showPasswordError('');
+    changePasswordModal.style.display = 'flex';
+    setTimeout(() => document.getElementById('cp-current')?.focus(), 0);
+});
+document.getElementById('cp-cancel')?.addEventListener('click', closeChangePassword);
+changePasswordModal?.addEventListener('mousedown', (e) => { if (e.target === changePasswordModal) closeChangePassword(); });
+changePasswordModal?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeChangePassword();
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('cp-save').click(); }
+});
+document.getElementById('cp-save')?.addEventListener('click', async () => {
+    const cur = document.getElementById('cp-current').value;
+    const next = document.getElementById('cp-new').value;
+    const rep2 = document.getElementById('cp-repeat').value;
+    if (!cur) return showPasswordError('Введите текущий пароль');
+    if (next.length < 6) return showPasswordError('Новый пароль — минимум 6 символов');
+    if (next === cur) return showPasswordError('Новый пароль совпадает со старым');
+    if (next !== rep2) return showPasswordError('Новые пароли не совпадают');
+    const btn = document.getElementById('cp-save');
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Сохраняем…';
+    try {
+        const res = await authFetch('/auth/password', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ currentPassword: cur, newPassword: next })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 404 || res.status === 405) throw new Error('Сервер пока не поддерживает смену пароля');
+        if (!res.ok) throw new Error(data.error || 'Не удалось сменить пароль');
+        if (data.token) { currentUser.token = data.token; saveProfileToStorage(); }
+        closeChangePassword();
+        showToast('Пароль изменён', 4000);
+    } catch (err) {
+        showPasswordError(err.message || 'Не удалось сменить пароль');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+    }
+});
+document.getElementById('profile-view-self-btn')?.addEventListener('click', () => {
+    openProfileCard(currentUser.username, currentUser.avatar);
+});
 
 // ---------- Изменение размера панелей перетаскиванием (как в Discord) ----------
 function makeColumnResizable(resizerEl, targetEl, { min, max, storageKey, invert = false }) {
