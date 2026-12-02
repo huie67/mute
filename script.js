@@ -957,7 +957,7 @@ setChatEnabled(false);
 
 let myPeer = null;
 let myPeerId = null;
-let currentUser = { username: '', displayName: '', banner: '', avatar: '', room: null, token: null };
+let currentUser = { username: '', displayName: '', banner: '', activity: null, avatar: '', room: null, token: null };
 
 // ---------- Профили: юзернейм (@username) + необязательный «ник» (отображаемое имя) + баннер ----------
 // username — уникальный идентификатор (раньше «никнейм»): по нему упоминания, вход, роли.
@@ -971,11 +971,13 @@ let bannerRemoved = false;
 function profileKey(username) { return String(username || '').trim().toLowerCase(); }
 function rememberProfile(username, src) {
     if (!username || !src || typeof src !== 'object') return;
-    if (src.displayName === undefined && src.banner === undefined) return;
+    if (src.displayName === undefined && src.banner === undefined && src.activity === undefined && src.recent === undefined) return;
     const key = profileKey(username);
     const cur = profileCache[key] || {};
     if (src.displayName !== undefined) cur.displayName = String(src.displayName || '');
     if (src.banner !== undefined) cur.banner = String(src.banner || '');
+    if (src.activity !== undefined) cur.activity = sanitizeActivity(src.activity);
+    if (src.recent !== undefined) cur.recent = sanitizeRecent(src.recent);
     profileCache[key] = cur;
 }
 function rememberUsersProfiles(users) {
@@ -984,9 +986,9 @@ function rememberUsersProfiles(users) {
 }
 function getProfileData(username) {
     if (profileKey(username) === profileKey(currentUser.username)) {
-        return { displayName: currentUser.displayName || '', banner: currentUser.banner || '' };
+        return { displayName: currentUser.displayName || '', banner: currentUser.banner || '', activity: currentUser.activity || null, recent: getRecentGameNames() };
     }
-    return profileCache[profileKey(username)] || { displayName: '', banner: '' };
+    return profileCache[profileKey(username)] || { displayName: '', banner: '', activity: null, recent: [] };
 }
 // Имя для показа: ник, если задан, иначе юзернейм.
 function shownName(username) {
@@ -6370,13 +6372,18 @@ function buildVoiceUserRow(id, user, interactive = true) {
         netQualityHtml = `<span class="net-quality self q-${selfNetQuality.level}" id="netq-self" title="${escapeHtml(selfNetQuality.title)}"></span>`;
         scheduleSelfNetQualityPoll();
     }
+    const nameHtml = `<span class="voice-user-name" title="@${escapeHtml(user.username || 'Участник')}" style="color:${getUserColor(user.username)}">${escapeHtml(user.username ? shownName(user.username) : 'Участник')}</span>`;
+    const act = user.username ? getProfileData(user.username).activity : null;
+    const mainNameHtml = act
+        ? `<div class="voice-user-main">${nameHtml}<span class="voice-user-activity" title="Играет в ${escapeHtml(act.name)}">🎮 ${escapeHtml(act.name)}</span></div>`
+        : nameHtml;
     row.innerHTML = `
         <div class="user-avatar-wrap">
             <img src="${user.avatar || 'https://api.dicebear.com/7.x/identicon/svg?seed=def'}" class="user-avatar" ${ids('avatar')} alt="">
             <span class="status-badge mic-mute-badge${(user.micMuted && !user.deafened) ? ' visible' : ''}" ${ids('mic-badge')} title="Микрофон выключен">${MIC_OFF_ICON_SVG}</span>
             <span class="status-badge deafen-badge${user.deafened ? ' visible' : ''}" ${ids('deafen-badge')} title="Наушники выключены">${DEAFEN_OFF_ICON_SVG}</span>
         </div>
-        <span class="voice-user-name" title="@${escapeHtml(user.username || 'Участник')}" style="color:${getUserColor(user.username)}">${escapeHtml(user.username ? shownName(user.username) : 'Участник')}</span>
+        ${mainNameHtml}
         ${user.micRevoked ? '<span class="mic-revoked-tag" title="Модератор отключил этому участнику микрофон">без микрофона</span>' : ''}
         ${netQualityHtml}
     `;
@@ -8443,14 +8450,15 @@ function linkifyText(text) {
 const profileConns = {};      // peerId -> DataConnection
 const profileByPeer = {};     // peerId -> { displayName, banner } (на случай, если пришло раньше 'room users')
 function myProfilePayload() {
-    return { type: 'profile', displayName: currentUser.displayName || '', banner: currentUser.banner || '' };
+    return { type: 'profile', displayName: currentUser.displayName || '', banner: currentUser.banner || '',
+        activity: currentUser.activity || null, recent: getRecentGameNames() };
 }
 function sanitizeProfilePayload(d) {
     if (!d || d.type !== 'profile') return null;
     const name = typeof d.displayName === 'string' ? d.displayName.trim().slice(0, 32) : '';
     let banner = typeof d.banner === 'string' ? d.banner.trim() : '';
     if (banner.length > 600 || !/^(https?:)?\/\/|^\/[^/]/i.test(banner)) banner = '';
-    return { displayName: name, banner };
+    return { displayName: name, banner, activity: sanitizeActivity(d.activity), recent: sanitizeRecent(d.recent) };
 }
 function applyPeerProfiles() {
     let changed = false;
@@ -8474,7 +8482,12 @@ function attachProfileConn(conn) {
         profileByPeer[pid] = clean;
         if (applyPeerProfiles() && currentUser.room) updateVoiceUsersList();
     });
-    conn.on('close', () => { if (profileConns[pid] === conn) delete profileConns[pid]; });
+    conn.on('close', () => {
+        if (profileConns[pid] === conn) delete profileConns[pid];
+        // человек отключился — «Играет в…» у него больше не актуально
+        const un = connectedUsers[pid] && connectedUsers[pid].username;
+        if (un) { rememberProfile(un, { activity: null }); if (currentUser.room) updateVoiceUsersList(); }
+    });
     conn.on('error', () => {});
     if (conn.open) send();
 }
@@ -10114,6 +10127,7 @@ saveProfileBtn.addEventListener('click', async () => {
             username: currentUser.username,
             displayName: currentUser.displayName || '',
             banner: currentUser.banner || '',
+            activity: currentUser.activity || null,
             avatar: currentUser.avatar,
             token: currentUser.token || null
         });
@@ -10445,6 +10459,8 @@ function openProfileCard(username, avatarUrl) {
             <div class="pc-body">
                 <div class="pc-name"></div>
                 <div class="pc-username">@${escapeHtml(username)}</div>
+                <div class="pc-activity" hidden></div>
+                <div class="pc-recent" hidden></div>
             </div>
         </div>`;
     const fill = () => {
@@ -10453,6 +10469,17 @@ function openProfileCard(username, avatarUrl) {
         const bi = overlay.querySelector('.pc-banner-img');
         if (prof.banner) { bi.src = prof.banner; bi.hidden = false; } else { bi.hidden = true; }
         overlay.querySelector('.pc-banner').classList.toggle('has-banner', !!prof.banner);
+        const actEl = overlay.querySelector('.pc-activity');
+        if (prof.activity && prof.activity.name) {
+            actEl.hidden = false;
+            actEl.innerHTML = `<span class="pc-act-label">Играет</span><b>${escapeHtml(prof.activity.name)}</b><span class="pc-act-time">${escapeHtml(formatActivityElapsed(prof.activity.since))}</span>`;
+        } else { actEl.hidden = true; actEl.textContent = ''; }
+        const recEl = overlay.querySelector('.pc-recent');
+        const recent = (prof.recent || []).filter(n => !(prof.activity && prof.activity.name === n)).slice(0, 5);
+        if (recent.length) {
+            recEl.hidden = false;
+            recEl.innerHTML = `<span class="pc-act-label">Недавно играл</span>` + recent.map(n => `<span class="pc-chip">${escapeHtml(n)}</span>`).join('');
+        } else { recEl.hidden = true; recEl.textContent = ''; }
     };
     fill();
     overlay._user = username; overlay._fill = fill;
@@ -10542,6 +10569,164 @@ document.getElementById('cp-save')?.addEventListener('click', async () => {
 });
 document.getElementById('profile-view-self-btn')?.addEventListener('click', () => {
     openProfileCard(currentUser.username, currentUser.avatar);
+});
+
+// ---------- Игровая активность («Играет в …», как в Discord) ----------
+// Автоопределение работает в десктопном приложении: оно раз в 15 секунд спрашивает у Tauri
+// список запущенных процессов (команда get_running_processes) и ищет среди них известные игры.
+// В браузере остаётся ручной статус. В сеть уходит только название игры и время начала.
+const ACTIVITY_ENABLED_KEY = 'mute:activityEnabled';
+const ACTIVITY_MANUAL_KEY = 'mute:activityManual';
+const ACTIVITY_CUSTOM_KEY = 'mute:activityCustomGames';
+const ACTIVITY_RECENT_KEY = 'mute:activityRecent';
+const ACTIVITY_DEFAULT_GAMES = {
+    'cs2.exe': 'Counter-Strike 2', 'dota2.exe': 'Dota 2', 'valorant-win64-shipping.exe': 'VALORANT',
+    'fortniteclient-win64-shipping.exe': 'Fortnite', 'gta5.exe': 'Grand Theft Auto V', 'rdr2.exe': 'Red Dead Redemption 2',
+    'rocketleague.exe': 'Rocket League', 'r5apex.exe': 'Apex Legends', 'overwatch.exe': 'Overwatch 2',
+    'league of legends.exe': 'League of Legends', 'rustclient.exe': 'Rust', 'tslgame.exe': 'PUBG',
+    'destiny2.exe': 'Destiny 2', 'eldenring.exe': 'ELDEN RING', 'cyberpunk2077.exe': 'Cyberpunk 2077',
+    'warframe.x64.exe': 'Warframe', 'rainbowsix.exe': 'Rainbow Six Siege', 'terraria.exe': 'Terraria',
+    'stardew valley.exe': 'Stardew Valley', 'witcher3.exe': 'The Witcher 3', 'robloxplayerbeta.exe': 'Roblox',
+    'minecraft.windows.exe': 'Minecraft', 'vrchat.exe': 'VRChat', 'among us.exe': 'Among Us',
+    'helldivers2.exe': 'Helldivers 2', 'bg3.exe': "Baldur's Gate 3", 'genshinimpact.exe': 'Genshin Impact',
+    'hollow knight.exe': 'Hollow Knight', 'palworld-win64-shipping.exe': 'Palworld', 'left4dead2.exe': 'Left 4 Dead 2',
+    'hl2.exe': 'Half-Life 2 / Source', 'csgo.exe': 'Counter-Strike: GO', 'tf_win64.exe': 'Team Fortress 2',
+    'wow.exe': 'World of Warcraft', 'diablo iv.exe': 'Diablo IV', 'starfield.exe': 'Starfield',
+    'sekiro.exe': 'Sekiro', 'hades.exe': 'Hades', 'celeste.exe': 'Celeste', 'factorio.exe': 'Factorio'
+};
+let activityManualSince = 0;
+let activityAutoCurrent = null;       // { name, since } из автоопределения
+let activityUnavailable = false;      // команда get_running_processes недоступна
+let activityTimer = null;
+
+function sanitizeActivity(a) {
+    if (!a || typeof a !== 'object') return null;
+    const name = typeof a.name === 'string' ? a.name.trim().slice(0, 48) : '';
+    if (!name) return null;
+    const since = Number(a.since);
+    return { name, since: Number.isFinite(since) && since > 0 ? since : Date.now() };
+}
+function sanitizeRecent(r) {
+    if (!Array.isArray(r)) return [];
+    return r.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim().slice(0, 48)).slice(0, 5);
+}
+function activityEnabled() { try { return localStorage.getItem(ACTIVITY_ENABLED_KEY) !== '0'; } catch (e) { return true; } }
+function activityManualText() { try { return (localStorage.getItem(ACTIVITY_MANUAL_KEY) || '').trim().slice(0, 48); } catch (e) { return ''; } }
+function activityCustomText() { try { return localStorage.getItem(ACTIVITY_CUSTOM_KEY) || ''; } catch (e) { return ''; } }
+function getRecentGames() {
+    try { const a = JSON.parse(localStorage.getItem(ACTIVITY_RECENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function getRecentGameNames() { return getRecentGames().map(g => g.name).slice(0, 5); }
+function pushRecentGame(name) {
+    if (!name) return;
+    const list = getRecentGames().filter(g => g.name !== name);
+    list.unshift({ name, at: Date.now() });
+    try { localStorage.setItem(ACTIVITY_RECENT_KEY, JSON.stringify(list.slice(0, 8))); } catch (e) {}
+}
+function formatActivityElapsed(since) {
+    const mins = Math.max(0, Math.floor((Date.now() - (since || Date.now())) / 60000));
+    if (mins < 1) return 'только что';
+    if (mins < 60) return mins + ' мин';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h + ' ч' + (m ? ' ' + m + ' мин' : '');
+}
+function getKnownGames() {
+    const map = { ...ACTIVITY_DEFAULT_GAMES };
+    activityCustomText().split('\n').forEach(line => {
+        const i = line.indexOf('=');
+        if (i < 1) return;
+        const exe = line.slice(0, i).trim().toLowerCase();
+        const name = line.slice(i + 1).trim().slice(0, 48);
+        if (exe && name) map[exe] = name;
+    });
+    return map;
+}
+function setCurrentActivity(next) {
+    const prev = currentUser.activity;
+    if ((prev && prev.name) === (next && next.name)) return;
+    currentUser.activity = next;
+    if (next) pushRecentGame(next.name);
+    broadcastMyProfile();
+    if (currentUser.room) updateVoiceUsersList();
+    renderActivityStatus();
+}
+async function detectActivity() {
+    let next = null;
+    if (activityEnabled()) {
+        const manual = activityManualText();
+        if (manual) {
+            if (!activityManualSince) activityManualSince = Date.now();
+            next = { name: manual, since: activityManualSince };
+        } else {
+            activityManualSince = 0;
+            const t = window.__TAURI__;
+            if (t && t.core && !activityUnavailable) {
+                try {
+                    const procs = await t.core.invoke('get_running_processes');
+                    const known = getKnownGames();
+                    let found = '';
+                    for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n) { found = n; break; } }
+                    if (found) {
+                        if (!activityAutoCurrent || activityAutoCurrent.name !== found) activityAutoCurrent = { name: found, since: Date.now() };
+                        next = activityAutoCurrent;
+                    } else activityAutoCurrent = null;
+                } catch (e) {
+                    activityUnavailable = true; // в приложении нет команды — автоопределение недоступно
+                    activityAutoCurrent = null;
+                }
+            }
+        }
+    }
+    setCurrentActivity(next);
+    renderActivityStatus();
+}
+function renderActivityStatus() {
+    const el = document.getElementById('activity-status');
+    if (!el) return;
+    const t = window.__TAURI__;
+    let text;
+    if (!activityEnabled()) text = 'Выключено — другие не видят, во что вы играете.';
+    else if (currentUser.activity) text = `Сейчас: ${currentUser.activity.name} · ${formatActivityElapsed(currentUser.activity.since)}`;
+    else if (activityManualText()) text = 'Сейчас: ' + activityManualText();
+    else if (!(t && t.core)) text = 'Автоопределение работает только в приложении. Здесь можно указать игру вручную.';
+    else if (activityUnavailable) text = 'Автоопределение недоступно: в приложении нет команды get_running_processes. Игру можно указать вручную.';
+    else text = 'Игра не найдена среди запущенных. Неизвестную игру добавьте в список ниже.';
+    el.textContent = text;
+}
+function startActivityLoop() {
+    if (activityTimer) return;
+    detectActivity();
+    activityTimer = setInterval(detectActivity, 15000);
+}
+document.addEventListener('DOMContentLoaded', () => {
+    const chk = document.getElementById('activity-enabled');
+    const manual = document.getElementById('activity-manual');
+    const custom = document.getElementById('activity-custom-games');
+    if (chk) {
+        chk.checked = activityEnabled();
+        chk.addEventListener('change', () => {
+            try { localStorage.setItem(ACTIVITY_ENABLED_KEY, chk.checked ? '1' : '0'); } catch (e) {}
+            activityManualSince = 0; activityAutoCurrent = null;
+            detectActivity();
+        });
+    }
+    if (manual) {
+        manual.value = activityManualText();
+        manual.addEventListener('input', () => {
+            try { localStorage.setItem(ACTIVITY_MANUAL_KEY, manual.value.trim().slice(0, 48)); } catch (e) {}
+            activityManualSince = 0;
+        });
+        manual.addEventListener('change', detectActivity);
+    }
+    if (custom) {
+        custom.value = activityCustomText();
+        custom.addEventListener('change', () => {
+            try { localStorage.setItem(ACTIVITY_CUSTOM_KEY, custom.value); } catch (e) {}
+            detectActivity();
+        });
+    }
+    renderActivityStatus();
+    startActivityLoop();
 });
 
 // ---------- Изменение размера панелей перетаскиванием (как в Discord) ----------
