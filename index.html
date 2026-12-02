@@ -4070,6 +4070,75 @@
             margin-top: -3.5px; border-radius: 50%; background: var(--accent);
             box-shadow: 0 0 0 3px var(--accent-soft);
         }
+
+        /* Индикатор связи всегда у правого края строки, а не сразу за ником */
+        .voice-user-row .voice-user-name { flex: 1 1 0; }
+        .voice-user-row > .net-quality { margin-left: auto; }
+
+        /* Ссылки в сообщениях чата */
+        .msg-text a.msg-link { color: var(--accent); text-decoration: none; word-break: break-all; cursor: pointer; }
+        .msg-text a.msg-link:hover { text-decoration: underline; }
+
+        /* ===== Профиль: баннер, редактор-рисовалка, карточка профиля ===== */
+        .profile-banner-block { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+        .profile-banner-preview {
+            position: relative; width: 100%; aspect-ratio: 3 / 1; border-radius: 12px; overflow: hidden;
+            background: var(--surface); border: 1px dashed var(--line-strong, var(--line));
+            display: flex; align-items: center; justify-content: center;
+        }
+        .profile-banner-preview.has-banner { border-style: solid; }
+        .profile-banner-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .profile-banner-preview.has-banner .profile-banner-empty { display: none; }
+        .profile-banner-empty { font-size: 12.5px; color: var(--text-muted); }
+        .profile-banner-actions { display: flex; gap: 8px; }
+        .profile-banner-actions .btn-file-label:disabled { opacity: .45; cursor: default; }
+
+        .modal-card.banner-editor-card { width: min(760px, 96vw); max-height: 94vh; gap: 10px; padding: 20px 22px; z-index: 2100; }
+        #banner-editor-modal { z-index: 2100; }
+        .be-toolbar, .be-options { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .be-tools { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+        .be-tool {
+            width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+            background: transparent; border: 0; border-radius: 8px; color: var(--text-muted); cursor: pointer;
+        }
+        .be-tool:hover { background: var(--surface-hover); color: var(--text); }
+        .be-tool.active { background: var(--accent); color: #fff; }
+        .be-fill-shape-wrap { font-size: 12.5px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .be-history { margin-left: auto; display: flex; gap: 6px; }
+        .be-history .btn-file-label { padding: 7px 12px; }
+        .be-history .btn-file-label:disabled { opacity: .4; cursor: default; }
+        .be-palette { display: grid; grid-template-columns: repeat(16, 22px); gap: 4px; }
+        .be-swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line-strong, rgba(255,255,255,.2)); cursor: pointer; padding: 0; }
+        .be-swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .be-opt { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+        .be-opt input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+        .be-opt input[type="range"] { width: 120px; }
+        .be-canvas-wrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); line-height: 0; }
+        #banner-canvas { width: 100%; height: auto; aspect-ratio: 3 / 1; display: block; cursor: crosshair; touch-action: none; background: #1b1d24; }
+        .be-text-input {
+            position: absolute; min-width: 140px; background: transparent; border: 1px dashed var(--accent);
+            outline: none; font-weight: 700; font-family: system-ui, "Segoe UI", sans-serif; padding: 0; line-height: 1.2;
+            text-shadow: 0 0 2px rgba(0,0,0,.6);
+        }
+        .be-actions { display: flex; justify-content: flex-end; gap: 8px; }
+        .be-actions .btn-primary, .be-actions .btn-secondary { padding: 10px 22px; }
+
+        .profile-card-overlay { z-index: 2200; }
+        .modal-card.profile-card { width: min(340px, 92vw); padding: 0; gap: 0; overflow: hidden; }
+        .pc-banner {
+            height: 112px; position: relative;
+            background: linear-gradient(135deg, var(--pc-color, var(--accent)), color-mix(in srgb, var(--pc-color, var(--accent)) 35%, #000));
+        }
+        .pc-banner-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .pc-avatar {
+            width: 76px; height: 76px; border-radius: 50%; object-fit: cover; margin: -38px 0 0 18px;
+            border: 5px solid var(--bg-card); background: var(--surface-hover); position: relative;
+        }
+        .pc-body { padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 2px; }
+        .pc-name { font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+        .pc-username { font-size: 13px; color: var(--text-muted); }
+        .chat-message .msg-sender[data-user], .chat-message .msg-avatar[data-user] { cursor: pointer; }
+        .chat-message .msg-sender[data-user]:hover { text-decoration: underline; }
         @media (max-width: 700px) {
             .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
             .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -4563,6 +4632,33 @@
         </div>
     </div>
 
+    <div id="banner-editor-modal" class="modal-overlay">
+        <div class="modal-card banner-editor-card fade-in">
+            <h3>Рисование баннера</h3>
+            <div class="be-toolbar">
+                <div class="be-tools"><button type="button" class="be-tool active" data-tool="brush" title="Кисть"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3l3 3-9.5 9.5-4-4z"/><path d="M7.5 11.5C5 12 4 14 4 16c0 2-1 3-1 3 3 1 6 0 7-2.5"/></svg></button><button type="button" class="be-tool" data-tool="eraser" title="Ластик"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H9l-5-5a2 2 0 010-3L13 3a2 2 0 013 0l5 5a2 2 0 010 3l-9 9"/><path d="M7 11l6 6"/></svg></button><button type="button" class="be-tool" data-tool="line" title="Линия (Shift — ровная)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/></svg></button><button type="button" class="be-tool" data-tool="rect" title="Прямоугольник"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button><button type="button" class="be-tool" data-tool="ellipse" title="Овал / круг"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></svg></button><button type="button" class="be-tool" data-tool="fill" title="Заливка"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15s2 2.2 2 3.5a2 2 0 01-4 0c0-1.3 2-3.5 2-3.5z"/></svg></button><button type="button" class="be-tool" data-tool="text" title="Текст"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/></svg></button><button type="button" class="be-tool" data-tool="picker" title="Пипетка"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5a2.1 2.1 0 00-3 0L14 7l-1-1-2 2 1 1-7 7v3h3l7-7 1 1 2-2-1-1 3.5-3.5a2.1 2.1 0 000-3z"/></svg></button></div>
+                <label class="be-fill-shape-wrap" style="visibility:hidden"><input type="checkbox" id="be-fill-shape"> Закрасить фигуру</label>
+                <div class="be-history">
+                    <button type="button" class="btn-file-label" id="be-undo" title="Отменить (Ctrl+Z)" disabled>↶</button>
+                    <button type="button" class="btn-file-label" id="be-redo" title="Повторить (Ctrl+Y)" disabled>↷</button>
+                    <button type="button" class="btn-file-label" id="be-clear" title="Стереть всё">Очистить</button>
+                </div>
+            </div>
+            <div class="be-options">
+                <div class="be-palette"><button type="button" class="be-swatch" data-color="#ffffff" style="background:#ffffff" title="#ffffff"></button><button type="button" class="be-swatch" data-color="#9aa0ac" style="background:#9aa0ac" title="#9aa0ac"></button><button type="button" class="be-swatch" data-color="#1b1d24" style="background:#1b1d24" title="#1b1d24"></button><button type="button" class="be-swatch" data-color="#000000" style="background:#000000" title="#000000"></button><button type="button" class="be-swatch" data-color="#ef4444" style="background:#ef4444" title="#ef4444"></button><button type="button" class="be-swatch" data-color="#f97316" style="background:#f97316" title="#f97316"></button><button type="button" class="be-swatch" data-color="#facc15" style="background:#facc15" title="#facc15"></button><button type="button" class="be-swatch" data-color="#22c55e" style="background:#22c55e" title="#22c55e"></button><button type="button" class="be-swatch" data-color="#14b8a6" style="background:#14b8a6" title="#14b8a6"></button><button type="button" class="be-swatch" data-color="#38bdf8" style="background:#38bdf8" title="#38bdf8"></button><button type="button" class="be-swatch" data-color="#3b82f6" style="background:#3b82f6" title="#3b82f6"></button><button type="button" class="be-swatch" data-color="#7c5cff" style="background:#7c5cff" title="#7c5cff"></button><button type="button" class="be-swatch" data-color="#a855f7" style="background:#a855f7" title="#a855f7"></button><button type="button" class="be-swatch" data-color="#ec4899" style="background:#ec4899" title="#ec4899"></button><button type="button" class="be-swatch" data-color="#fb7185" style="background:#fb7185" title="#fb7185"></button><button type="button" class="be-swatch" data-color="#92400e" style="background:#92400e" title="#92400e"></button></div>
+                <label class="be-opt" title="Свой цвет"><input type="color" id="be-color" value="#7c5cff"></label>
+                <label class="be-opt">Толщина <input type="range" id="be-size" min="1" max="64" value="8"> <span id="be-size-label">8 px</span></label>
+                <label class="be-opt">Фон <input type="color" id="be-bg" value="#1b1d24"></label>
+            </div>
+            <div class="be-canvas-wrap"><canvas id="banner-canvas" width="960" height="320"></canvas></div>
+            <span class="profile-hint">Баннер 3:1. Рисуйте мышью или пером; текст — кликните по холсту и введите, Enter — готово.</span>
+            <div class="be-actions">
+                <button type="button" class="btn-secondary" id="be-cancel">Отмена</button>
+                <button type="button" class="btn-primary" id="be-apply">Готово</button>
+            </div>
+        </div>
+    </div>
+
     <div id="settings-modal" class="modal-overlay">
         <div class="modal-card fade-in settings-modal-card">
             <aside class="settings-sidebar">
@@ -4590,6 +4686,16 @@
                 <div class="settings-body">
 
             <div class="settings-tab-panel active" data-tab-panel="profile">
+                <div class="profile-banner-block">
+                    <div class="profile-banner-preview" id="profile-banner-preview">
+                        <img id="profile-banner-img" alt="Баннер профиля" hidden>
+                        <span class="profile-banner-empty">Баннер не задан — нарисуйте свой</span>
+                    </div>
+                    <div class="profile-banner-actions">
+                        <button type="button" class="btn-file-label" id="banner-draw-btn">🎨 Нарисовать баннер</button>
+                        <button type="button" class="btn-file-label" id="banner-remove-btn">Убрать</button>
+                    </div>
+                </div>
                 <div class="profile-row">
                     <img id="profile-avatar-preview" class="profile-avatar-preview" src="" alt="Аватар">
                     <div class="profile-avatar-controls">
@@ -4602,8 +4708,14 @@
                     </div>
                 </div>
                 <div class="control-group">
-                    <label>Никнейм</label>
+                    <label>Юзернейм</label>
                     <input type="text" id="profile-username">
+                    <span class="profile-hint">Уникальное имя, по нему вас находят и упоминают: @юзернейм</span>
+                </div>
+                <div class="control-group">
+                    <label>Ник <span class="profile-hint" style="display:inline">(необязательно)</span></label>
+                    <input type="text" id="profile-display-name" maxlength="32" placeholder="Как вас показывать другим">
+                    <span class="profile-hint">Если указан, показывается вместо юзернейма в чате и в звонках.</span>
                 </div>
                 <button class="btn-primary" id="save-profile-btn">Сохранить профиль</button>
                 <button class="btn-danger-ghost settings-logout" id="logout-btn">Выйти из профиля</button>

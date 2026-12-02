@@ -709,6 +709,7 @@ const profileAvatarPreview = document.getElementById('profile-avatar-preview');
 const profileAvatarUrlInput = document.getElementById('profile-avatar-url');
 const profileAvatarFileInput = document.getElementById('profile-avatar-file');
 const profileUsernameInput = document.getElementById('profile-username');
+const profileDisplayNameInput = document.getElementById('profile-display-name');
 const saveProfileBtn = document.getElementById('save-profile-btn');
 
 const imageLightbox = document.getElementById('image-lightbox');
@@ -956,7 +957,42 @@ setChatEnabled(false);
 
 let myPeer = null;
 let myPeerId = null;
-let currentUser = { username: '', avatar: '', room: null, token: null };
+let currentUser = { username: '', displayName: '', banner: '', avatar: '', room: null, token: null };
+
+// ---------- Профили: юзернейм (@username) + необязательный «ник» (отображаемое имя) + баннер ----------
+// username — уникальный идентификатор (раньше «никнейм»): по нему упоминания, вход, роли.
+// displayName — необязательное красивое имя, которое показывается вместо юзернейма.
+// banner — URL нарисованного баннера. Профили других людей копим в кэше по юзернейму.
+const profileCache = {};   // { 'username(lower)': { displayName, banner } }
+let pendingBannerBlob = null;   // нарисованный, но ещё не загруженный баннер
+let pendingBannerUrl = '';      // objectURL для превью несохранённого баннера
+let pendingBannerDraft = '';    // dataURL черновика, чтобы можно было продолжить рисовать
+let bannerRemoved = false;
+function profileKey(username) { return String(username || '').trim().toLowerCase(); }
+function rememberProfile(username, src) {
+    if (!username || !src || typeof src !== 'object') return;
+    if (src.displayName === undefined && src.banner === undefined) return;
+    const key = profileKey(username);
+    const cur = profileCache[key] || {};
+    if (src.displayName !== undefined) cur.displayName = String(src.displayName || '');
+    if (src.banner !== undefined) cur.banner = String(src.banner || '');
+    profileCache[key] = cur;
+}
+function rememberUsersProfiles(users) {
+    if (!users) return;
+    Object.values(users).forEach(u => { if (u && u.username) rememberProfile(u.username, u); });
+}
+function getProfileData(username) {
+    if (profileKey(username) === profileKey(currentUser.username)) {
+        return { displayName: currentUser.displayName || '', banner: currentUser.banner || '' };
+    }
+    return profileCache[profileKey(username)] || { displayName: '', banner: '' };
+}
+// Имя для показа: ник, если задан, иначе юзернейм.
+function shownName(username) {
+    const p = getProfileData(username);
+    return (p.displayName && p.displayName.trim()) || username;
+}
 let pendingAvatarFile = null; // выбранный файл аватарки, ещё не загруженный на сервер
 
 // ---------- Своя шапка окна десктоп-приложения (Tauri) ----------
@@ -4168,6 +4204,8 @@ function saveProfileToStorage() {
     try {
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({
             username: currentUser.username,
+            displayName: currentUser.displayName || '',
+            banner: currentUser.banner || '',
             avatar: currentUser.avatar,
             token: currentUser.token || null
         }));
@@ -4226,6 +4264,8 @@ async function refreshAuthToken() {
             currentUser.token = data.token;
             if (data.username) currentUser.username = data.username;
             if (data.avatar) currentUser.avatar = data.avatar;
+            if (data.displayName !== undefined) currentUser.displayName = data.displayName || '';
+            if (data.banner !== undefined) currentUser.banner = data.banner || '';
             lastTokenRefreshAt = Date.now();
             saveProfileToStorage();
             return 'ok';
@@ -4285,6 +4325,8 @@ async function applyAuthSuccess(data) {
     currentUser.username = data.username;
     currentUser.avatar = data.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(data.username)}`;
     currentUser.token = data.token || null;
+    if (data.displayName !== undefined) currentUser.displayName = data.displayName || '';
+    if (data.banner !== undefined) currentUser.banner = data.banner || '';
     usernameInput.value = currentUser.username;
     avatarInput.value = currentUser.avatar;
 
@@ -4572,6 +4614,7 @@ async function initPeer() {
         if (call.metadata && call.metadata.username && !isPeerRecentlyLeft(call.peer)) {
             const prev = connectedUsers[call.peer] || {};
             connectedUsers[call.peer] = { ...prev, username: call.metadata.username, avatar: call.metadata.avatar };
+            rememberProfile(call.metadata.username, call.metadata);
             updateVoiceUsersList();
         }
         handleIncomingCall(call);
@@ -5736,6 +5779,7 @@ socket.on('call started', ({ room } = {}) => {
 });
 
 socket.on('room users', (usersInRoom, room) => {
+    rememberUsersProfiles(usersInRoom);
     const nextRoomUserCount = Object.keys(usersInRoom || {}).length;
     if (room) roomUserCounts[room] = nextRoomUserCount;
 
@@ -6006,7 +6050,7 @@ function enableOpusDtx(sdp) {
 function startCall(peerId) {
     if (!myPeer || myPeer.destroyed || !localMediaStream) { scheduleCallRetry(peerId); return; }
     const call = myPeer.call(peerId, localMediaStream, {
-        metadata: { username: currentUser.username, avatar: currentUser.avatar },
+        metadata: { username: currentUser.username, avatar: currentUser.avatar, displayName: currentUser.displayName || '', banner: currentUser.banner || '' },
         sdpTransform: enableOpusDtx
     });
     // PeerJS возвращает undefined, если сигнальное соединение сейчас разорвано.
@@ -6208,7 +6252,8 @@ function renderRemoteVideoState(peerId) {
     }
 }
 
-socket.on('user connected', ({ username, avatar, peerId }) => {
+socket.on('user connected', ({ username, avatar, peerId, displayName, banner }) => {
+    rememberProfile(username, { displayName, banner });
     // Раньше здесь запись полностью перезаписывалась заново собранным объектом
     // без micMuted/deafened — а событие 'room users' (с уже верным статусом мута)
     // приходит непосредственно ПЕРЕД этим событием, и его тут же затирало.
@@ -6290,12 +6335,13 @@ function buildOffCallRows(users) {
     return rest.map(m => {
         const row = document.createElement('div');
         row.className = 'voice-user-row offcall' + (m.online ? '' : ' offline');
+        rememberProfile(m.username, m);
         row.innerHTML = `
             <div class="user-avatar-wrap">
                 <img src="${m.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(m.username)}`}" class="user-avatar" alt="">
                 <span class="presence-dot${m.online ? ' online' : ''}" title="${m.online ? 'В сети' : 'Не в сети'}"></span>
             </div>
-            <span class="voice-user-name" title="${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(m.username)}</span>
+            <span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>
             <span class="offcall-sub">${m.online ? 'в сети' : 'не в сети'}</span>
         `;
         return row;
@@ -6323,7 +6369,7 @@ function buildVoiceUserRow(id, user, interactive = true) {
             <span class="status-badge mic-mute-badge${(user.micMuted && !user.deafened) ? ' visible' : ''}" ${ids('mic-badge')} title="Микрофон выключен">${MIC_OFF_ICON_SVG}</span>
             <span class="status-badge deafen-badge${user.deafened ? ' visible' : ''}" ${ids('deafen-badge')} title="Наушники выключены">${DEAFEN_OFF_ICON_SVG}</span>
         </div>
-        <span class="voice-user-name" title="${escapeHtml(user.username || 'Участник')}" style="color:${getUserColor(user.username)}">${escapeHtml(user.username || 'Участник')}</span>
+        <span class="voice-user-name" title="@${escapeHtml(user.username || 'Участник')}" style="color:${getUserColor(user.username)}">${escapeHtml(user.username ? shownName(user.username) : 'Участник')}</span>
         ${user.micRevoked ? '<span class="mic-revoked-tag" title="Модератор отключил этому участнику микрофон">без микрофона</span>' : ''}
         ${netQualityHtml}
     `;
@@ -6508,6 +6554,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
         <input type="range" id="user-volume-range" min="0" max="500" step="1" value="${percent}">
         <div class="user-volume-popover-value">${percent}%</div>
         <span class="profile-hint">Меняется только у вас — собеседник об этом не узнает</span>
+        <button type="button" class="listen-invite-btn" id="user-profile-btn"><span>Открыть профиль</span></button>
         <button type="button" class="listen-invite-btn" id="user-local-mute-btn"></button>
         ${canModMic ? `<div class="user-volume-popover-divider"></div>
         <button type="button" class="listen-invite-btn${micRevoked ? ' is-active' : ''}" id="user-mic-access-btn"><span>${micRevoked ? 'Вернуть доступ к микрофону' : 'Забрать доступ к микрофону'}</span></button>` : ''}
@@ -6519,6 +6566,12 @@ function openUserVolumePopover(peerId, anchorEl, username) {
     `;
     document.body.appendChild(pop);
 
+    pop.querySelector('#user-profile-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeUserVolumePopover();
+        const av = (connectedUsers[peerId] && connectedUsers[peerId].avatar) || '';
+        openProfileCard(username, av);
+    });
     const micAccessBtn = pop.querySelector('#user-mic-access-btn');
     if (micAccessBtn) micAccessBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -7394,6 +7447,9 @@ settingsBtn.addEventListener('click', () => {
     profileAvatarUrlInput.value = currentUser.avatar;
     profileAvatarPreview.src = currentUser.avatar;
     pendingAvatarFile = null;
+    if (profileDisplayNameInput) profileDisplayNameInput.value = currentUser.displayName || '';
+    resetPendingBanner();
+    renderBannerPreview();
     switchSettingsTab('profile');
     settingsModal.style.display = 'flex';
 });
@@ -8343,17 +8399,40 @@ function findEveryoneMatches(text) {
 
 // Собирает HTML текста сообщения с подсвеченными @упоминаниями. Текст всё
 // равно полностью экранируется — подсветка добавляется поверх escapeHtml.
+// Экранирует текст и превращает http(s)-ссылки в кликабельные. Принимаются только
+// http/https; всё остальное (в том числе javascript:) остаётся обычным текстом.
+function linkifyText(text) {
+    const re = /https?:\/\/[^\s<>"']+/gi;
+    let html = '', last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+        let url = m[0];
+        // хвостовая пунктуация и лишние закрывающие скобки не входят в ссылку
+        let trail = '';
+        while (/[.,!?;:)\]}»…]$/.test(url)) {
+            if (url.endsWith(')') && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) break;
+            trail = url.slice(-1) + trail;
+            url = url.slice(0, -1);
+        }
+        if (url.length < 9) continue;
+        html += escapeHtml(text.slice(last, m.index));
+        html += `<a class="msg-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`;
+        html += escapeHtml(trail);
+        last = m.index + m[0].length;
+    }
+    return html + escapeHtml(text.slice(last));
+}
+
 function renderMessageTextWithMentions(text, members, myUsername) {
     const tokens = [...findMentionMatches(text, members), ...findEveryoneMatches(text)]
         .sort((a, b) => a.index - b.index);
-    if (!tokens.length) return escapeHtml(text);
+    if (!tokens.length) return linkifyText(text);
 
     const meLower = (myUsername || '').toLowerCase();
     let html = '';
     let lastIndex = 0;
     tokens.forEach((tok) => {
         if (tok.index < lastIndex) return; // токены не должны пересекаться
-        html += escapeHtml(text.slice(lastIndex, tok.index));
+        html += linkifyText(text.slice(lastIndex, tok.index));
         if (tok.everyone) {
             html += `<span class="mention mention-all">f@</span>`;
         } else {
@@ -8362,7 +8441,7 @@ function renderMessageTextWithMentions(text, members, myUsername) {
         }
         lastIndex = tok.index + tok.length;
     });
-    html += escapeHtml(text.slice(lastIndex));
+    html += linkifyText(text.slice(lastIndex));
     return html;
 }
 
@@ -8699,6 +8778,27 @@ messagesDiv.addEventListener('click', (e) => {
     // Скачивание файла. В десктопном приложении (WebView2) ссылка с target=_blank и
     // скачивание «молча» не срабатывают — просим приложение открыть ссылку в браузере
     // по умолчанию, который и скачает файл (сервер отдаёт его под настоящим именем).
+    // Клик по нику или аватарке автора — карточка профиля.
+    const whoEl = e.target.closest('.msg-sender[data-user], .msg-avatar[data-user]');
+    if (whoEl && whoEl.dataset.user) {
+        const imgEl = whoEl.matches('.msg-avatar') ? whoEl.querySelector('img') : whoEl.closest('.chat-message')?.querySelector('.msg-avatar img');
+        openProfileCard(whoEl.dataset.user, imgEl ? imgEl.src : '');
+        return;
+    }
+    // Ссылки в тексте сообщений: в десктопном приложении открываем в браузере по умолчанию.
+    const msgLink = e.target.closest('a.msg-link');
+    if (msgLink) {
+        e.preventDefault();
+        e.stopPropagation();
+        const href = msgLink.href;
+        if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+            window.__TAURI__.core.invoke('open_download', { url: href })
+                .catch(() => { window.open(href, '_blank', 'noopener'); });
+        } else {
+            window.open(href, '_blank', 'noopener');
+        }
+        return;
+    }
     const fileLink = e.target.closest('a.chat-file');
     if (fileLink && window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
         e.preventDefault();
@@ -9037,6 +9137,7 @@ function buildMessageActionsHtml({ id, canInteract, isMine }) {
 function buildChatAvatarEl(name, avatarUrl) {
     const wrap = document.createElement('span');
     wrap.className = 'msg-avatar';
+    wrap.dataset.user = name || '';
     wrap.setAttribute('aria-hidden', 'true');
     const initial = (String(name || '?').trim().charAt(0) || '?').toUpperCase();
     const showInitial = () => {
@@ -9096,7 +9197,7 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
     // Ответ: цитата над сообщением (в объединённом блоке — у каждого сообщения своя).
     let html = buildReplyQuoteHtml(reply, reply_to);
     if (!joinGroup) {
-        html += `<strong class="msg-sender" style="color:${getUserColor(name)}">${escapeHtml(name)}:</strong> `;
+        html += `<strong class="msg-sender" data-user="${escapeHtml(name)}" title="@${escapeHtml(name)}" style="color:${getUserColor(name)}">${escapeHtml(shownName(name))}:</strong> `;
         if (isWhisper) {
             const meLowerW = (currentUser.username || '').toLowerCase();
             const iAmSender = name.toLowerCase() === meLowerW;
@@ -9791,6 +9892,8 @@ logoutConfirmBtn.addEventListener('click', () => {
     if (stored && stored.username) {
         currentUser.username = stored.username;
         currentUser.avatar = stored.avatar || '';
+        currentUser.displayName = stored.displayName || '';
+        currentUser.banner = stored.banner || '';
         currentUser.token = stored.token || null;
         usernameInput.value = currentUser.username;
         avatarInput.value = currentUser.avatar;
@@ -9865,13 +9968,26 @@ saveProfileBtn.addEventListener('click', async () => {
             newAvatar = profileAvatarUrlInput.value.trim();
         }
 
+        // Баннер: нарисованный → загружаем как картинку; «Убрать» → пустая строка.
+        const newDisplayName = (profileDisplayNameInput ? profileDisplayNameInput.value : '').trim().slice(0, 32);
+        let newBanner = currentUser.banner || '';
+        if (bannerRemoved) newBanner = '';
+        if (pendingBannerBlob) {
+            const fd = new FormData();
+            fd.append('image', new File([pendingBannerBlob], 'banner.png', { type: 'image/png' }));
+            const bres = await fetch('/upload', { method: 'POST', body: fd });
+            const bdata = await bres.json().catch(() => ({}));
+            if (!bres.ok) throw new Error(bdata.error || 'Не удалось загрузить баннер');
+            newBanner = bdata.url;
+        }
+
         // Если это зарегистрированный аккаунт (есть токен) — сначала сохраняем ник/аватарку
         // на сервере. Он же проверит, не занят ли новый ник, и перевыпустит токен.
         if (currentUser.token) {
             const res = await authFetch('/auth/profile', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username: newUsername, avatar: newAvatar })
+                body: JSON.stringify({ username: newUsername, avatar: newAvatar, displayName: newDisplayName, banner: newBanner })
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Не удалось сохранить профиль на сервере');
@@ -9879,12 +9995,17 @@ saveProfileBtn.addEventListener('click', async () => {
             currentUser.token = data.token;
             currentUser.username = data.username;
             currentUser.avatar = data.avatar || newAvatar;
+            currentUser.displayName = data.displayName !== undefined ? (data.displayName || '') : newDisplayName;
+            currentUser.banner = data.banner !== undefined ? (data.banner || '') : newBanner;
         } else {
             currentUser.username = newUsername;
             currentUser.avatar = newAvatar;
+            currentUser.displayName = newDisplayName;
+            currentUser.banner = newBanner;
         }
 
         pendingAvatarFile = null;
+        resetPendingBanner();
         saveProfileToStorage();
 
         // Обновляем себя локально сразу, не дожидаясь ответа сервера
@@ -9901,6 +10022,8 @@ saveProfileBtn.addEventListener('click', async () => {
 
         socket.emit('update profile', {
             username: currentUser.username,
+            displayName: currentUser.displayName || '',
+            banner: currentUser.banner || '',
             avatar: currentUser.avatar,
             token: currentUser.token || null
         });
@@ -9914,6 +10037,352 @@ saveProfileBtn.addEventListener('click', async () => {
         saveProfileBtn.innerText = 'Сохранить профиль';
     }
 });
+// ---------- Баннер профиля: превью, редактор-рисовалка и карточка профиля ----------
+const profileBannerPreview = document.getElementById('profile-banner-preview');
+const profileBannerImg = document.getElementById('profile-banner-img');
+
+function resetPendingBanner() {
+    if (pendingBannerUrl) { try { URL.revokeObjectURL(pendingBannerUrl); } catch (e) {} }
+    pendingBannerBlob = null; pendingBannerUrl = ''; pendingBannerDraft = ''; bannerRemoved = false;
+}
+function renderBannerPreview() {
+    if (!profileBannerPreview || !profileBannerImg) return;
+    const src = pendingBannerUrl || (bannerRemoved ? '' : (currentUser.banner || ''));
+    profileBannerImg.hidden = !src;
+    if (src) profileBannerImg.src = src; else profileBannerImg.removeAttribute('src');
+    profileBannerPreview.classList.toggle('has-banner', !!src);
+    const rm = document.getElementById('banner-remove-btn');
+    if (rm) rm.disabled = !src;
+}
+document.getElementById('banner-remove-btn')?.addEventListener('click', () => {
+    if (pendingBannerUrl) { try { URL.revokeObjectURL(pendingBannerUrl); } catch (e) {} }
+    pendingBannerBlob = null; pendingBannerUrl = ''; pendingBannerDraft = '';
+    bannerRemoved = true;
+    renderBannerPreview();
+});
+
+// ----- Редактор -----
+(function initBannerEditor() {
+    const modal = document.getElementById('banner-editor-modal');
+    const canvas = document.getElementById('banner-canvas');
+    if (!modal || !canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const W = canvas.width, H = canvas.height;
+    const colorInput = document.getElementById('be-color');
+    const sizeInput = document.getElementById('be-size');
+    const sizeLabel = document.getElementById('be-size-label');
+    const bgInput = document.getElementById('be-bg');
+    const fillShapeChk = document.getElementById('be-fill-shape');
+    const undoBtn = document.getElementById('be-undo');
+    const redoBtn = document.getElementById('be-redo');
+    const wrap = canvas.parentElement;
+
+    let tool = 'brush', color = colorInput.value, size = +sizeInput.value, bg = bgInput.value;
+    let drawing = false, startPt = null, lastPt = null, snapshot = null, textBox = null;
+    let undoStack = [], redoStack = [];
+
+    function setBg(c) { bg = c; canvas.style.background = c; bgInput.value = c; }
+    function pushHistory() {
+        undoStack.push({ img: ctx.getImageData(0, 0, W, H), bg });
+        if (undoStack.length > 40) undoStack.shift();
+        redoStack = [];
+        syncHistoryBtns();
+    }
+    function syncHistoryBtns() { undoBtn.disabled = undoStack.length <= 1; redoBtn.disabled = !redoStack.length; }
+    function restore(entry) { ctx.putImageData(entry.img, 0, 0); setBg(entry.bg); }
+    function undo() { if (undoStack.length <= 1) return; redoStack.push(undoStack.pop()); restore(undoStack[undoStack.length - 1]); syncHistoryBtns(); }
+    function redo() { if (!redoStack.length) return; const e = redoStack.pop(); undoStack.push(e); restore(e); syncHistoryBtns(); }
+
+    function pt(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+    }
+    function hexToRgba(hex) {
+        const h = hex.replace('#', '');
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 255];
+    }
+    function setupStroke(erase) {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = size; ctx.strokeStyle = color; ctx.fillStyle = color;
+        ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+    }
+
+    function floodFill(x, y, rgba) {
+        x = Math.floor(x); y = Math.floor(y);
+        const img = ctx.getImageData(0, 0, W, H), d = img.data;
+        const idx = (x, y) => (y * W + x) * 4;
+        const i0 = idx(x, y);
+        const target = [d[i0], d[i0 + 1], d[i0 + 2], d[i0 + 3]];
+        if (target.every((v, k) => v === rgba[k])) return;
+        const tol = 48;
+        const match = (i) => Math.abs(d[i] - target[0]) <= tol && Math.abs(d[i + 1] - target[1]) <= tol &&
+            Math.abs(d[i + 2] - target[2]) <= tol && Math.abs(d[i + 3] - target[3]) <= tol;
+        const stack = [[x, y]];
+        const seen = new Uint8Array(W * H);
+        while (stack.length) {
+            let [cx, cy] = stack.pop();
+            while (cy >= 0 && !seen[cy * W + cx] && match(idx(cx, cy))) cy--;
+            cy++;
+            let left = false, right = false;
+            while (cy < H && !seen[cy * W + cx] && match(idx(cx, cy))) {
+                const i = idx(cx, cy);
+                d[i] = rgba[0]; d[i + 1] = rgba[1]; d[i + 2] = rgba[2]; d[i + 3] = rgba[3];
+                seen[cy * W + cx] = 1;
+                if (cx > 0) { const m = !seen[cy * W + cx - 1] && match(idx(cx - 1, cy)); if (m && !left) { stack.push([cx - 1, cy]); left = true; } else if (!m) left = false; }
+                if (cx < W - 1) { const m = !seen[cy * W + cx + 1] && match(idx(cx + 1, cy)); if (m && !right) { stack.push([cx + 1, cy]); right = true; } else if (!m) right = false; }
+                cy++;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+    }
+
+    function drawShape(a, b, shiftKey) {
+        setupStroke(false);
+        if (tool === 'line') {
+            let { x, y } = b;
+            if (shiftKey) { // с Shift — строго горизонталь/вертикаль/45°
+                const dx = b.x - a.x, dy = b.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(dx, dy);
+                x = a.x + Math.cos(ang) * len; y = a.y + Math.sin(ang) * len;
+            }
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(x, y); ctx.stroke();
+        } else if (tool === 'rect') {
+            let w = b.x - a.x, h = b.y - a.y;
+            if (shiftKey) { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
+            if (fillShapeChk.checked) ctx.fillRect(a.x, a.y, w, h); else ctx.strokeRect(a.x, a.y, w, h);
+        } else if (tool === 'ellipse') {
+            let w = b.x - a.x, h = b.y - a.y;
+            if (shiftKey) { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
+            ctx.beginPath(); ctx.ellipse(a.x + w / 2, a.y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+            if (fillShapeChk.checked) ctx.fill(); else ctx.stroke();
+        }
+    }
+
+    function commitText(value, at) {
+        value = (value || '').trim();
+        if (!value) return;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = color;
+        ctx.font = `700 ${Math.max(14, size * 3)}px system-ui, "Segoe UI", sans-serif`;
+        ctx.textBaseline = 'top';
+        ctx.fillText(value, at.x, at.y);
+        pushHistory();
+    }
+    function closeTextBox(commit) {
+        if (!textBox) return;
+        const { el, at } = textBox;
+        textBox = null;
+        const v = el.value;
+        el.remove();
+        if (commit) commitText(v, at);
+    }
+    function openTextBox(at) {
+        closeTextBox(true);
+        const r = canvas.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+        const el = document.createElement('input');
+        el.type = 'text'; el.className = 'be-text-input'; el.maxLength = 60; el.placeholder = 'Текст…';
+        el.style.left = (r.left - wr.left + at.x * (r.width / W)) + 'px';
+        el.style.top = (r.top - wr.top + at.y * (r.height / H)) + 'px';
+        el.style.color = color;
+        el.style.fontSize = Math.max(14, size * 3) * (r.width / W) + 'px';
+        el.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); closeTextBox(true); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeTextBox(false); }
+        });
+        el.addEventListener('blur', () => setTimeout(() => closeTextBox(true), 0));
+        wrap.appendChild(el);
+        textBox = { el, at };
+        setTimeout(() => el.focus(), 0);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const p = pt(e);
+        if (tool === 'text') { e.preventDefault(); openTextBox(p); return; }
+        closeTextBox(true);
+        if (tool === 'picker') {
+            const px = ctx.getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1).data;
+            const hex = px[3] < 8 ? bg : '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+            color = hex; colorInput.value = hex; syncSwatches();
+            return;
+        }
+        if (tool === 'fill') {
+            // Заливка пустой (прозрачной) области красит фон-слой; чтобы заливать «поверх фона», красим пиксели.
+            floodFill(p.x, p.y, hexToRgba(color));
+            pushHistory();
+            return;
+        }
+        drawing = true; startPt = p; lastPt = p;
+        canvas.setPointerCapture(e.pointerId);
+        if (tool === 'brush' || tool === 'eraser') {
+            setupStroke(tool === 'eraser');
+            ctx.beginPath(); ctx.arc(p.x, p.y, size / 2, 0, Math.PI * 2);
+            ctx.fillStyle = color; ctx.fill();
+        } else {
+            snapshot = ctx.getImageData(0, 0, W, H);
+        }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+        if (!drawing) return;
+        const p = pt(e);
+        if (tool === 'brush' || tool === 'eraser') {
+            setupStroke(tool === 'eraser');
+            ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+            lastPt = p;
+        } else if (snapshot) {
+            ctx.putImageData(snapshot, 0, 0);
+            drawShape(startPt, p, e.shiftKey);
+        }
+    });
+    function endDraw() {
+        if (!drawing) return;
+        drawing = false; snapshot = null;
+        ctx.globalCompositeOperation = 'source-over';
+        pushHistory();
+    }
+    canvas.addEventListener('pointerup', endDraw);
+    canvas.addEventListener('pointercancel', endDraw);
+
+    // Инструменты и параметры
+    function syncSwatches() {
+        modal.querySelectorAll('.be-swatch').forEach(b => b.classList.toggle('active', b.dataset.color.toLowerCase() === color.toLowerCase()));
+    }
+    modal.querySelectorAll('.be-tool').forEach(b => b.addEventListener('click', () => {
+        closeTextBox(true);
+        tool = b.dataset.tool;
+        modal.querySelectorAll('.be-tool').forEach(x => x.classList.toggle('active', x === b));
+        canvas.style.cursor = tool === 'picker' ? 'copy' : tool === 'text' ? 'text' : 'crosshair';
+        modal.querySelector('.be-fill-shape-wrap').style.visibility = (tool === 'rect' || tool === 'ellipse') ? 'visible' : 'hidden';
+    }));
+    modal.querySelectorAll('.be-swatch').forEach(b => b.addEventListener('click', () => {
+        color = b.dataset.color; colorInput.value = color; syncSwatches();
+        if (tool === 'eraser' || tool === 'picker') modal.querySelector('.be-tool[data-tool="brush"]').click();
+    }));
+    colorInput.addEventListener('input', () => { color = colorInput.value; syncSwatches(); });
+    sizeInput.addEventListener('input', () => { size = +sizeInput.value; sizeLabel.textContent = size + ' px'; });
+    bgInput.addEventListener('change', () => { setBg(bgInput.value); pushHistory(); });
+    undoBtn.addEventListener('click', undo);
+    redoBtn.addEventListener('click', redo);
+    document.getElementById('be-clear').addEventListener('click', () => {
+        closeTextBox(false);
+        ctx.clearRect(0, 0, W, H); pushHistory();
+    });
+
+    function loadImageOntoCanvas(src) {
+        return new Promise((resolve) => {
+            if (!src) return resolve(false);
+            const img = new Image();
+            if (!/^data:|^blob:/.test(src)) img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    ctx.clearRect(0, 0, W, H);
+                    ctx.drawImage(img, 0, 0, W, H);
+                    ctx.getImageData(0, 0, 1, 1); // бросит ошибку, если холст «испачкан» чужим источником
+                    resolve(true);
+                } catch (err) { ctx.clearRect(0, 0, W, H); resolve(false); }
+            };
+            img.onerror = () => resolve(false);
+            img.src = src;
+        });
+    }
+
+    async function openEditor() {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        undoStack = []; redoStack = [];
+        setBg('#1b1d24');
+        const loaded = await loadImageOntoCanvas(pendingBannerDraft || (!bannerRemoved && currentUser.banner) || '');
+        if (loaded && !pendingBannerDraft) setBg('#1b1d24');
+        pushHistory();
+        modal.querySelector('.be-tool[data-tool="brush"]').click();
+        syncSwatches();
+        modal.style.display = 'flex';
+    }
+    function closeEditor() { closeTextBox(false); modal.style.display = 'none'; }
+
+    document.getElementById('banner-draw-btn')?.addEventListener('click', openEditor);
+    document.getElementById('be-cancel').addEventListener('click', closeEditor);
+    document.getElementById('be-apply').addEventListener('click', () => {
+        closeTextBox(true);
+        // Итог = фон + рисунок, склеенные в одну картинку
+        const out = document.createElement('canvas');
+        out.width = W; out.height = H;
+        const octx = out.getContext('2d');
+        octx.fillStyle = bg; octx.fillRect(0, 0, W, H);
+        octx.drawImage(canvas, 0, 0);
+        out.toBlob((blob) => {
+            if (!blob) { showToast('Не удалось сохранить рисунок'); return; }
+            if (pendingBannerUrl) { try { URL.revokeObjectURL(pendingBannerUrl); } catch (e) {} }
+            pendingBannerBlob = blob;
+            pendingBannerUrl = URL.createObjectURL(blob);
+            pendingBannerDraft = out.toDataURL('image/png');
+            bannerRemoved = false;
+            renderBannerPreview();
+            closeEditor();
+            showToast('Баннер готов — нажмите «Сохранить профиль»', 4000);
+        }, 'image/png');
+    });
+    modal.addEventListener('keydown', (e) => {
+        if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+        const k = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+        else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+        else if (k === 'escape') { closeEditor(); }
+    });
+    modal.tabIndex = -1;
+    modal.addEventListener('mousedown', (e) => { if (e.target === modal) closeEditor(); });
+    // горячие клавиши ловим, когда редактор открыт
+    document.addEventListener('keydown', (e) => {
+        if (modal.style.display === 'flex' && !modal.contains(document.activeElement)) modal.focus();
+    });
+})();
+
+// ----- Карточка профиля -----
+let profileCardEl = null;
+const profileFetchTried = new Set();
+function closeProfileCard() { if (profileCardEl) { profileCardEl.remove(); profileCardEl = null; } }
+function openProfileCard(username, avatarUrl) {
+    if (!username) return;
+    closeProfileCard();
+    const isSelf = profileKey(username) === profileKey(currentUser.username);
+    const avatar = (isSelf ? currentUser.avatar : avatarUrl) || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(username)}`;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay profile-card-overlay';
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+        <div class="modal-card profile-card fade-in" role="dialog" aria-label="Профиль">
+            <div class="pc-banner" style="--pc-color:${getUserColor(username)}"><img class="pc-banner-img" alt="" hidden></div>
+            <img class="pc-avatar" alt="" src="${escapeHtml(avatar)}">
+            <div class="pc-body">
+                <div class="pc-name"></div>
+                <div class="pc-username">@${escapeHtml(username)}</div>
+            </div>
+        </div>`;
+    const fill = () => {
+        const prof = getProfileData(username);
+        overlay.querySelector('.pc-name').textContent = (prof.displayName && prof.displayName.trim()) || username;
+        const bi = overlay.querySelector('.pc-banner-img');
+        if (prof.banner) { bi.src = prof.banner; bi.hidden = false; } else { bi.hidden = true; }
+        overlay.querySelector('.pc-banner').classList.toggle('has-banner', !!prof.banner);
+    };
+    fill();
+    overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeProfileCard(); });
+    document.body.appendChild(overlay);
+    profileCardEl = overlay;
+
+    // Если о человеке ничего не знаем — один раз пробуем спросить сервер (необязательный эндпоинт).
+    const known = getProfileData(username);
+    if (!isSelf && !known.banner && !known.displayName && !profileFetchTried.has(profileKey(username))) {
+        profileFetchTried.add(profileKey(username));
+        fetch('/api/profile/' + encodeURIComponent(username)).then(r => r.ok ? r.json() : null).then(data => {
+            if (!data) return;
+            rememberProfile(username, { displayName: data.displayName || '', banner: data.banner || '' });
+            if (profileCardEl === overlay) fill();
+            if (currentUser.room) updateVoiceUsersList();
+        }).catch(() => {});
+    }
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && profileCardEl) closeProfileCard(); });
+
 // ---------- Изменение размера панелей перетаскиванием (как в Discord) ----------
 function makeColumnResizable(resizerEl, targetEl, { min, max, storageKey, invert = false }) {
     if (!resizerEl || !targetEl) return;
