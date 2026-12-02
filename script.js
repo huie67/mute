@@ -4486,6 +4486,9 @@ socket.on('connect', () => {
         socket.timeout(5000).emit('register user', {
             username: currentUser.username,
             avatar: currentUser.avatar,
+            displayName: currentUser.displayName || '',
+            banner: currentUser.banner || '',
+            activity: currentUser.activity || null,
             peerId: myPeerId,
             token: currentUser.token || null
         }, () => {
@@ -4595,6 +4598,9 @@ async function initPeer() {
         socket.timeout(5000).emit('register user', {
             username: currentUser.username,
             avatar: currentUser.avatar,
+            displayName: currentUser.displayName || '',
+            banner: currentUser.banner || '',
+            activity: currentUser.activity || null,
             peerId: id,
             token: currentUser.token || null
         }, () => requestMyServers());
@@ -10647,6 +10653,7 @@ function setCurrentActivity(next) {
     currentUser.activity = next;
     if (next) pushRecentGame(next.name);
     broadcastMyProfile();
+    if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('update activity', { activity: next });
     if (currentUser.room) updateVoiceUsersList();
     renderActivityStatus();
 }

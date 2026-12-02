@@ -182,6 +182,9 @@ async function initDb() {
     // Цвет самого окна приложения (фон) — отдельно от акцентного цвета, тоже привязан к аккаунту.
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_bg_color TEXT;`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS saved_gifs TEXT;`);
+    // Профиль: необязательный «ник» (отображаемое имя) и баннер (URL нарисованной картинки).
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS banner TEXT;`);
 
     // Пользовательские серверы/комнаты. Метаданные хранятся в Neon, поэтому
     // переживают перезапуск/деплой Render. owner_socket_id намеренно не хранится:
@@ -770,6 +773,40 @@ function themeFromUserRow(user) {
     };
 }
 
+// ---------- Профиль: ник (displayName), баннер, игровая активность ----------
+const DISPLAY_NAME_MAX = 32;
+const BANNER_URL_MAX = 600;
+const ACTIVITY_NAME_MAX = 48;
+
+function cleanDisplayName(v) {
+    if (typeof v !== 'string') return null;
+    const t = v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, DISPLAY_NAME_MAX);
+    return t || null;
+}
+
+// Баннер показывается другим людям как <img>, поэтому принимаем только наши картинки
+// (Cloudinary, куда уходит /upload) или путь на этом же сервере — чужие адреса стали бы «пикселем слежки».
+function cleanBannerUrl(v) {
+    if (typeof v !== 'string') return null;
+    const t = v.trim();
+    if (!t || t.length > BANNER_URL_MAX) return null;
+    if (/^https:\/\/res\.cloudinary\.com\//i.test(t)) return t;
+    if (/^\/[^/\\]/.test(t)) return t;
+    return null;
+}
+
+function cleanActivity(a) {
+    if (!a || typeof a !== 'object') return null;
+    const name = typeof a.name === 'string' ? a.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, ACTIVITY_NAME_MAX) : '';
+    if (!name) return null;
+    const since = Number(a.since);
+    return { name, since: Number.isFinite(since) && since > 0 && since <= Date.now() + 60000 ? since : Date.now() };
+}
+
+function profileFromUserRow(user) {
+    return { displayName: (user && user.display_name) || '', banner: (user && user.banner) || '' };
+}
+
 function validateUsername(username) {
     if (typeof username !== 'string') return 'Введите ник';
     const trimmed = username.trim();
@@ -814,12 +851,12 @@ app.post('/auth/register', async (req, res) => {
 
         const result = await pool.query(
             `INSERT INTO users (username, password_hash, avatar, created_at)
-             VALUES ($1, $2, $3, $4) RETURNING id, username, avatar, theme_color, theme_text_mode, theme_bg_color`,
+             VALUES ($1, $2, $3, $4) RETURNING id, username, avatar, theme_color, theme_text_mode, theme_bg_color, display_name, banner`,
             [username, passwordHash, finalAvatar, Date.now()]
         );
         const user = result.rows[0];
 
-        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, theme: themeFromUserRow(user) });
+        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
         console.error('❌ Ошибка регистрации:', err);
         res.status(500).json({ error: 'Не удалось зарегистрироваться' });
@@ -848,10 +885,72 @@ app.post('/auth/login', async (req, res) => {
             return res.status(401).json({ error: 'Неверный ник или пароль' });
         }
 
-        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, theme: themeFromUserRow(user) });
+        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
         console.error('❌ Ошибка входа:', err);
         res.status(500).json({ error: 'Не удалось войти' });
+    }
+});
+
+// Публичная карточка профиля: ник и баннер любого зарегистрированного пользователя.
+app.get('/api/profile/:username', async (req, res) => {
+    const username = String(req.params.username || '').trim().slice(0, USERNAME_MAX * 2);
+    if (!username) return res.status(400).json({ error: 'Не указан ник' });
+    try {
+        const user = await findUserByUsername(username);
+        if (!user) return res.status(404).json({ error: 'Профиль не найден' });
+        res.set('Cache-Control', 'no-store');
+        res.json({ username: user.username, avatar: user.avatar || '', ...profileFromUserRow(user) });
+    } catch (err) {
+        console.error('❌ Ошибка чтения профиля:', err);
+        res.status(500).json({ error: 'Не удалось получить профиль' });
+    }
+});
+
+// Смена пароля: нужен действующий токен и текущий пароль. Попытки ограничены, чтобы пароль нельзя было подбирать.
+const passwordChangeAttempts = new Map(); // uid -> { count, resetAt }
+const PASSWORD_ATTEMPTS_MAX = 5;
+const PASSWORD_ATTEMPTS_WINDOW_MS = 15 * 60 * 1000;
+app.put('/auth/password', async (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    const decoded = token && verifyToken(token);
+    if (!decoded) return res.status(401).json({ error: 'Не авторизован' });
+
+    const now = Date.now();
+    let rec = passwordChangeAttempts.get(decoded.uid);
+    if (!rec || rec.resetAt <= now) rec = { count: 0, resetAt: now + PASSWORD_ATTEMPTS_WINDOW_MS };
+    if (rec.count >= PASSWORD_ATTEMPTS_MAX) {
+        const mins = Math.max(1, Math.ceil((rec.resetAt - now) / 60000));
+        return res.status(429).json({ error: `Слишком много попыток. Повторите через ${mins} мин.` });
+    }
+
+    const currentPassword = req.body && req.body.currentPassword;
+    const newPassword = req.body && req.body.newPassword;
+    if (typeof currentPassword !== 'string' || !currentPassword) return res.status(400).json({ error: 'Введите текущий пароль' });
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) return res.status(400).json({ error: passwordError });
+    if (newPassword === currentPassword) return res.status(400).json({ error: 'Новый пароль совпадает со старым' });
+
+    try {
+        const result = await pool.query('SELECT id, username, password_hash FROM users WHERE id = $1', [decoded.uid]);
+        const user = result.rows[0];
+        if (!user || !user.password_hash) return res.status(404).json({ error: 'Аккаунт не найден' });
+
+        const ok = await bcrypt.compare(currentPassword, user.password_hash);
+        if (!ok) {
+            rec.count += 1;
+            passwordChangeAttempts.set(decoded.uid, rec);
+            return res.status(401).json({ error: 'Неверный текущий пароль' });
+        }
+        passwordChangeAttempts.delete(decoded.uid);
+
+        const hash = await bcrypt.hash(newPassword, 10);
+        await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]);
+        res.json({ ok: true, token: signToken(user) });
+    } catch (err) {
+        console.error('❌ Ошибка смены пароля:', err);
+        res.status(500).json({ error: 'Не удалось сменить пароль' });
     }
 });
 
@@ -1136,12 +1235,12 @@ app.post('/auth/refresh', async (req, res) => {
     if (ageSec > TOKEN_REFRESH_GRACE_SEC) return res.status(401).json({ error: 'Сессия истекла' });
     try {
         const result = await pool.query(
-            'SELECT id, username, avatar, theme_color, theme_text_mode, theme_bg_color FROM users WHERE id = $1',
+            'SELECT id, username, avatar, theme_color, theme_text_mode, theme_bg_color, display_name, banner FROM users WHERE id = $1',
             [decoded.uid]
         );
         const user = result.rows[0];
         if (!user) return res.status(401).json({ error: 'Аккаунт не найден' });
-        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, theme: themeFromUserRow(user) });
+        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
         console.error('❌ Ошибка продления сессии:', err);
         res.status(500).json({ error: 'Не удалось продлить сессию' });
@@ -1161,6 +1260,12 @@ app.put('/auth/profile', async (req, res) => {
 
     const username = (req.body && req.body.username || '').trim();
     const avatar = (req.body && req.body.avatar || '').trim() || null;
+    // displayName/banner меняем только если клиент их прислал (старые клиенты не затирают чужие данные).
+    const body = req.body || {};
+    const hasDisplayName = Object.prototype.hasOwnProperty.call(body, 'displayName');
+    const hasBanner = Object.prototype.hasOwnProperty.call(body, 'banner');
+    const displayName = hasDisplayName ? cleanDisplayName(body.displayName) : null;
+    const banner = hasBanner ? cleanBannerUrl(body.banner) : null;
 
     const usernameError = validateUsername(username);
     if (usernameError) return res.status(400).json({ error: usernameError });
@@ -1174,14 +1279,17 @@ app.put('/auth/profile', async (req, res) => {
         }
 
         const result = await pool.query(
-            `UPDATE users SET username = $1, avatar = COALESCE($2, avatar) WHERE id = $3 RETURNING id, username, avatar, theme_color, theme_text_mode, theme_bg_color`,
-            [username, avatar, decoded.uid]
+            `UPDATE users SET username = $1, avatar = COALESCE($2, avatar),
+                display_name = CASE WHEN $4::boolean THEN $5::text ELSE display_name END,
+                banner = CASE WHEN $6::boolean THEN $7::text ELSE banner END
+             WHERE id = $3 RETURNING id, username, avatar, theme_color, theme_text_mode, theme_bg_color, display_name, banner`,
+            [username, avatar, decoded.uid, hasDisplayName, displayName, hasBanner, banner]
         );
         const user = result.rows[0];
         if (!user) return res.status(404).json({ error: 'Аккаунт не найден' });
 
         // Ник мог измениться — перевыпускаем токен с актуальным username.
-        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, theme: themeFromUserRow(user) });
+        res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
         console.error('❌ Ошибка обновления профиля:', err);
         res.status(500).json({ error: 'Не удалось сохранить профиль' });
@@ -1450,12 +1558,20 @@ async function getServerMembers(code) {
 
     const onlineUsernames = new Set();
     const onlineAvatars = new Map();
+    const onlineProfiles = new Map(); // ник/баннер/игра тех, кто сейчас онлайн (в т.ч. гостей)
     for (const [, sock] of io.sockets.sockets) {
         const uname = sock.data && sock.data.username;
         if (!uname) continue;
         const lower = uname.toLowerCase();
         onlineUsernames.add(lower);
         if (!onlineAvatars.has(lower)) onlineAvatars.set(lower, (sock.data && sock.data.avatar) || '');
+        if (!onlineProfiles.has(lower)) {
+            onlineProfiles.set(lower, {
+                displayName: sock.data.displayName || '',
+                banner: sock.data.banner || '',
+                activity: sock.data.activity || null
+            });
+        }
     }
 
     let rows = [];
@@ -1489,9 +1605,27 @@ async function getServerMembers(code) {
         addRoomMember(code, custom.ownerUsername, null);
     }
 
+    // Ник и баннер офлайн-участников берём из аккаунтов одним запросом.
+    const accountProfiles = new Map();
+    try {
+        const names = [...known.keys()];
+        if (names.length) {
+            const pr = await pool.query(
+                'SELECT LOWER(username) AS lower, display_name, banner FROM users WHERE LOWER(username) = ANY($1::text[])',
+                [names]
+            );
+            pr.rows.forEach(r => accountProfiles.set(r.lower, { displayName: r.display_name || '', banner: r.banner || '' }));
+        }
+    } catch (err) {
+        console.error('❌ Ошибка чтения профилей участников:', err);
+    }
+
     return [...known.entries()]
         .map(([lower, m]) => ({
             username: m.username,
+            displayName: (accountProfiles.get(lower) || onlineProfiles.get(lower) || {}).displayName || '',
+            banner: (accountProfiles.get(lower) || onlineProfiles.get(lower) || {}).banner || '',
+            activity: (onlineProfiles.get(lower) || {}).activity || null,
             avatar: onlineAvatars.get(lower) || m.avatar || '',
             isOwner: isRoomOwner(custom, m.username),
             isAdmin: isRoomAdmin(custom, m.username),
@@ -2235,6 +2369,7 @@ io.on('connection', (socket) => {
         let username = requested;
         const avatar = (userData && userData.avatar) || '';
         const token = userData && userData.token;
+        let verifiedUid = null;
         let verified = false; // ник подтверждён токеном аккаунта — можно доверять для синхронизации между устройствами
 
         try {
@@ -2243,6 +2378,7 @@ io.on('connection', (socket) => {
                 if (decoded && decoded.username) {
                     username = decoded.username; // сервер — источник истины по нику владельца аккаунта
                     verified = true;
+                    verifiedUid = decoded.uid;
                 }
             } else {
                 const resolved = await resolveFreeGuestUsername(requested, socket.id);
@@ -2255,7 +2391,18 @@ io.on('connection', (socket) => {
             console.error('❌ Ошибка проверки ника при регистрации сокета:', err);
         }
 
-        socket.data = { username, avatar, peerId: userData && userData.peerId, verified };
+        // Ник и баннер: для аккаунта берём из БД (источник истины), для гостей — из того, что прислал клиент.
+        let displayName = cleanDisplayName(userData && userData.displayName) || '';
+        let banner = cleanBannerUrl(userData && userData.banner) || '';
+        if (verifiedUid) {
+            try {
+                const pr = await pool.query('SELECT display_name, banner FROM users WHERE id = $1', [verifiedUid]);
+                if (pr.rows[0]) { displayName = pr.rows[0].display_name || ''; banner = pr.rows[0].banner || ''; }
+            } catch (err) { console.error('❌ Ошибка чтения профиля при регистрации сокета:', err); }
+        }
+        const activity = cleanActivity(userData && userData.activity);
+
+        socket.data = { username, avatar, displayName, banner, activity, peerId: userData && userData.peerId, verified };
 
         // Чат, который клиент попросил открыть до регистрации — открываем сейчас.
         if (pendingChatRoomSelect) {
@@ -2273,8 +2420,12 @@ io.on('connection', (socket) => {
         notifyPresenceChange(username);
     });
 
-    socket.on('update profile', async ({ username, avatar, token }) => {
+    socket.on('update profile', async ({ username, avatar, token, displayName, banner, activity } = {}) => {
         if (!socket.data) return;
+
+        if (displayName !== undefined) socket.data.displayName = cleanDisplayName(displayName) || '';
+        if (banner !== undefined) socket.data.banner = cleanBannerUrl(banner) || '';
+        if (activity !== undefined) socket.data.activity = cleanActivity(activity);
 
         const previousName = socket.data.username;
 
@@ -2310,12 +2461,25 @@ io.on('connection', (socket) => {
         if (currentUserRoom && rooms[currentUserRoom] && rooms[currentUserRoom][socket.id]) {
             rooms[currentUserRoom][socket.id].username = socket.data.username;
             rooms[currentUserRoom][socket.id].avatar = socket.data.avatar;
+            rooms[currentUserRoom][socket.id].displayName = socket.data.displayName || '';
+            rooms[currentUserRoom][socket.id].banner = socket.data.banner || '';
+            rooms[currentUserRoom][socket.id].activity = socket.data.activity || null;
             broadcastRoomUsers(currentUserRoom);
         }
 
         // Новый ник/аватар должен сразу отразиться в списках участников серверов
         notifyPresenceChange(socket.data.username);
         if (previousName && previousName !== socket.data.username) notifyPresenceChange(previousName);
+    });
+
+    // Игровая активность («Играет в …»): меняется часто, поэтому отдельное лёгкое событие.
+    socket.on('update activity', ({ activity } = {}) => {
+        if (!socket.data) return;
+        socket.data.activity = cleanActivity(activity);
+        if (currentUserRoom && rooms[currentUserRoom] && rooms[currentUserRoom][socket.id]) {
+            rooms[currentUserRoom][socket.id].activity = socket.data.activity;
+            broadcastRoomUsers(currentUserRoom);
+        }
     });
 
     // Кто-то заходит в голосовой канал. Мьют/дефен передаём сразу тем же событием
@@ -2349,6 +2513,9 @@ io.on('connection', (socket) => {
         rooms[room][socket.id] = {
             username: socket.data?.username || 'Участник',
             avatar: socket.data?.avatar || '',
+            displayName: socket.data?.displayName || '',
+            banner: socket.data?.banner || '',
+            activity: socket.data?.activity || null,
             peerId: peerId,
             sharing: false,
             micMuted: !!micMuted,
@@ -2374,6 +2541,9 @@ io.on('connection', (socket) => {
         socket.to(room).emit('user connected', {
             username: currentUserData.username,
             avatar: currentUserData.avatar,
+            displayName: currentUserData.displayName || '',
+            banner: currentUserData.banner || '',
+            activity: currentUserData.activity || null,
             peerId: peerId
         });
     });
@@ -2823,6 +2993,9 @@ function getRoomUsers(room) {
             usersMap[u.peerId] = {
                 username: u.username,
                 avatar: u.avatar,
+                displayName: u.displayName || '',
+                banner: u.banner || '',
+                activity: u.activity || null,
                 sharing: !!u.sharing,
                 micMuted: !!u.micMuted,
                 deafened: !!u.deafened,
