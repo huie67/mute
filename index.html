@@ -4158,6 +4158,9 @@
         .pc-act-label { width: 100%; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
         .pc-act-time { color: var(--text-muted); font-size: 12px; }
         .pc-chip { padding: 2px 8px; border-radius: 999px; background: var(--surface-hover); font-size: 12px; }
+
+        /* пустые блоки мини-профиля скрываем (display:flex иначе перебивает атрибут hidden) */
+        .pc-activity[hidden], .pc-recent[hidden] { display: none; }
         @media (max-width: 700px) {
             .modal-card.settings-modal-card { flex-direction: column; height: min(680px, 92vh); }
             .settings-sidebar { width: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -4754,13 +4757,7 @@
                 <div class="control-group" id="activity-group">
                     <label>Игровая активность</label>
                     <label class="checkbox-label"><input type="checkbox" id="activity-enabled" checked> Показывать, во что я играю</label>
-                    <input type="text" id="activity-manual" maxlength="48" placeholder="Своя игра вручную (необязательно)">
                     <span class="profile-hint" id="activity-status"></span>
-                    <details class="activity-details">
-                        <summary>Список игр для автоопределения</summary>
-                        <textarea id="activity-custom-games" rows="4" spellcheck="false" placeholder="game.exe=Название игры"></textarea>
-                        <span class="profile-hint">Популярные игры уже в списке. Свои добавляйте по одной в строке: имя_процесса.exe=Название. Видят другие только название игры.</span>
-                    </details>
                 </div>
                 <div class="control-group" id="password-group">
                     <label>Пароль</label>

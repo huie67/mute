@@ -6354,7 +6354,7 @@ function buildOffCallRows(users) {
                 <span class="presence-dot${m.online ? ' online' : ''}" title="${m.online ? 'В сети' : 'Не в сети'}"></span>
             </div>
             <span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>
-            <span class="offcall-sub">${m.online ? 'в сети' : 'не в сети'}</span>
+            <span class="offcall-sub">${(() => { const a = m.online ? getProfileData(m.username).activity : null; return a ? '🎮 ' + escapeHtml(a.name) : (m.online ? 'в сети' : 'не в сети'); })()}</span>
         `;
         row.classList.add('clickable');
         row.title = 'Открыть профиль';
@@ -10170,11 +10170,57 @@ function renderBannerPreview() {
     const rm = document.getElementById('banner-remove-btn');
     if (rm) rm.disabled = !src;
 }
-document.getElementById('banner-remove-btn')?.addEventListener('click', () => {
-    if (pendingBannerUrl) { try { URL.revokeObjectURL(pendingBannerUrl); } catch (e) {} }
-    pendingBannerBlob = null; pendingBannerUrl = ''; pendingBannerDraft = '';
-    bannerRemoved = true;
+// Сохраняет баннер сразу: загружает картинку, записывает в профиль и сообщает остальным.
+// blob = null — убрать баннер. Отдельно нажимать «Сохранить профиль» не нужно.
+async function saveBannerNow(blob) {
+    let url = '';
+    if (blob) {
+        const fd = new FormData();
+        fd.append('image', new File([blob], 'banner.png', { type: 'image/png' }));
+        const ures = await fetch('/upload', { method: 'POST', body: fd });
+        const udata = await ures.json().catch(() => ({}));
+        if (!ures.ok || !udata.url) throw new Error(udata.error || 'Не удалось загрузить баннер');
+        url = udata.url;
+    }
+    if (currentUser.token) {
+        const res = await authFetch('/auth/profile', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: currentUser.username, banner: url })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Не удалось сохранить баннер');
+        if (data.token) currentUser.token = data.token;
+        currentUser.banner = data.banner !== undefined ? (data.banner || '') : url;
+    } else {
+        currentUser.banner = url;
+    }
+    saveProfileToStorage();
+    broadcastMyProfile();
+    if (socket && socket.connected) {
+        socket.emit('update profile', {
+            username: currentUser.username,
+            displayName: currentUser.displayName || '',
+            banner: currentUser.banner || '',
+            activity: currentUser.activity || null,
+            avatar: currentUser.avatar,
+            token: currentUser.token || null
+        });
+    }
+    resetPendingBanner();
     renderBannerPreview();
+}
+document.getElementById('banner-remove-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('banner-remove-btn');
+    btn.disabled = true;
+    try {
+        await saveBannerNow(null);
+        showToast('Баннер убран', 3000);
+    } catch (err) {
+        showToast(err.message || 'Не удалось убрать баннер', 5000);
+    } finally {
+        renderBannerPreview();
+    }
 });
 
 // ----- Редактор -----
@@ -10425,16 +10471,23 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', () => {
         const octx = out.getContext('2d');
         octx.fillStyle = bg; octx.fillRect(0, 0, W, H);
         octx.drawImage(canvas, 0, 0);
-        out.toBlob((blob) => {
+        const applyBtn = document.getElementById('be-apply');
+        out.toBlob(async (blob) => {
             if (!blob) { showToast('Не удалось сохранить рисунок'); return; }
-            if (pendingBannerUrl) { try { URL.revokeObjectURL(pendingBannerUrl); } catch (e) {} }
-            pendingBannerBlob = blob;
-            pendingBannerUrl = URL.createObjectURL(blob);
-            pendingBannerDraft = out.toDataURL('image/png');
-            bannerRemoved = false;
-            renderBannerPreview();
-            closeEditor();
-            showToast('Баннер готов — нажмите «Сохранить профиль»', 4000);
+            applyBtn.disabled = true;
+            const label = applyBtn.textContent;
+            applyBtn.textContent = 'Сохраняем…';
+            try {
+                await saveBannerNow(blob);
+                closeEditor();
+                showToast('Баннер сохранён', 3000);
+            } catch (err) {
+                // не вышло — оставляем рисунок в редакторе, чтобы не потерять
+                showToast((err && err.message) || 'Не удалось сохранить баннер', 6000);
+            } finally {
+                applyBtn.disabled = false;
+                applyBtn.textContent = label;
+            }
         }, 'image/png');
     });
     modal.addEventListener('keydown', (e) => {
@@ -10584,12 +10637,10 @@ document.getElementById('profile-view-self-btn')?.addEventListener('click', () =
 });
 
 // ---------- Игровая активность («Играет в …», как в Discord) ----------
-// Автоопределение работает в десктопном приложении: оно раз в 15 секунд спрашивает у Tauri
-// список запущенных процессов (команда get_running_processes) и ищет среди них известные игры.
-// В браузере остаётся ручной статус. В сеть уходит только название игры и время начала.
+// Автоопределение: раз в 15 секунд спрашиваем у приложения список запущенных процессов
+// (команда get_running_processes) и ищем среди них известные игры. В браузере (не в приложении)
+// определять нечего. В сеть уходит только название игры и время начала.
 const ACTIVITY_ENABLED_KEY = 'mute:activityEnabled';
-const ACTIVITY_MANUAL_KEY = 'mute:activityManual';
-const ACTIVITY_CUSTOM_KEY = 'mute:activityCustomGames';
 const ACTIVITY_RECENT_KEY = 'mute:activityRecent';
 const ACTIVITY_DEFAULT_GAMES = {
     'cs2.exe': 'Counter-Strike 2', 'dota2.exe': 'Dota 2', 'valorant-win64-shipping.exe': 'VALORANT',
@@ -10604,14 +10655,19 @@ const ACTIVITY_DEFAULT_GAMES = {
     'hollow knight.exe': 'Hollow Knight', 'palworld-win64-shipping.exe': 'Palworld', 'left4dead2.exe': 'Left 4 Dead 2',
     'hl2.exe': 'Half-Life 2 / Source', 'csgo.exe': 'Counter-Strike: GO', 'tf_win64.exe': 'Team Fortress 2',
     'wow.exe': 'World of Warcraft', 'diablo iv.exe': 'Diablo IV', 'starfield.exe': 'Starfield',
-    'sekiro.exe': 'Sekiro', 'hades.exe': 'Hades', 'celeste.exe': 'Celeste', 'factorio.exe': 'Factorio'
+    'sekiro.exe': 'Sekiro', 'hades.exe': 'Hades', 'celeste.exe': 'Celeste', 'factorio.exe': 'Factorio',
+    'valheim.exe': 'Valheim', 'lethal company.exe': 'Lethal Company', 'phasmophobia.exe': 'Phasmophobia',
+    'fivem.exe': 'FiveM', 'eurotrucks2.exe': 'Euro Truck Simulator 2', 'forzahorizon5.exe': 'Forza Horizon 5',
+    'deadbydaylight-win64-shipping.exe': 'Dead by Daylight', 'subnautica.exe': 'Subnautica', '7daystodie.exe': '7 Days to Die',
+    'escapefromtarkov.exe': 'Escape from Tarkov', 'beamng.drive.x64.exe': 'BeamNG.drive', 'osu!.exe': 'osu!',
+    'squadgame.exe': 'Squad', 'shootergame.exe': 'ARK: Survival'
 };
-let activityManualSince = 0;
 let activityAutoCurrent = null;       // { name, since } из автоопределения
 let activityUnavailable = false;      // команда get_running_processes недоступна
 let activityLastError = '';           // текст ошибки от приложения — показываем в настройках
 let activityRetryAt = 0;              // когда можно снова попробовать после ошибки
 let activityAppVersion = '';
+let activitySentKey = null;           // что мы уже сообщили серверу (чтобы не слать одно и то же)
 let activityTimer = null;
 
 function sanitizeActivity(a) {
@@ -10626,8 +10682,6 @@ function sanitizeRecent(r) {
     return r.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim().slice(0, 48)).slice(0, 5);
 }
 function activityEnabled() { try { return localStorage.getItem(ACTIVITY_ENABLED_KEY) !== '0'; } catch (e) { return true; } }
-function activityManualText() { try { return (localStorage.getItem(ACTIVITY_MANUAL_KEY) || '').trim().slice(0, 48); } catch (e) { return ''; } }
-function activityCustomText() { try { return localStorage.getItem(ACTIVITY_CUSTOM_KEY) || ''; } catch (e) { return ''; } }
 function getRecentGames() {
     try { const a = JSON.parse(localStorage.getItem(ACTIVITY_RECENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
@@ -10645,64 +10699,60 @@ function formatActivityElapsed(since) {
     const h = Math.floor(mins / 60), m = mins % 60;
     return h + ' ч' + (m ? ' ' + m + ' мин' : '');
 }
-function getKnownGames() {
-    const map = { ...ACTIVITY_DEFAULT_GAMES };
-    activityCustomText().split('\n').forEach(line => {
-        const i = line.indexOf('=');
-        if (i < 1) return;
-        const exe = line.slice(0, i).trim().toLowerCase();
-        const name = line.slice(i + 1).trim().slice(0, 48);
-        if (exe && name) map[exe] = name;
-    });
-    return map;
+function getKnownGames() { return ACTIVITY_DEFAULT_GAMES; }
+
+// Сообщаем серверу текущую игру. Вызывается и при смене, и на каждом тике, и после переподключения:
+// раньше, если игра находилась до подключения сокета, сервер о ней так и не узнавал.
+function syncActivityToServer() {
+    if (typeof socket === 'undefined' || !socket || !socket.connected) return;
+    const act = currentUser.activity || null;
+    const key = act ? act.name + '|' + act.since : '';
+    if (key === activitySentKey) return;
+    activitySentKey = key;
+    socket.emit('update activity', { activity: act });
 }
 function setCurrentActivity(next) {
     const prev = currentUser.activity;
-    if ((prev && prev.name) === (next && next.name)) return;
-    currentUser.activity = next;
-    if (next) pushRecentGame(next.name);
-    broadcastMyProfile();
-    if (typeof socket !== 'undefined' && socket && socket.connected) socket.emit('update activity', { activity: next });
-    if (currentUser.room) updateVoiceUsersList();
+    if ((prev && prev.name) !== (next && next.name)) {
+        currentUser.activity = next;
+        if (next) pushRecentGame(next.name);
+        broadcastMyProfile();
+        if (currentUser.room) updateVoiceUsersList();
+    }
+    syncActivityToServer();
     renderActivityStatus();
 }
 async function detectActivity() {
     let next = null;
     if (activityEnabled()) {
-        const manual = activityManualText();
-        if (manual) {
-            if (!activityManualSince) activityManualSince = Date.now();
-            next = { name: manual, since: activityManualSince };
-        } else {
-            activityManualSince = 0;
-            const t = window.__TAURI__;
-            if (activityUnavailable && Date.now() >= activityRetryAt) activityUnavailable = false; // повторная попытка раз в минуту
-            if (t && t.core && !activityUnavailable) {
-                try {
-                    const procs = await t.core.invoke('get_running_processes');
-                    const known = getKnownGames();
-                    let found = '';
-                    for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n) { found = n; break; } }
-                    if (found) {
-                        if (!activityAutoCurrent || activityAutoCurrent.name !== found) activityAutoCurrent = { name: found, since: Date.now() };
-                        next = activityAutoCurrent;
-                    } else activityAutoCurrent = null;
-                    activityLastError = '';
-                } catch (e) {
-                    activityUnavailable = true; // команда недоступна — пробуем ещё раз через минуту
-                    activityRetryAt = Date.now() + 60000;
-                    activityLastError = String((e && e.message) || e || '');
-                    activityAutoCurrent = null;
-                    console.warn('[Игры] get_running_processes:', e);
-                    if (!activityAppVersion) {
-                        try { activityAppVersion = String(await t.core.invoke('app_version')); } catch (e2) { activityAppVersion = '?'; }
-                    }
+        const t = window.__TAURI__;
+        if (activityUnavailable && Date.now() >= activityRetryAt) activityUnavailable = false; // повторная попытка раз в минуту
+        if (t && t.core && !activityUnavailable) {
+            try {
+                const procs = await t.core.invoke('get_running_processes');
+                const known = getKnownGames();
+                let found = '';
+                for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n) { found = n; break; } }
+                if (found) {
+                    if (!activityAutoCurrent || activityAutoCurrent.name !== found) activityAutoCurrent = { name: found, since: Date.now() };
+                    next = activityAutoCurrent;
+                } else activityAutoCurrent = null;
+                activityLastError = '';
+            } catch (e) {
+                activityUnavailable = true; // команда недоступна — пробуем ещё раз через минуту
+                activityRetryAt = Date.now() + 60000;
+                activityLastError = String((e && e.message) || e || '');
+                activityAutoCurrent = null;
+                console.warn('[Игры] get_running_processes:', e);
+                if (!activityAppVersion) {
+                    try { activityAppVersion = String(await t.core.invoke('app_version')); } catch (e2) { activityAppVersion = '?'; }
                 }
             }
         }
+    } else {
+        activityAutoCurrent = null;
     }
     setCurrentActivity(next);
-    renderActivityStatus();
 }
 function renderActivityStatus() {
     const el = document.getElementById('activity-status');
@@ -10711,17 +10761,16 @@ function renderActivityStatus() {
     let text;
     if (!activityEnabled()) text = 'Выключено — другие не видят, во что вы играете.';
     else if (currentUser.activity) text = `Сейчас: ${currentUser.activity.name} · ${formatActivityElapsed(currentUser.activity.since)}`;
-    else if (activityManualText()) text = 'Сейчас: ' + activityManualText();
-    else if (!(t && t.core)) text = 'Автоопределение работает только в приложении. Здесь можно указать игру вручную.';
+    else if (!(t && t.core)) text = 'Игры определяются автоматически, но только в приложении.';
     else if (activityUnavailable) {
         const err = activityLastError;
         let why;
         if (/not found|unknown command|no such command|not registered/i.test(err)) why = 'в установленной версии приложения ещё нет этой команды — нужно установить новую сборку';
         else if (/not allowed|permission|denied|forbidden|acl/i.test(err)) why = 'команде не хватает разрешения (capabilities) в приложении';
         else why = err || 'неизвестная ошибка';
-        text = `Автоопределение недоступно: ${why}.` + (activityAppVersion ? ` Версия приложения: ${activityAppVersion}.` : '') + ' Игру можно указать вручную.';
+        text = `Автоопределение недоступно: ${why}.` + (activityAppVersion ? ` Версия приложения: ${activityAppVersion}.` : '');
     }
-    else text = 'Игра не найдена среди запущенных. Неизвестную игру добавьте в список ниже.';
+    else text = 'Запущенных игр из списка не найдено.';
     el.textContent = text;
 }
 function startActivityLoop() {
@@ -10731,33 +10780,20 @@ function startActivityLoop() {
 }
 document.addEventListener('DOMContentLoaded', () => {
     const chk = document.getElementById('activity-enabled');
-    const manual = document.getElementById('activity-manual');
-    const custom = document.getElementById('activity-custom-games');
     if (chk) {
         chk.checked = activityEnabled();
         chk.addEventListener('change', () => {
             try { localStorage.setItem(ACTIVITY_ENABLED_KEY, chk.checked ? '1' : '0'); } catch (e) {}
-            activityManualSince = 0; activityAutoCurrent = null;
-            detectActivity();
-        });
-    }
-    if (manual) {
-        manual.value = activityManualText();
-        manual.addEventListener('input', () => {
-            try { localStorage.setItem(ACTIVITY_MANUAL_KEY, manual.value.trim().slice(0, 48)); } catch (e) {}
-            activityManualSince = 0;
-        });
-        manual.addEventListener('change', detectActivity);
-    }
-    if (custom) {
-        custom.value = activityCustomText();
-        custom.addEventListener('change', () => {
-            try { localStorage.setItem(ACTIVITY_CUSTOM_KEY, custom.value); } catch (e) {}
+            activityAutoCurrent = null;
             detectActivity();
         });
     }
     renderActivityStatus();
     startActivityLoop();
+    // после (пере)подключения сокета сервер про нашу игру ещё не знает — сообщаем заново
+    if (typeof socket !== 'undefined' && socket) {
+        socket.on('connect', () => { activitySentKey = null; syncActivityToServer(); });
+    }
 });
 
 // ---------- Изменение размера панелей перетаскиванием (как в Discord) ----------

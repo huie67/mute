@@ -2480,6 +2480,8 @@ io.on('connection', (socket) => {
             rooms[currentUserRoom][socket.id].activity = socket.data.activity;
             broadcastRoomUsers(currentUserRoom);
         }
+        // Список участников серверов («Играет в …» под ником) обновляем и у тех, кто не в звонке
+        notifyPresenceChange(socket.data.username);
     });
 
     // Кто-то заходит в голосовой канал. Мьют/дефен передаём сразу тем же событием
