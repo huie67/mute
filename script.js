@@ -9934,7 +9934,7 @@ messageInput.addEventListener('keydown', (e) => {
         const rt = (replyTarget && replyTarget.room === selectedRoom) ? replyTarget : null; // withReply его сбросит
         socket.emit('chat message', withReply({ text, cid }));
         // Шёпот (wh@) сервер может отклонить — его мгновенно не рисуем, ждём ответ сервера.
-        if (!/wh@/i.test(text)) {
+        if (!/wh@/i.test(text) && !/^\/(geo|гео)(\s|$)/i.test(text)) {
             try { renderPendingMessage({ cid, text, replyTarget: rt }); }
             catch (err) { console.error('❌ Не удалось показать сообщение сразу:', err); }
         }
@@ -12202,3 +12202,142 @@ async function syncMyGifsFromServer() {
         localStorage.setItem(MY_GIFS_SYNCED_KEY, currentUser.username);
     } catch (e) { /* нет связи — остаёмся на локальной коллекции */ }
 }
+
+
+// =====================================================================
+// ИГРЫ В MUTE: команда /geo в чате → приглашение всем в голосовом канале
+// =====================================================================
+(function setupMuteGames() {
+    const style = document.createElement('style');
+    style.textContent = `
+    #game-overlay{position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column}
+    #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:#fff}
+    #game-overlay-close{position:absolute;right:10px;bottom:10px;z-index:2;padding:7px 12px;border:0;border-radius:10px;background:rgba(20,22,28,.85);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
+    #game-overlay-close:hover{background:#c0392b}
+    #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
+    .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
+    .game-invite b{color:#7dd3fc}
+    .game-invite-btns{display:flex;gap:8px;margin-top:10px}
+    .game-invite-btns button{flex:1;padding:8px 0;border:0;border-radius:9px;font-weight:700;cursor:pointer;color:#fff}
+    .game-invite-btns .gi-yes{background:#22c96a}.game-invite-btns .gi-no{background:#6b7280}`;
+    document.head.appendChild(style);
+
+    let gameOverlay = null;     // { el, iframe, sessionId, isHost }
+    const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
+
+    window.muteGameBridge = {
+        request(type, payload) {
+            return new Promise((resolve, reject) => {
+                socket.timeout(20000).emit('game:req', { type, payload }, (err, res) => {
+                    if (err) return reject(new Error('Нет ответа от сервера'));
+                    if (res && res.error) return reject(new Error(res.error));
+                    resolve(res || {});
+                });
+            });
+        },
+        on(event, cb) { socket.on(event, cb); bridgeListeners.push([event, cb]); },
+        profile() {
+            return { displayName: currentUser.displayName || currentUser.username, photoURL: currentUser.avatar || '' };
+        }
+    };
+
+    function openGame(query, sessionId, isHost) {
+        if (gameOverlay) return false;
+        const el = document.createElement('div');
+        el.id = 'game-overlay';
+        const iframe = document.createElement('iframe');
+        iframe.setAttribute('allow', 'fullscreen; geolocation');
+        iframe.src = '/geo.html?' + query;
+        const close = document.createElement('button');
+        close.id = 'game-overlay-close';
+        close.textContent = '✕ Выйти из игры';
+        close.onclick = () => closeGame(false);
+        el.append(iframe, close);
+        document.body.appendChild(el);
+        gameOverlay = { el, iframe, sessionId, isHost };
+        return true;
+    }
+
+    // graceful=false: просим игру выйти из комнаты и ждём её ответа (или 1.5 с)
+    function closeGame(done) {
+        if (!gameOverlay) return;
+        const g = gameOverlay;
+        const finish = () => {
+            if (gameOverlay !== g) return;
+            gameOverlay = null;
+            g.el.remove();
+            bridgeListeners.splice(0).forEach(([ev, cb]) => socket.off(ev, cb));
+            if (g.isHost) socket.emit('game:closed', { sessionId: g.sessionId });
+        };
+        if (done) return finish();
+        try { g.iframe.contentWindow.postMessage({ type: 'mute-game-close' }, location.origin); } catch (e) {}
+        setTimeout(finish, 1500);
+    }
+
+    window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data) return;
+        if (e.data.type === 'mute-game-room' && gameOverlay && gameOverlay.isHost) {
+            socket.emit('game:room', { sessionId: gameOverlay.sessionId, code: e.data.code });
+        } else if (e.data.type === 'mute-game-closed') {
+            closeGame(true);
+        }
+    });
+
+    // Хост: сервер принял /geo — открываем игру и создаём комнату
+    socket.on('game:launch', ({ sessionId, invited } = {}) => {
+        if (!openGame('mode=create', sessionId, true)) {
+            socket.emit('game:closed', { sessionId });
+            showToast('Игра уже открыта');
+            return;
+        }
+        showToast(invited ? `Приглашение отправлено: ${invited}` : 'Игра запущена');
+    });
+
+    // Приглашённые: баннер «Принять / Отклонить»
+    function invitesBox() {
+        let box = document.getElementById('game-invites');
+        if (!box) { box = document.createElement('div'); box.id = 'game-invites'; document.body.appendChild(box); }
+        return box;
+    }
+    function removeInvite(sessionId) {
+        const el = document.querySelector(`.game-invite[data-session="${sessionId}"]`);
+        if (el) el.remove();
+    }
+    socket.on('game:invite', ({ sessionId, code, from } = {}) => {
+        if (!sessionId || !code) return;
+        if (gameOverlay) { socket.emit('game:invite:respond', { sessionId, accepted: false }); return; }
+        removeInvite(sessionId);
+        const card = document.createElement('div');
+        card.className = 'game-invite';
+        card.dataset.session = sessionId;
+        const title = document.createElement('div');
+        const nameEl = document.createElement('b');
+        nameEl.textContent = from || 'Участник';
+        title.append(nameEl, ' зовёт вас в 🌍 GeoGame (весь мир, режим ХП)');
+        const btns = document.createElement('div');
+        btns.className = 'game-invite-btns';
+        const yes = document.createElement('button'); yes.className = 'gi-yes'; yes.textContent = 'Принять';
+        const no = document.createElement('button'); no.className = 'gi-no'; no.textContent = 'Отклонить';
+        yes.onclick = () => {
+            card.remove();
+            if (openGame(`mode=join&code=${encodeURIComponent(code)}`, sessionId, false)) {
+                socket.emit('game:invite:respond', { sessionId, accepted: true });
+            }
+        };
+        no.onclick = () => { card.remove(); socket.emit('game:invite:respond', { sessionId, accepted: false }); };
+        btns.append(yes, no);
+        card.append(title, btns);
+        invitesBox().appendChild(card);
+        try { playNotifySound && playNotifySound('mention'); } catch (e) {}
+        setTimeout(() => card.remove(), 5 * 60 * 1000);
+    });
+    socket.on('game:invite:cancel', ({ sessionId, reason } = {}) => {
+        removeInvite(sessionId);
+        if (gameOverlay && !gameOverlay.isHost && gameOverlay.sessionId === sessionId) {
+            showToast(reason || 'Игра закрыта');
+        }
+    });
+    socket.on('game:invite:result', ({ username, accepted } = {}) => {
+        showToast(accepted ? `${username} принял приглашение` : `${username} отклонил приглашение`);
+    });
+})();

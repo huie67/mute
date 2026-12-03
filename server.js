@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const gameServer = require('./game-server'); // игры в Mute (/geo): приглашения и хранилище
 
 const app = express();
 const server = http.createServer(app);
@@ -237,6 +238,7 @@ async function initDb() {
         CREATE UNIQUE INDEX IF NOT EXISTS custom_room_bans_unique_idx
         ON custom_room_bans (code, LOWER(username));
     `);
+    await gameServer.init(pool);
 }
 
 // ---------- Быстрая отправка: id резервируем заранее ----------
@@ -1770,6 +1772,7 @@ io.on('connection', (socket) => {
     let currentUserRoom = null;
     let currentUserData = null;
     let currentChatRoom = null; // какой сервер сейчас открыт в чате у этого сокета
+    const game = gameServer.attachSocket(io, socket, { rooms, getVoiceRoom: () => currentUserRoom });
 
     // Чат теперь свой для каждого сервера — история грузится только когда клиент
     // говорит, какую комнату он открыл (см. 'select chat room' ниже).
@@ -2725,6 +2728,9 @@ io.on('connection', (socket) => {
             }
             return;
         }
+
+        // Команда запуска игры (/geo) — это не сообщение: в чат она не попадает
+        if (game.handleChatCommand(text)) return;
 
         const username = socket.data.username || 'Участник';
         const avatar = socket.data.avatar || '';
