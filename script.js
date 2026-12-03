@@ -8525,9 +8525,14 @@ async function openExternalLink(url) {
             attempts.push(() => t.core.invoke('plugin:shell|open', { path: url }));
             attempts.push(() => t.core.invoke('open_download', { url }));
         }
+        let firstErr = null;
         for (const run of attempts) {
-            try { await run(); return; } catch (err) { /* пробуем следующий способ */ }
+            try { await run(); return; } catch (err) { if (firstErr === null) firstErr = err; }
         }
+        console.warn('[Ссылка] не удалось открыть через приложение:', firstErr);
+        try { await navigator.clipboard.writeText(url); } catch (e) {}
+        showToast('Не удалось открыть ссылку (' + String(firstErr && (firstErr.message || firstErr)).slice(0, 140) + '). Она скопирована в буфер обмена.', 8000);
+        return;
     } else {
         const w = window.open(url, '_blank', 'noopener');
         if (w) return;
@@ -10604,6 +10609,9 @@ const ACTIVITY_DEFAULT_GAMES = {
 let activityManualSince = 0;
 let activityAutoCurrent = null;       // { name, since } из автоопределения
 let activityUnavailable = false;      // команда get_running_processes недоступна
+let activityLastError = '';           // текст ошибки от приложения — показываем в настройках
+let activityRetryAt = 0;              // когда можно снова попробовать после ошибки
+let activityAppVersion = '';
 let activityTimer = null;
 
 function sanitizeActivity(a) {
@@ -10668,6 +10676,7 @@ async function detectActivity() {
         } else {
             activityManualSince = 0;
             const t = window.__TAURI__;
+            if (activityUnavailable && Date.now() >= activityRetryAt) activityUnavailable = false; // повторная попытка раз в минуту
             if (t && t.core && !activityUnavailable) {
                 try {
                     const procs = await t.core.invoke('get_running_processes');
@@ -10678,9 +10687,16 @@ async function detectActivity() {
                         if (!activityAutoCurrent || activityAutoCurrent.name !== found) activityAutoCurrent = { name: found, since: Date.now() };
                         next = activityAutoCurrent;
                     } else activityAutoCurrent = null;
+                    activityLastError = '';
                 } catch (e) {
-                    activityUnavailable = true; // в приложении нет команды — автоопределение недоступно
+                    activityUnavailable = true; // команда недоступна — пробуем ещё раз через минуту
+                    activityRetryAt = Date.now() + 60000;
+                    activityLastError = String((e && e.message) || e || '');
                     activityAutoCurrent = null;
+                    console.warn('[Игры] get_running_processes:', e);
+                    if (!activityAppVersion) {
+                        try { activityAppVersion = String(await t.core.invoke('app_version')); } catch (e2) { activityAppVersion = '?'; }
+                    }
                 }
             }
         }
@@ -10697,7 +10713,14 @@ function renderActivityStatus() {
     else if (currentUser.activity) text = `Сейчас: ${currentUser.activity.name} · ${formatActivityElapsed(currentUser.activity.since)}`;
     else if (activityManualText()) text = 'Сейчас: ' + activityManualText();
     else if (!(t && t.core)) text = 'Автоопределение работает только в приложении. Здесь можно указать игру вручную.';
-    else if (activityUnavailable) text = 'Автоопределение недоступно: в приложении нет команды get_running_processes. Игру можно указать вручную.';
+    else if (activityUnavailable) {
+        const err = activityLastError;
+        let why;
+        if (/not found|unknown command|no such command|not registered/i.test(err)) why = 'в установленной версии приложения ещё нет этой команды — нужно установить новую сборку';
+        else if (/not allowed|permission|denied|forbidden|acl/i.test(err)) why = 'команде не хватает разрешения (capabilities) в приложении';
+        else why = err || 'неизвестная ошибка';
+        text = `Автоопределение недоступно: ${why}.` + (activityAppVersion ? ` Версия приложения: ${activityAppVersion}.` : '') + ' Игру можно указать вручную.';
+    }
     else text = 'Игра не найдена среди запущенных. Неизвестную игру добавьте в список ниже.';
     el.textContent = text;
 }
