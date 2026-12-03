@@ -8517,6 +8517,7 @@ async function openExternalLink(url) {
     const t = window.__TAURI__;
     if (t) {
         const attempts = [];
+        if (t.core && typeof t.core.invoke === 'function') attempts.push(() => t.core.invoke('open_external_url', { url }));
         if (t.opener && typeof t.opener.openUrl === 'function') attempts.push(() => t.opener.openUrl(url));
         if (t.shell && typeof t.shell.open === 'function') attempts.push(() => t.shell.open(url));
         if (t.core && typeof t.core.invoke === 'function') {
