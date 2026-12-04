@@ -12210,10 +12210,12 @@ async function syncMyGifsFromServer() {
 (function setupMuteGames() {
     const style = document.createElement('style');
     style.textContent = `
-    #game-overlay{position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column}
-    #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:#fff}
-    #game-overlay-close{position:absolute;right:10px;bottom:10px;z-index:2;padding:7px 12px;border:0;border-radius:10px;background:rgba(20,22,28,.85);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
-    #game-overlay-close:hover{background:#c0392b}
+    .main-content{position:relative}
+    #game-overlay{position:absolute;inset:0;z-index:30;background:var(--bg-app,#0f1117);display:flex;flex-direction:column;min-width:0}
+    #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0f1117)}
+    #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(20,22,28,.88);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
+    #game-overlay-close:hover{background:#c0392b;border-color:#c0392b}
+    #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
     .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
     .game-invite b{color:#7dd3fc}
@@ -12241,8 +12243,22 @@ async function syncMyGifsFromServer() {
         }
     };
 
+    // Игра — «отдельный сервер»: иконка в списке серверов, окно занимает область справа от каналов (шапка остаётся).
+    function setGameVisible(visible) {
+        if (!gameOverlay) return;
+        gameOverlay.el.style.display = visible ? 'flex' : 'none';
+        gameOverlay.icon.classList.toggle('active', visible);
+        if (visible) {
+            // карта и панорама в скрытом окне теряют размер — сообщаем им, что окно снова видно
+            try { gameOverlay.iframe.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
+        }
+    }
+
     function openGame(query, sessionId, isHost) {
         if (gameOverlay) return false;
+        const host = document.querySelector('.main-content');
+        const rail = document.getElementById('servers-rail');
+        if (!host || !rail) return false;
         const el = document.createElement('div');
         el.id = 'game-overlay';
         const iframe = document.createElement('iframe');
@@ -12253,8 +12269,18 @@ async function syncMyGifsFromServer() {
         close.textContent = '✕ Выйти из игры';
         close.onclick = () => closeGame(false);
         el.append(iframe, close);
-        document.body.appendChild(el);
-        gameOverlay = { el, iframe, sessionId, isHost };
+        host.appendChild(el);
+
+        const icon = document.createElement('div');
+        icon.id = 'game-server-icon';
+        icon.className = 'server-icon';
+        icon.title = 'GeoGame';
+        icon.textContent = '🌍';
+        icon.onclick = () => setGameVisible(el.style.display === 'none');
+        rail.appendChild(icon);
+
+        gameOverlay = { el, iframe, icon, sessionId, isHost };
+        setGameVisible(true);
         return true;
     }
 
@@ -12266,6 +12292,7 @@ async function syncMyGifsFromServer() {
             if (gameOverlay !== g) return;
             gameOverlay = null;
             g.el.remove();
+            g.icon.remove();
             bridgeListeners.splice(0).forEach(([ev, cb]) => socket.off(ev, cb));
             if (g.isHost) socket.emit('game:closed', { sessionId: g.sessionId });
         };
@@ -12282,6 +12309,14 @@ async function syncMyGifsFromServer() {
             closeGame(true);
         }
     });
+
+    const railEl = document.getElementById('servers-rail');
+    if (railEl) {
+        railEl.addEventListener('click', (e) => {
+            const icon = e.target.closest && e.target.closest('.server-icon');
+            if (icon && icon.id !== 'game-server-icon' && gameOverlay) setGameVisible(false);
+        }, true);
+    }
 
     // Хост: сервер принял /geo — открываем игру и создаём комнату
     socket.on('game:launch', ({ sessionId, invited } = {}) => {
