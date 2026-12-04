@@ -1,0 +1,3986 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GeoGame</title>
+
+
+
+
+<style>
+:root {
+  --bg-color: #eef2f7;
+  --panel-bg: #ffffff;
+  --text-color: #2c3547;
+  --text-muted: #7a8499;
+  --border-color: #dde3ed;
+  --btn-primary: #3d82f0;
+  --btn-secondary: #22c96a;
+  --shadow: 0 4px 16px rgba(40,60,120,0.10);
+  --single-bg: #e8f1fd;
+  --multi-bg: #f2ecfd;
+  --win-color: #22c96a;
+  --lose-color: #e0412b;
+  --radius: 14px;
+  
+  --game-panel-bg: rgba(255,255,255,0.96);
+  --game-panel-border: rgba(0,0,0,0.12);
+  --game-panel-text: #1e2640;
+  --game-panel-text-sub: #5a6480;
+  --game-hud-bg: rgba(255,255,255,0.93);
+  --game-hud-text: #1e2640;
+  --game-hud-border: rgba(0,0,0,0.14);
+  --game-hud-shadow: 0 2px 10px rgba(0,0,0,0.18);
+  --game-accent-dist: #1a7fd4;
+  --game-accent-me:   #1a7fd4;
+  --game-accent-opp:  #6c3fc9;
+  --game-accent-good: #1aad54;
+  --game-row-me:      rgba(52,130,240,0.08);
+  
+  --hp-high:   #1aad54;
+  --hp-mid:    #b07d10;
+  --hp-low:    #c0392b;
+  --hp-dead:   #999;
+  --hp-score:  #1a7fd4;
+  --hp-dist:   #1a7fd4;
+  --hp-dmg-bad: #c0392b;
+  --hp-dmg-good: #1aad54;
+}
+[data-theme="dark"] {
+  --bg-color: #181c26;
+  --panel-bg: #232839;
+  --text-color: #e8ecf5;
+  --text-muted: #8a94ad;
+  --border-color: #2e3550;
+  --btn-primary: #3d82f0;
+  --btn-secondary: #22c96a;
+  --single-bg: #1c2d45;
+  --multi-bg: #26213a;
+  --win-color: #22c96a;
+  --lose-color: #e74c3c;
+  --shadow: 0 4px 20px rgba(0,0,0,0.30);
+  
+  --game-panel-bg: rgba(10,14,22,0.88);
+  --game-panel-border: rgba(255,255,255,0.12);
+  --game-panel-text: #eee;
+  --game-panel-text-sub: rgba(255,255,255,0.6);
+  --game-hud-bg: rgba(0,0,0,0.55);
+  --game-hud-text: #fff;
+  --game-hud-border: rgba(255,255,255,0.12);
+  --game-hud-shadow: 0 2px 10px rgba(0,0,0,0.45);
+  --game-accent-dist: #88d4ff;
+  --game-accent-me:   #ffffff;
+  --game-accent-opp:  #88c4ff;
+  --game-accent-good: #7dff7d;
+  --game-row-me:      rgba(255,255,255,0.04);
+  --game-accent-me:   #ffffff;
+  --game-accent-opp:  #88c4ff;
+  --game-accent-good: #7dff7d;
+  --game-row-me:      rgba(255,255,255,0.04);
+  
+  --hp-high:   #7dff7d;
+  --hp-mid:    #ffd700;
+  --hp-low:    #ff6666;
+  --hp-dead:   #888;
+  --hp-score:  #88c4ff;
+  --hp-dist:   #88d4ff;
+  --hp-dmg-bad: #ff8888;
+  --hp-dmg-good: #7dff7d;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-color); }
+::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+* { scrollbar-width: thin; scrollbar-color: var(--border-color) var(--bg-color); }
+body { 
+  margin:0; 
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; 
+  background-color: var(--bg-color); 
+  color: var(--text-color);
+  transition: background 0.3s, color 0.3s;
+  overflow-x: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.game-active .right-controls-container { display: none !important; }
+.right-controls-container {
+  position: absolute;
+  top: 14px; right: 14px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  height: 42px;
+  gap: 6px;
+}
+.theme-toggle, .map-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1.5px solid var(--border-color);
+  background: var(--panel-bg);
+  color: var(--text-color);
+  font-weight: 600;
+  font-size: 13px;
+  font-family: inherit;
+  box-shadow: 0 1px 6px rgba(40,60,120,0.07);
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: border-color 0.18s, background 0.18s, transform 0.15s, box-shadow 0.18s;
+}
+.theme-toggle:hover, .map-type-toggle:hover {
+  border-color: var(--btn-primary);
+  background: var(--single-bg);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 12px rgba(61,130,240,0.13);
+}
+#mapTypeToggle { display: none; }
+ #settingsBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important; min-width: 36px !important; max-width: 36px !important;
+  height: 36px !important; min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 1.5px solid var(--border-color) !important;
+  background: var(--panel-bg) !important;
+  color: var(--text-color) !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 6px rgba(40,60,120,0.07) !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  font-family: inherit !important;
+  transition: border-color 0.18s, background 0.18s, transform 0.15s, box-shadow 0.18s !important;
+}
+ #settingsBtn:hover {
+  border-color: var(--btn-primary) !important;
+  background: var(--single-bg) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 12px rgba(61,130,240,0.13) !important;
+}
+[data-theme="dark"] {
+  --bg-card: #1e2330;
+  --text-main: #f0f0f0;
+  --bg-input: #141820;
+  --border-color: #333a4a;
+}
+ #lobby { 
+  display:flex; 
+  flex-direction:column; 
+  align-items:center; 
+  justify-content:flex-start; 
+  min-height:100vh; 
+  text-align:center; 
+  padding: 15px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+#lobby { display: none; justify-content: center; }
+.lobby-card {
+  background: var(--panel-bg);
+  padding: 22px;
+  border-radius: 18px;
+  border: 1.5px solid var(--border-color);
+  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
+}
+.player-slot {
+  padding: 10px;
+  margin: 8px 0;
+  background: var(--bg-color);
+  border-radius: 8px;
+  font-weight: bold;
+  border: 1px solid var(--border-color);
+  font-size: 13px;
+}
+.pulse-text { color: var(--btn-primary); animation: blink 1.5s infinite; }
+@keyframes blink { 50% { opacity: 0.5; } }
+@keyframes dangerPulse {
+  0% { box-shadow: inset 0 0 15px rgba(231, 76, 60, 0); }
+  50% { box-shadow: inset 0 0 40px rgba(231, 76, 60, 0.7); }
+  100% { box-shadow: inset 0 0 15px rgba(231, 76, 60, 0); }
+}
+.danger-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none; 
+  z-index: 99999;
+  box-shadow: inset 0 0 20px rgba(231, 76, 60, 0);
+  transition: all 0.2s ease;
+}
+.city-box { margin-bottom: 12px; width: 100%; text-align: left; box-sizing: border-box; }
+.city-box label { font-size: 11px; font-weight: bold; color: var(--text-muted); display: block; margin-bottom: 5px; text-transform: uppercase; }
+.timer-settings-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.timer-settings-row .city-box {
+  flex: 1;
+}
+select { 
+  padding: 10px 12px; width: 100%; border-radius: 10px; 
+  border: 1.5px solid var(--border-color); background: var(--panel-bg); 
+  color: var(--text-color); font-size: 14px; outline: none;
+  box-sizing: border-box; font-family: inherit; font-weight: 600;
+  transition: border-color 0.2s;
+}
+select:focus { border-color: var(--btn-primary); }
+button { 
+  font-size:14px; font-weight: 700;
+  border-radius: 10px; border: none; cursor:pointer; 
+  transition: opacity 0.2s, transform 0.1s, filter 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+}
+button:hover { filter: brightness(1.06); }
+button:active { transform: scale(0.97); }
+.btn-wide { width: 100%; box-sizing: border-box; }
+#lobbyLeaveBtn { padding: 10px 15px; background-color: #7f8c8d; color: white; margin-top: 8px; }
+#lobbyStartBtn { padding: 10px 15px; background-color: var(--btn-secondary); color: white; display: none; margin-top: 12px; }
+#game {
+  display: none;
+  height: 100vh;
+  width: 100vw;
+  position: relative;
+  overflow: hidden;
+}
+#container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+#pano {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.pano-shield {
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 100%; height: 30px;
+  z-index: 10;
+}
+#panoBlind {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(10,10,18,0.88);
+  color: #fff;
+  z-index: 20;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px; font-weight: bold;
+  text-align: center; padding: 15px;
+  box-sizing: border-box;
+  backdrop-filter: blur(22px) saturate(0.5);
+  -webkit-backdrop-filter: blur(22px) saturate(0.5);
+  transition: backdrop-filter 0.3s ease;
+}
+#spectatorOverlay {
+  position: absolute; inset: 0;
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  pointer-events: none;
+}
+#spectatorOverlay.active { display: flex; }
+#spectatorPano {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+#spectatorBanner { display: none !important; }
+#spectatorBanner .sp-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #ff4444;
+  animation: spPulse 1s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes spPulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:0.4; transform:scale(0.7); }
+}
+.sp-name { color: var(--hp-score); }
+.sp-action { opacity: 0.85; }
+#spectatorMapWrap {
+  position: absolute;
+  bottom: 20px; left: 16px;
+  z-index: 27;
+  width: 200px; height: 150px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  border: 2px solid rgba(136,196,255,0.5);
+  pointer-events: none;
+}
+@media (min-width: 769px) {#spectatorMapWrap { width: 260px; height: 200px; }}
+#spectatorMap { width: 100%; height: 100%; }
+#spectatorMapLabel {
+  position: absolute;
+  top: 6px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px; font-weight: bold;
+  color: #88c4ff;
+  background: rgba(0,0,0,0.65);
+  padding: 2px 8px; border-radius: 8px;
+  white-space: nowrap; pointer-events: none;
+}
+@keyframes liveRing {
+  0%   { transform:translate(-50%,-50%) scale(0.8); opacity:0.8; }
+  100% { transform:translate(-50%,-50%) scale(2.0); opacity:0; }
+}
+#right {
+  position: absolute;
+  bottom: 20px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  pointer-events: none;
+}
+#map-container {
+  position: relative;
+  width: 260px;
+  height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+  border: 2px solid var(--game-panel-border);
+  transition: width 0.3s ease, height 0.3s ease, opacity 0.3s ease;
+  pointer-events: all;
+  cursor: pointer;
+  opacity: 0.45;
+}
+#map-container.hover-expand,
+#map-container.ui-hovered {
+  width: 380px;
+  height: 300px;
+  opacity: 1;
+}
+#map {
+  width: 100%;
+  height: 100%;
+}
+#ui {
+  width: 260px;
+  pointer-events: all;
+  transition: width 0.3s ease, opacity 0.3s ease;
+  overflow: hidden;
+  opacity: 0.45;
+  margin-top: 5px;
+}
+#map-container.hover-expand ~ #ui,
+#ui:hover,
+#map-container.ui-hovered ~ #ui {
+  opacity: 1;
+  width: 380px;
+}
+#map-hint {
+  position: absolute;
+  bottom: 8px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: rgba(255,255,255,0.7);
+  background: rgba(0,0,0,0.45);
+  padding: 2px 8px;
+  border-radius: 10px;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 0.3s;
+}
+#map-container.hover-expand #map-hint,
+#map-container.ui-hovered #map-hint {
+  opacity: 0;
+}
+.pname-me  { color: var(--game-accent-me);  font-weight: 700; }
+.pname-opp { color: var(--game-accent-opp); font-weight: 600; }
+.col-hp-me  { color: var(--game-accent-me)  !important; }
+.col-hp-opp { color: var(--game-accent-opp) !important; }
+.game-dmg-good { color: var(--hp-dmg-good); }
+.game-dmg-bad  { color: var(--hp-dmg-bad); }
+#ui:hover .results-box {
+  padding: 10px 16px;
+  font-size: 13px;
+  gap: 5px;
+}
+#ui:hover .button-group button { padding: 12px 6px; font-size: 14px; }
+#game-hud {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 50;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  pointer-events: none;
+}
+.hud-left { display: flex; gap: 8px; align-items: center; }
+.hud-right { display: flex; gap: 8px; align-items: center; }
+.hud-pill {
+  background: var(--game-hud-bg);
+  color: var(--game-hud-text);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--game-hud-border);
+  box-shadow: var(--game-hud-shadow);
+  white-space: nowrap;
+}
+.hud-pill.danger { background: rgba(180,20,20,0.75); animation: hudPulse 1s ease-in-out infinite; }
+@keyframes hudPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(231,76,60,0); }
+  50%      { box-shadow: 0 0 0 6px rgba(231,76,60,0.3); }
+}
+.hud-pill.pano-done { background: rgba(180,100,10,0.75); }
+#timerDisplay { display: none; }
+#panoTimerDisplay { display: none; }
+#hudCompass {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 51;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+}
+#hudCompassRose {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--game-hud-bg);
+  border: 1px solid var(--game-hud-border);
+  box-shadow: var(--game-hud-shadow);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: box-shadow 0.2s;
+}
+#hudCompassNeedle {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 0; height: 0;
+  transform-origin: center center;
+}
+#hudCompassNeedle::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -18px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 18px solid #e84040;
+}
+#hudCompassNeedle::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 18px solid rgba(255,255,255,0.55);
+}
+#hudCompassLabel {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--game-hud-text);
+  background: var(--game-hud-bg);
+  border: 1px solid var(--game-hud-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 8px;
+  padding: 1px 6px;
+  letter-spacing: 0.5px;
+  box-shadow: var(--game-hud-shadow);
+}
+.results-box {
+  background: var(--game-panel-bg);
+  border: 1px solid var(--game-panel-border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 12px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--game-panel-text);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  opacity: 0;
+}
+.results-box.answered {
+  display: flex;
+  opacity: 1;
+  pointer-events: auto;
+  margin-bottom: 6px;
+}
+#map-container.hover-expand ~ #ui .results-box.answered{
+  padding: 12px 16px;
+  font-size: 13px;
+  gap: 5px;
+}
+#map-container.hover-expand ~ #ui .button-group button{
+  padding: 12px 6px;
+  font-size: 14px;
+}
+.stats-row-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  opacity: 0.8;
+  font-size: 11px;
+  color: var(--game-panel-text-sub);
+  gap: 8px;
+}
+#mpResultsTable {
+  display: none;
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+#mpResultsTable.visible { display: table; }
+#mpResultsTable td {
+  padding: 6px 6px;
+  vertical-align: middle;
+  font-size: 12px;
+  color: var(--game-panel-text);
+  border-bottom: 1px solid var(--game-panel-border);
+}
+#mpResultsTable tr:last-child td { border-bottom: none; }
+#mpResultsTable .col-player{
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+}
+#mpResultsTable .col-player img{
+  width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid var(--game-panel-border);
+  flex-shrink: 0;
+}
+#mpResultsTable .col-player .pname {
+  font-weight: 700; font-size: 12px; max-width: 80px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#mpResultsTable .col-dist { color: var(--hp-dist); font-size: 12px; text-align:right; font-weight: 600; }
+#mpResultsTable .col-hp   { font-size: 12px; text-align:right; white-space:nowrap; font-weight: 600; }
+#mpResultsTable .col-dmg  { font-size: 11px; text-align:right; white-space:nowrap; opacity:0.85; }
+#mpResultsTable .col-time { font-size: 11px; text-align:right; white-space:nowrap; opacity:0.75; color: var(--text-muted); }
+.mp-dead-row td { opacity: 0.45; }
+.mp-dead-row .col-player img { filter: grayscale(1); }
+.marker-dead-ghost { filter: grayscale(1); opacity: 0.25; pointer-events: none; }
+#score { color: #fff; }
+#opponentScore { display: none; color: #88c4ff; }
+#spectateWidget {
+  display: none;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 28;
+  background: var(--game-panel-bg);
+  border: 1px solid var(--game-panel-border);
+  border-radius: 14px;
+  padding: 8px 10px;
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  min-width: 140px;
+  max-width: 220px;
+}
+#spectateWidget.visible { display: block; }
+#spectateWidget .sw-title {
+  font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.45);
+  text-transform: uppercase; letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+#spectateWidget .sw-list {
+  display: flex; flex-direction: column; gap: 5px;
+}
+.sw-player-btn {
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  padding: 5px 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  color: #fff;
+  font-size: 12px; font-weight: 600;
+  text-align: left;
+  width: 100%;
+}
+.sw-player-btn:hover { background: rgba(255,255,255,0.15); }
+.sw-player-btn.watching {
+  background: rgba(74,144,226,0.3);
+  border-color: rgba(74,144,226,0.6);
+}
+.sw-player-btn img {
+  width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid rgba(255,255,255,0.25);
+  flex-shrink: 0;
+}
+.sw-player-btn .sw-name {
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sw-answered {
+  font-size: 10px; color: var(--hp-dmg-good); flex-shrink: 0;
+}
+.hud-player-pill {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--game-hud-bg);
+  border: 1px solid var(--game-hud-border);
+  border-radius: 20px;
+  padding: 3px 8px 3px 3px;
+  font-size: 12px; font-weight: 600;
+  position: relative;
+  box-shadow: var(--game-hud-shadow);
+  color: var(--game-hud-text);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+}
+.hud-player-pill .hp-avatar-wrap {
+  position: relative; width: 22px; height: 22px; flex-shrink: 0;
+}
+.hud-player-pill .hp-avatar {
+  width: 22px; height: 22px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid rgba(255,255,255,0.3);
+  display: block;
+}
+.hud-player-pill .hp-skull {
+  position: absolute; top: -4px; right: -4px;
+  font-size: 13px; line-height: 1;
+  display: none;
+}
+.hud-player-pill.dead .hp-skull { display: block; }
+.hud-player-pill.dead .hp-avatar { filter: grayscale(1); opacity: 0.5; }
+.hud-player-pill .hp-text { white-space: nowrap; }
+.hud-me-pill { border-color: rgba(255,255,255,0.3); }
+.hud-me-pill.dead { border-color: rgba(200,0,0,0.5); }
+.button-group {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 0;
+}
+#confirmBtn, #forceLeaveBtn {
+  flex: 1;
+  padding: 10px 4px;
+  font-size: 13px;
+  min-width: 0;
+  white-space: nowrap;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+}
+#confirmBtn { background: linear-gradient(135deg,#2471d1,#3d82f0); color: white; }
+#forceLeaveBtn { background: rgba(200,40,40,0.85); color: white; }
+@media (min-width: 769px) {#right { bottom: 24px; right: 22px; gap: 12px; }#map-container { width: 320px; height: 240px; }#map-container.hover-expand, #map-container.ui-hovered { width: 480px; height: 360px; }#ui { width: 320px; }#map-container.hover-expand ~ #ui, #map-container.ui-hovered ~ #ui, #ui:hover { width: 480px; }}
+.custom-map-overlay {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  user-select: none;
+  cursor: pointer;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.custom-avatar-marker {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  position: relative;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  border: none; 
+  box-sizing: border-box;
+}
+.custom-avatar-marker img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.custom-avatar-marker[class*="skin-border-"] img {
+  width: 38px;
+  height: 38px;
+}
+.custom-avatar-marker::after {
+  content: none;
+  display: none;
+}
+.marker-me, .marker-temp {
+  border-color: #e74c3c;
+  --triangle-color: #e74c3c;
+}
+.marker-enemy {
+  border-color: #4a90e2;
+  --triangle-color: #4a90e2;
+}
+.custom-avatar-marker[class*="skin-border-"] {
+  border: none !important;
+  overflow: visible !important;
+}
+.custom-avatar-marker[class*="skin-border-"]::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  box-sizing: border-box;
+}
+.custom-avatar-marker[class*="skin-border-"]::after {
+  
+}
+@media (min-width: 769px) { #lobby { justify-content: center; }#container { position: relative; }#pano { position: absolute; inset: 0; width: 100%; height: 100%; }.results-box { font-size: 13px; padding: 12px; gap: 4px; }.stats-row-sub { font-size: 12px; }}
+@keyframes toastIn {
+  from { opacity:1; transform:translateX(-50%) translateY(0); }
+  to   { opacity:0; transform:translateX(-50%) translateY(-10px); }
+}
+.marker-label-name {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0,0,0,0.55);
+  padding: 1px 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  max-width: 70px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.custom-avatar-marker[class*="skin-border-blink-"] {
+  border: none !important;
+  overflow: visible !important;
+  animation: none !important;
+}
+.custom-avatar-marker[class*="skin-border-blink-"]::before {
+  display: none !important;
+  content: none !important;
+}
+@keyframes blinkRed    { 0%,100%{box-shadow:0 0 0 3px #ff2222,0 0 14px #ff000066} 50%{box-shadow:0 0 0 3px #ff8888,0 0 28px #ff000099} }
+@keyframes blinkBlue   { 0%,100%{box-shadow:0 0 0 3px #2255ff,0 0 14px #0044ff66} 50%{box-shadow:0 0 0 3px #88aaff,0 0 28px #0044ff99} }
+@keyframes blinkGreen  { 0%,100%{box-shadow:0 0 0 3px #00cc44,0 0 14px #00ff4466} 50%{box-shadow:0 0 0 3px #66ff88,0 0 28px #00ff4499} }
+@keyframes blinkGold2  { 0%,100%{box-shadow:0 0 0 3px #ffd700,0 0 14px #ffcc0066} 50%{box-shadow:0 0 0 3px #fff099,0 0 28px #ffd70099} }
+@keyframes blinkPurple { 0%,100%{box-shadow:0 0 0 3px #9933ff,0 0 14px #8800ff66} 50%{box-shadow:0 0 0 3px #cc88ff,0 0 28px #9933ff99} }
+@keyframes blinkCyan   { 0%,100%{box-shadow:0 0 0 3px #00ccff,0 0 14px #00eeff66} 50%{box-shadow:0 0 0 3px #88eeff,0 0 28px #00ccff99} }
+@keyframes blinkPink   { 0%,100%{box-shadow:0 0 0 3px #ff44bb,0 0 14px #ff009966} 50%{box-shadow:0 0 0 3px #ffaadd,0 0 28px #ff44bb99} }
+@keyframes blinkOrange { 0%,100%{box-shadow:0 0 0 3px #ff8800,0 0 14px #ff660066} 50%{box-shadow:0 0 0 3px #ffcc66,0 0 28px #ff880099} }
+@keyframes blinkIce    { 0%,100%{box-shadow:0 0 0 3px #aaeeff,0 0 14px #00ccff44} 50%{box-shadow:0 0 0 3px #ddf8ff,0 0 28px #aaeeff99} }
+@keyframes blinkMagma  { 0%,100%{box-shadow:0 0 0 3px #ff3300,0 0 14px #ff000066,0 0 0 6px #ff880022} 50%{box-shadow:0 0 0 3px #ff9900,0 0 28px #ff440099,0 0 0 8px #ff330044} }
+@keyframes blinkNeon   { 0%,100%{box-shadow:0 0 0 3px #00ff88,0 0 14px #00ff4466,0 0 20px #00ff8833} 50%{box-shadow:0 0 0 3px #88ffcc,0 0 28px #00ff8899,0 0 30px #00ff8866} }
+@keyframes blinkVoid   { 0%,100%{box-shadow:0 0 0 3px #6600cc,0 0 14px #330066aa} 50%{box-shadow:0 0 0 3px #cc44ff,0 0 28px #9900ffcc} }
+@keyframes blinkBloodRed { 0%,100%{box-shadow:0 0 0 3px #cc0000,0 0 14px #88000066} 50%{box-shadow:0 0 0 3px #ff4444,0 0 28px #ff000099,0 0 0 6px #cc000033} }
+@keyframes blinkAurora { 
+  0%  {box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
+  33% {box-shadow:0 0 0 3px #ff00cc,0 0 18px #ff00cc66}
+  66% {box-shadow:0 0 0 3px #00ccff,0 0 18px #00ccff66}
+  100%{box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
+}
+@keyframes blinkStorm  { 
+  0%,100%{box-shadow:0 0 0 3px #aaaaff,0 0 14px #8888ff55}
+  25%    {box-shadow:0 0 0 5px #ffffff,0 0 28px #ffffff99}
+  50%    {box-shadow:0 0 0 3px #6666ff,0 0 14px #4444ff55}
+  75%    {box-shadow:0 0 0 4px #ccccff,0 0 20px #aaaaff77}
+}
+@keyframes blinkRainbow {
+  0%   {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
+  14%  {box-shadow:0 0 0 3px #ff8800,0 0 14px #ff880066}
+  28%  {box-shadow:0 0 0 3px #ffff00,0 0 14px #ffff0066}
+  42%  {box-shadow:0 0 0 3px #00cc44,0 0 14px #00cc4466}
+  57%  {box-shadow:0 0 0 3px #0088ff,0 0 14px #0088ff66}
+  71%  {box-shadow:0 0 0 3px #8800ff,0 0 14px #8800ff66}
+  85%  {box-shadow:0 0 0 3px #ff00cc,0 0 14px #ff00cc66}
+  100% {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
+}
+@keyframes questReadyPulse {
+  0%,100% { box-shadow: 0 0 0 2px rgba(240,165,0,0.18); }
+  50%      { box-shadow: 0 0 0 5px rgba(240,165,0,0.32); }
+}
+@keyframes previewLinePulse {
+  0%, 100% {
+    opacity: 0.6;
+    box-shadow: 0 0 2px 1px var(--line-glow, #fff3);
+    height: 4px;
+    margin-top: 1px;
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 8px 3px var(--line-glow, #fff9), 0 0 16px 5px var(--line-glow, #fff5);
+    height: 6px;
+    margin-top: 0px;
+  }
+}
+@keyframes previewRainbowSlide {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+#multiWinScreen {
+  display: none;
+  position: fixed; inset: 0; z-index: 999998;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(6px);
+  align-items: center; justify-content: center;
+}
+#multiWinScreen.active { display: flex; }
+.multi-win-card {
+  background: linear-gradient(160deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  padding: 36px 32px 28px;
+  min-width: 320px; max-width: 420px; width: 90%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+  text-align: center;
+  animation: winCardIn 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes winCardIn {
+  from { opacity: 0; transform: scale(0.7) translateY(40px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.win-title {
+  font-size: 28px; font-weight: 900; color: #fff;
+  margin-bottom: 6px; letter-spacing: 0.5px;
+}
+.win-title.lose {
+  color: #ff7675;
+}
+.win-subtitle {
+  font-size: 13px; color: rgba(255,255,255,0.5);
+  margin-bottom: 24px;
+}
+.win-players-list {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-bottom: 24px;
+}
+.win-player-row {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 14px; padding: 10px 14px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.win-player-row.winner {
+  background: linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,165,0,0.08));
+  border-color: rgba(255,215,0,0.35);
+  box-shadow: 0 0 18px rgba(255,215,0,0.1);
+}
+.win-player-rank {
+  font-size: 22px; min-width: 32px; text-align: center;
+}
+.win-player-avatar {
+  width: 38px; height: 38px; border-radius: 50%; object-fit: cover;
+  border: 2px solid rgba(255,255,255,0.2);
+  flex-shrink: 0;
+}
+.win-player-info { flex: 1; text-align: left; }
+.win-player-name {
+  font-size: 14px; font-weight: 700; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 140px;
+}
+.win-player-score {
+  font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 1px;
+}
+.win-player-score b { color: #7ecfff; font-size: 14px; }
+.win-back-btn {
+  width: 100%; padding: 13px;
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  color: #fff; border: none; border-radius: 12px;
+  font-weight: 700; font-size: 15px; cursor: pointer;
+  transition: opacity 0.2s;
+}
+.win-back-btn:hover { opacity: 0.85; }
+#toast-container {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999999;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  align-items: center;
+  pointer-events: none;
+}
+.toast-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 12px 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 220px;
+  max-width: 340px;
+  pointer-events: auto;
+  border: 1px solid var(--toast-border);
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: var(--toast-shadow);
+  animation: toastIn 0.35s cubic-bezier(.22,.8,.44,1) forwards;
+  position: relative;
+  overflow: hidden;
+}
+.toast-item.hiding {
+  animation: toastOut 0.3s ease forwards;
+}
+.toast-accent {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  border-radius: 16px 0 0 16px;
+}
+.toast-icon {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.toast-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--toast-text);
+}
+.toast-msg {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.75;
+  color: var(--toast-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root {
+  --toast-bg: rgba(255,255,255,0.92);
+  --toast-border: rgba(0,0,0,0.10);
+  --toast-text: #1e2640;
+  --toast-shadow: 0 6px 28px rgba(0,0,0,0.14);
+}
+[data-theme="dark"] {
+  --toast-bg: rgba(22,26,40,0.92);
+  --toast-border: rgba(255,255,255,0.10);
+  --toast-text: #eef2f7;
+  --toast-shadow: 0 6px 28px rgba(0,0,0,0.45);
+}
+@keyframes toastIn {
+  from { opacity:0; transform:translateY(16px) scale(0.95); }
+  to   { opacity:1; transform:translateY(0)    scale(1); }
+}
+@keyframes toastOut {
+  from { opacity:1; transform:translateY(0)     scale(1); }
+  to   { opacity:0; transform:translateY(-10px) scale(0.95); }
+}
+.lobby-player-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; margin: 8px 0;
+  background: var(--bg-color); border-radius: 8px;
+  font-weight: bold; border: 1px solid var(--border-color); font-size: 13px;
+}
+.lobby-player-avatar-wrap {
+  width: 36px; height: 36px; border-radius: 50%;
+  flex-shrink: 0; position: relative; overflow: visible;
+}
+.lobby-player-avatar-wrap img {
+  width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+  display: block;
+}
+@keyframes targetPulse {
+  0%, 100% { transform: translate(-50%,-50%) scale(1); opacity: 0.6; }
+  50%       { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+}
+@keyframes targetRing {
+  0%, 100% { transform: translate(-50%,-50%) scale(0.85); opacity: 1; }
+  50%       { transform: translate(-50%,-50%) scale(1.25); opacity: 0.3; }
+}
+:root {
+  --cp-ocean: #bfdbfe;
+  --cp-land: #3b82f6;
+  --cp-land-hover: #60a5fa;
+  --cp-land-active: #16a34a;
+  --cp-border: #888;
+  --cp-bg: #fff;
+  --cp-header-bg: #f5f5f5;
+  --cp-text: #222;
+  --cp-muted: #666;
+  --cp-panel-bg: #fafafa;
+  --cp-city-hover: #eef6ee;
+  --cp-region-bg: #eee;
+  --cp-region-active: var(--btn-primary);
+}
+[data-theme="dark"] {
+  --cp-ocean: #0f172a;
+  --cp-land: #3b82f6;
+  --cp-land-hover: #60a5fa;
+  --cp-land-active: #22c55e;
+  --cp-border: #555;
+  --cp-bg: #1a1e2e;
+  --cp-header-bg: #141824;
+  --cp-text: #e0e8ff;
+  --cp-muted: #8090b0;
+  --cp-panel-bg: #1e2436;
+  --cp-city-hover: #263040;
+  --cp-region-bg: #252d40;
+  --cp-region-active: #4a90e2;
+}
+</style>
+<style>
+</style>
+<style id="mute-skin">
+/* ===== Оформление под Mute =====
+   Цвета берутся у приложения (applyMuteTheme копирует --accent, --bg-app, … из родительского окна),
+   поэтому игра меняется вместе с выбранной темой Mute. Значения ниже — запасные (тёмная тема Mute). */
+:root {
+  --bg-app: #0f1117; --bg-raised: #14171f; --bg-card: #181b22; --bg-input: #101217;
+  --border: #232733; --bg-elevated: #1f2430; --bg-elevated-hover: #2b3142;
+  --text: #f3f4f6; --text-muted: #9ca3af; --text-faint: #6b7280;
+  --accent: #6366f1; --accent-hover: #4f46e5; --accent-soft: rgba(99,102,241,.15);
+  --danger: #ef4444; --success: #22c55e;
+  --line: color-mix(in srgb, var(--text) 10%, transparent);
+  --surface: color-mix(in srgb, var(--text) 5%, transparent);
+  --surface-hover: color-mix(in srgb, var(--text) 9%, transparent);
+}
+html[data-theme] {
+  --bg-color: var(--bg-app);
+  --panel-bg: var(--bg-card);
+  --text-color: var(--text);
+  --border-color: var(--border);
+  --btn-primary: var(--accent);
+  --btn-secondary: var(--success);
+  --single-bg: var(--accent-soft);
+  --multi-bg: var(--accent-soft);
+  --win-color: var(--success);
+  --lose-color: var(--danger);
+  --radius: 12px;
+  --shadow: 0 14px 44px rgba(0,0,0,.42);
+  --game-panel-bg: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  --game-panel-border: var(--line);
+  --game-panel-text: var(--text);
+  --game-panel-text-sub: var(--text-muted);
+  --game-hud-bg: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  --game-hud-text: var(--text);
+  --game-hud-border: var(--line);
+  --game-accent-dist: var(--accent);
+  --game-accent-me: var(--text);
+  --game-accent-opp: var(--accent);
+  --game-accent-good: var(--success);
+  --game-row-me: var(--accent-soft);
+  --hp-high: var(--success);
+  --hp-low: var(--danger);
+  --hp-score: var(--accent);
+  --hp-dist: var(--accent);
+  --hp-dmg-bad: var(--danger);
+  --hp-dmg-good: var(--success);
+}
+body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg-app); color: var(--text); }
+
+/* Лобби — как карточки Mute */
+#lobby { background: var(--bg-app); }
+.lobby-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.lobby-card h2 { color: var(--text); font-weight: 700; letter-spacing: -.01em; }
+.player-slot { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-weight: 600; }
+.city-box label { color: var(--text-muted); font-weight: 600; letter-spacing: .04em; }
+select {
+  background: var(--bg-input); color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; font-weight: 500;
+}
+select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:disabled { opacity: .6; cursor: default; }
+button { font-family: inherit; font-weight: 600; border-radius: 10px; transition: background .14s, opacity .14s, transform .14s; }
+button:active:not(:disabled) { transform: scale(.98); }
+#lobbyStartBtn, #confirmBtn, .win-back-btn {
+  background: var(--accent) !important; color: #fff !important; box-shadow: none !important;
+}
+#lobbyStartBtn:hover:not(:disabled), #confirmBtn:hover:not(:disabled), .win-back-btn:hover { background: var(--accent-hover) !important; opacity: 1; }
+#lobbyLeaveBtn, #forceLeaveBtn {
+  background: var(--surface) !important; color: var(--text) !important;
+  border: 1px solid var(--line) !important; box-shadow: none !important;
+}
+#lobbyLeaveBtn:hover, #forceLeaveBtn:hover { background: color-mix(in srgb, var(--danger) 22%, transparent) !important; color: var(--danger) !important; }
+
+/* HUD и таблица результатов */
+.hud-pill, .hud-player-pill {
+  background: var(--game-hud-bg); border: 1px solid var(--line); color: var(--text);
+  border-radius: 999px; font-weight: 600;
+}
+.results-box { background: var(--game-panel-bg); border: 1px solid var(--line); border-radius: 14px; }
+.map-type-toggle {
+  background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+}
+.map-type-toggle:hover { background: var(--bg-elevated-hover); border-color: var(--line); transform: none; box-shadow: none; }
+
+/* Экран победы и уведомления */
+.multi-win-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.win-player-row { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.win-player-row.winner { background: var(--accent-soft); border-color: var(--accent); }
+.toast-item { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
+</style>
+
+</head>
+<body>
+
+<div id="dangerOverlay" class="danger-glow"></div>
+        
+
+
+<div class="right-controls-container">
+  <button class="map-type-toggle" id="mapTypeToggle">🗺️ Спутник</button>
+  <button class="theme-toggle" id="themeToggle">🌙 Темная тема</button>
+  <button class="theme-toggle" id="settingsBtn" title="Настройки">⚙️</button>
+</div>
+
+<!-- Settings Modal -->
+<div id="toast-container"></div>
+
+
+
+<!-- МОДАЛЬНОЕ ОКНО СКИНОВ -->
+
+<!-- МОДАЛЬНОЕ ОКНО КВЕСТОВ -->
+        
+
+<div id="lobby">
+  <div class="lobby-card">
+    <h2 style="margin-top:0; font-size: 20px;">Ожидание игроков</h2>
+    <div style="font-size: 20px; font-weight: bold; color: var(--btn-primary); margin-bottom: 12px;">
+      Код комнаты: <span id="lobbyRoomCode">----</span>
+    </div>
+
+    
+
+    <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
+      🌍 Весь мир · ❤️ Режим ХП (5000)<br>
+      У каждого свой множитель урона. Урон получает только тот, кто поставил метку дальше всех — после этого его множитель растёт.
+    </div>
+
+    <div class="city-box">
+      <label for="lobbyMoveLimitSelect">🚶 Радиус ходьбы:</label>
+      <select id="lobbyMoveLimitSelect" disabled>
+        <option value="0">🚫 Нет</option>
+        <option value="50" selected>50 м</option>
+        <option value="100">100 м</option>
+        <option value="99999">♾️ Своб.</option>
+      </select>
+    </div>
+
+    <div class="timer-settings-row">
+      <div class="city-box">
+        <label for="lobbyRoundTimerSelect">Время раунда:</label>
+        <select id="lobbyRoundTimerSelect" disabled>
+          <option value="5">5 сек</option>
+          <option value="10">10 сек</option>
+          <option value="30">30 сек</option>
+          <option value="60">1 мин</option>
+          <option value="180">3 мин</option>
+          <option value="99999">♾️ Безлимит</option>
+        </select>
+      </div>
+      <div class="city-box">
+        <label for="lobbyPanoTimerSelect">Время панорамы:</label>
+        <select id="lobbyPanoTimerSelect" disabled>
+          <option value="1">1 сек</option>
+          <option value="5">5 сек</option>
+          <option value="10">10 сек</option>
+          <option value="30">30 сек</option>
+          <option value="60">1 мин</option>
+          <option value="180">3 мин</option>
+          <option value="99999">♾️ Безлимит</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Слоты игроков (до 4) -->
+    <div id="lobbyPlayersContainer">
+      <div class="player-slot lobby-player-row" id="lobbySlot_host">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_host"><img id="lobbyAvatarImg_host" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <span id="lobbyName_host">Host: Инициализация...</span>
+      </div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p2">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p2" style="display:none;"><img id="lobbyAvatarImg_p2" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <span id="lobbyName_p2">Ожидание игрока 2...</span>
+      </div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p3" style="display:none;">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p3" style="display:none;"><img id="lobbyAvatarImg_p3" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <span id="lobbyName_p3">Ожидание игрока 3...</span>
+      </div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p4" style="display:none;">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p4" style="display:none;"><img id="lobbyAvatarImg_p4" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <span id="lobbyName_p4">Ожидание игрока 4...</span>
+      </div>
+    </div>
+    
+    <button id="lobbyStartBtn" class="btn-wide">Запустить игру 🚀</button>
+    <button id="lobbyLeaveBtn" class="btn-wide">Покинуть комнату</button>
+  </div>
+</div>
+
+<div id="game">
+  <div id="container">
+
+    <!-- Панорама: полный экран -->
+    <div id="pano">
+      <div class="pano-shield"></div>
+      <div id="panoBlind">
+        <div style="font-size:40px; margin-bottom:8px;">👁️</div>
+        Время осмотра истекло!<br>
+        <span style="font-size:13px; font-weight:normal; opacity:0.65;">Поставьте метку на карте ниже</span>
+      </div>
+    </div>
+
+    <!-- РЕЖИМ НАБЛЮДАТЕЛЯ: показываем панораму и карту соперника после ответа -->
+    <div id="spectatorOverlay">
+      <div id="spectatorPano"></div>
+      <div id="spectatorBanner">
+        <div class="sp-dot"></div>
+        <span class="sp-action">Вы ответили! Следим за </span>
+        <span class="sp-name" id="spectatorOpponentName">соперником</span>
+        <span class="sp-action" id="spectatorStatus">— ставит метку...</span>
+      </div>
+      <div id="spectatorMapWrap">
+        <div id="spectatorMap"></div>
+        <div id="spectatorMapLabel">🔵 Метка соперника</div>
+      </div>
+    </div>
+
+    <!-- HUD поверх панорамы (сверху) -->
+    <div id="game-hud">
+      <!-- КОМПАС по центру сверху -->
+      <div id="hudCompass">
+        <div id="hudCompassRose">
+          <div id="hudCompassNeedle"></div>
+        </div>
+        <div id="hudCompassLabel">С</div>
+      </div>
+      <div class="hud-left">
+        <div class="hud-pill" id="hudRound">Раунд 1</div>
+        <!-- В мультиплеере заменяется на hud-player-pill с аватаркой -->
+        <div class="hud-pill" id="hudScore">0 очков</div>
+        <div id="hudOpponentsWrap" style="display:none;gap:5px;align-items:center;"></div>
+        <div class="hud-pill" id="hudRoom" style="display:none; color:#ffcc88;">Комната: ---</div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-pill" id="hudPanoTimer" style="display:none;">👁️ --</div>
+        <div class="hud-pill" id="hudTimer" style="display:none;">⏱️ --</div>
+              </div>
+    </div>
+
+
+    <!-- Скрытые элементы для совместимости с JS-логикой -->
+    <div id="panoTimerDisplay" style="display:none;"></div>
+    <div id="timerDisplay" style="display:none;"></div>
+
+    <!-- Правый угол: мини-карта + панель управления -->
+    <div id="right">
+      <div id="map-container" id="mapWrap">
+        <div id="map"></div>
+        <div id="map-hint">🔍 Наведи чтобы увеличить</div>
+      </div>
+
+      <div id="ui">
+        <div class="results-box">
+          <!-- Скрытые элементы для совместимости с JS -->
+          <span id="round" style="display:none;">Раунд: 1</span>
+          <span id="score" style="display:none;">Вы: 0</span>
+          <span id="opponentScore" style="display:none;"></span>
+          <!-- Строка соло (видна только не в мультиплеере) -->
+                    <!-- Таблица мультиплеера: ник | дистанция | HP | урон -->
+          <table id="mpResultsTable">
+            <tbody id="mpResultsTbody"></tbody>
+          </table>
+          <div id="mpStatusRow" class="stats-row-sub" style="display:none;">
+            <span id="roomDisplay"></span>
+            <span id="mpStatus" style="font-weight:bold;color:var(--btn-primary);"></span>
+          </div>
+                  </div>
+
+        <div class="button-group">
+          <button id="confirmBtn">Подтвердить</button>
+                    <button id="forceLeaveBtn">Выйти</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Виджет наблюдения (снизу-слева) -->
+    <div id="spectateWidget">
+      <div class="sw-title">👁 Наблюдать за:</div>
+      <div class="sw-list" id="spectateList"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- СЕКРЕТНАЯ КНОПКА КЛОУНА (невидимая, левый нижний угол) -->
+
+
+<!-- ====================================================
+     ДАННЫЕ ГОРОДОВ — редактируй здесь!
+     cities      : центр, радиус, страна
+     COUNTRIES   : регион, наличие GSV
+     Система якорей удалена — точки для панорам теперь генерируются
+     случайно в радиусе (gameRadius) от географического центра города.
+     PANORAMA_POINTS ниже для пустых городов (старый формат)
+===================================================== -->
+<script>
+// Центр карты мира (смещён, чтобы материки красиво смотрелись при отдалении)
+const cities = { World: { center: { lat: 25, lng: 10 } } };
+</script>
+
+<script type="module">
+// Игра работает внутри Mute: вход, данные и ключ карт приходят через мост window.parent.muteGameBridge.
+import { initializeApp, getAuth, onAuthStateChanged,
+         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey } from "./mute-backend.js";
+
+const app = initializeApp({});
+const auth = getAuth(app);
+const rtdb = getDatabase(app);
+
+// ---------- Тема: берём цвета у Mute (и следим за их изменением) ----------
+const MUTE_VARS = ["--bg-app","--bg-raised","--bg-card","--bg-input","--border","--bg-elevated","--bg-elevated-hover",
+  "--text","--text-muted","--text-faint","--accent","--accent-hover","--accent-soft","--danger","--success","--line","--surface","--surface-hover"];
+function _cssColorToRgb(v) {
+  const el = document.createElement("span");
+  el.style.color = v; document.body.appendChild(el);
+  const m = getComputedStyle(el).color.match(/[\d.]+/g) || [0, 0, 0];
+  el.remove();
+  return m.slice(0, 3).map(Number);
+}
+function applyMuteTheme() {
+  let src;
+  try { src = getComputedStyle(window.parent.document.documentElement); } catch (e) { return; }
+  const root = document.documentElement;
+  MUTE_VARS.forEach(n => { const v = src.getPropertyValue(n).trim(); if (v) root.style.setProperty(n, v); });
+  const bg = src.getPropertyValue("--bg-app").trim();
+  if (bg) {
+    const [r, g, b] = _cssColorToRgb(bg);
+    root.setAttribute("data-theme", (0.299 * r + 0.587 * g + 0.114 * b) < 140 ? "dark" : "light");
+  } else root.setAttribute("data-theme", "dark");
+  // window.map до создания карты — это DOM-элемент #map, поэтому проверяем наличие метода
+  if (window.map && typeof window.map.setOptions === "function") window.map.setOptions({ styles: getActiveMapStyle() });
+}
+applyMuteTheme();
+try {
+  const pd = window.parent.document.documentElement;
+  new MutationObserver(applyMuteTheme).observe(pd, { attributes: true, attributeFilter: ["style", "data-theme", "class"] });
+} catch (e) {}
+
+// ---------- Google Maps: ключ приходит от сервера Mute после входа, в коде страницы его нет ----------
+async function loadGoogleMaps() {
+  const key = await getMapsKey();
+  if (!key) throw new Error("Ключ Google Maps не задан на сервере (GOOGLE_MAPS_KEY)");
+  await new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) + "&libraries=geometry";
+    sc.async = true;
+    sc.onload = resolve;
+    sc.onerror = () => reject(new Error("Не удалось загрузить Google Maps"));
+    document.head.appendChild(sc);
+  });
+}
+function showFatal(text) {
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--bg-app,#0f1117);color:var(--text,#f3f4f6);font:15px/1.5 Inter,system-ui,sans-serif;text-align:center;padding:24px";
+  d.textContent = text;
+  document.body.appendChild(d);
+}
+try { await loadGoogleMaps(); } catch (e) { console.error(e); showFatal(e.message || "Не удалось запустить игру"); throw e; }
+
+// Всегда: весь мир, режим ХП, до 4 игроков
+let currentMode = "hp";
+let configRoundTime = parseInt(localStorage.getItem("geoGameLastRoundTime") || "60");
+let configPanoTime = parseInt(localStorage.getItem("geoGameLastPanoTime") || "60");
+let configMoveLimit = parseInt(localStorage.getItem("geoGameLastMoveLimit") || "50");
+let user = null, isMultiplayer = false, roomId = null, myRole = null;
+let maxPlayers = 4;
+const ALL_ROLES = ["host", "p2", "p3", "p4"];
+let oppMarkers = {}; // role -> CustomHTMLOverlay
+let oppLines = {};   // role -> Polyline
+let countdownInterval = null, secondsLeft = 30, panoSecondsLeft = 30, didTimeOut = false;
+let _roundStartTime = 0; // когда начался раунд (для времени ответа)
+let roomListenerRef = null;
+let ignoreDisconnect = false;
+let round = 0, totalScore = 0;
+let lastGuestUid = null;
+let _guestLeftToastPending = false;
+let resultsDisplayedForRound = 0;
+let currentLocalRound = 0;
+let roundConfirmed = false;
+
+// Цвет каждого игрока (рамка аватара и линия на карте)
+const ROLE_COLORS = { host: "#6366f1", p2: "#22c55e", p3: "#e0a526", p4: "#ec4899" };
+
+const darkMapStyle = [
+  {"elementType":"geometry","stylers":[{"color":"#242f3e"}]},
+  {"elementType":"labels.text.stroke","stylers":[{"color":"#242f3e"}]},
+  {"elementType":"labels.text.fill","stylers":[{"color":"#746855"}]},
+  {"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},
+  {"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},
+  {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#263c3f"}]},
+  {"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#6b9a76"}]},
+  {"featureType":"road","elementType":"geometry","stylers":[{"color":"#38414e"}]},
+  {"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#212a37"}]},
+  {"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#9ca5b3"}]},
+  {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#746855"}]},
+  {"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#1f2835"}]},
+  {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#f3d19c"}]},
+  {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#2f3948"}]},
+  {"featureType":"transit.station","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},
+  {"featureType":"water","elementType":"geometry","stylers":[{"color":"#17263c"}]},
+  {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#515c6d"}]},
+  {"featureType":"water","elementType":"labels.text.stroke","stylers":[{"color":"#17263c"}]}
+];
+
+
+// Helper: returns CSS variable name for HP colour based on pct
+function getHpColorVar(pct, isDead) {
+  if (isDead || pct <= 0) return "var(--hp-dead)";
+  if (pct > 0.6) return "var(--hp-high)";
+  if (pct > 0.3) return "var(--hp-mid)";
+  return "var(--hp-low)";
+}
+function getActiveMapStyle() {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  return isDark ? darkMapStyle : [];
+}
+
+
+class CustomHTMLOverlay extends google.maps.OverlayView {
+  constructor(latlng, element, map) {
+    super();
+    this.latlng = latlng;
+    this.element = element;
+    this.setMap(map);
+  }
+  onAdd() {
+    const panes = this.getPanes();
+    panes.overlayImage.appendChild(this.element);
+  }
+  draw() {
+    const overlayProjection = this.getProjection();
+    const position = overlayProjection.fromLatLngToDivPixel(this.latlng);
+    if (position) {
+      this.element.style.left = position.x + 'px';
+      this.element.style.top = position.y + 'px';
+      this.element.style.position = 'absolute';
+    }
+  }
+  onRemove() {
+    if (this.element.parentNode) {
+      this.element.parentNode.removeChild(this.element);
+    }
+  }
+  setMapNull() {
+    this.setMap(null);
+  }
+}
+
+
+
+
+
+
+
+// Settings modal
+
+
+
+
+
+
+
+
+
+
+
+// Dark map toggle
+
+
+// Language buttons (stub — EN will be added later)
+
+
+// Patch theme toggle to respect dark map setting
+const mapTypeToggle = document.getElementById("mapTypeToggle");
+mapTypeToggle.addEventListener("click", () => {
+  if (!window.map) return;
+  const currentType = window.map.getMapTypeId();
+  
+  if (currentType === "roadmap") {
+    window.map.setMapTypeId("hybrid");
+    mapTypeToggle.innerText = "🗺️ Карта";
+  } else {
+    window.map.setMapTypeId("roadmap");
+    mapTypeToggle.innerText = "🗺️ Спутник";
+      window.map.setOptions({ styles: getActiveMapStyle() });
+  }
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Инициализируем при загрузке
+
+
+// Динамически заполняем citySelect всеми городами из объекта cities
+
+
+
+
+
+
+
+
+// Лидерборд — открыть карту выбора города
+
+
+
+
+
+
+
+
+
+function openLobbyUI() {
+  document.getElementById("lobby").style.display = "flex";
+  document.getElementById("game").style.display = "none";
+  document.getElementById("lobbyRoomCode").innerText = roomId;
+
+  const roundTimer = document.getElementById("lobbyRoundTimerSelect");
+  const panoTimer = document.getElementById("lobbyPanoTimerSelect");
+  const moveLimit = document.getElementById("lobbyMoveLimitSelect");
+  roundTimer.value = configRoundTime;
+  panoTimer.value = configPanoTime;
+  moveLimit.value = configMoveLimit;
+  // Настройки меняет только хост
+  [roundTimer, panoTimer, moveLimit].forEach(el => { el.disabled = myRole !== "host"; });
+
+  document.getElementById("lobbyStartBtn").style.display = "none";
+  if (myRole === "host" && roomId) {
+    get(ref(rtdb, `rooms/${roomId}`)).then(snap => {
+      if (!snap.exists()) return;
+      const d = snap.val();
+      if (["p2","p3","p4"].some(r => d[r] && d[r].name)) document.getElementById("lobbyStartBtn").style.display = "block";
+    }).catch(() => {});
+  }
+}
+
+// Сохранение настроек лобби без генерации панорам (панорамы генерируются при старте)
+async function _saveLobbySettings() {
+  if (myRole !== "host" || !roomId) return;
+  configRoundTime = parseInt(document.getElementById("lobbyRoundTimerSelect").value);
+  configPanoTime = parseInt(document.getElementById("lobbyPanoTimerSelect").value);
+  configMoveLimit = parseInt(document.getElementById("lobbyMoveLimitSelect").value);
+  localStorage.setItem("geoGameLastRoundTime", configRoundTime);
+  localStorage.setItem("geoGameLastPanoTime", configPanoTime);
+  localStorage.setItem("geoGameLastMoveLimit", configMoveLimit);
+  await update(ref(rtdb, `rooms/${roomId}`), {
+    city: "World",
+    mode: "hp",
+    roundTime: configRoundTime,
+    panoTime: configPanoTime,
+    moveLimit: configMoveLimit,
+    maxPlayers: 4
+  });
+}
+
+["lobbyRoundTimerSelect", "lobbyPanoTimerSelect", "lobbyMoveLimitSelect"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => { _saveLobbySettings(); });
+});
+
+function openGameUI() {
+  document.body.classList.add("game-active");
+  document.getElementById("lobby").style.display = "none";
+  document.getElementById("game").style.display = "block";
+  document.getElementById("mapTypeToggle").style.display = "inline-block";
+  document.getElementById("timerDisplay").style.display = "block";
+  document.getElementById("panoTimerDisplay").style.display = "block";
+  document.getElementById("panoBlind").style.display = "none";
+  document.getElementById("roomDisplay").style.display = "block";
+  document.getElementById("roomDisplay").innerText = `Рум: ${roomId}`;
+  document.getElementById("opponentScore").style.display = "none";
+  document.getElementById("hudOpponentsWrap").style.display = "flex";
+  document.getElementById("hudRoom").style.display = "block";
+  document.getElementById("hudRoom").innerText = `🏠 ${roomId}`;
+  const mpRow = document.getElementById("mpStatusRow");
+  if (mpRow) mpRow.style.display = "flex";
+  document.getElementById("hudTimer").style.display = "block";
+  document.getElementById("hudPanoTimer").style.display = "block";
+}
+
+function startDualTimer() {
+  clearInterval(countdownInterval);
+  didTimeOut = false;
+  _roundStartTime = Date.now();
+  document.getElementById("panoBlind").style.display = "none";
+  
+  // Сбрасываем эффекты красной подсветки по краям экрана
+  const dangerOverlay = document.getElementById("dangerOverlay");
+  if(dangerOverlay) {
+    dangerOverlay.style.animation = "none";
+    dangerOverlay.style.boxShadow = "inset 0 0 20px rgba(231, 76, 60, 0)";
+  }
+
+  secondsLeft = configRoundTime;
+  panoSecondsLeft = configPanoTime;
+
+  if (panoSecondsLeft > secondsLeft) panoSecondsLeft = secondsLeft;
+
+  const updateDisplays = () => {
+    // Старые элементы (скрыты, но используются другой логикой)
+    if (roundConfirmed && isMultiplayer) {
+      document.getElementById("timerDisplay").innerText = secondsLeft >= 99999 ? `⏱️ Вы ответили!` : `⏱️ Вы ответили! (Осталось: ${secondsLeft}с)`;
+      document.getElementById("panoTimerDisplay").innerText = panoSecondsLeft >= 99999 ? `👁️ Пано: ✓` : panoSecondsLeft > 0 ? `👁️ Пано: ✓ ${panoSecondsLeft}с` : `👁️ Пано: ✓`;
+    } else {
+      document.getElementById("timerDisplay").innerText = secondsLeft >= 99999 ? "⏱️ Раунд: ♾️" : `⏱️ Раунд: ${secondsLeft}с`;
+      document.getElementById("panoTimerDisplay").innerText = panoSecondsLeft >= 99999 ? "👁️ Пано: ♾️" : `👁️ Пано: ${panoSecondsLeft}с`;
+    }
+    // Обновляем новый HUD
+    updateHUD();
+  };
+  updateDisplays();
+
+  countdownInterval = setInterval(() => {
+    if (panoSecondsLeft < 99999 && panoSecondsLeft > 0) {
+      panoSecondsLeft--;
+    } else if (panoSecondsLeft === 0 && document.getElementById("panoBlind").style.display !== "flex") {
+      document.getElementById("panoBlind").style.display = "flex";
+    }
+
+    if (secondsLeft < 99999) {
+      secondsLeft--;
+      
+      // ИСПРАВЛЕНО: Логика мигающей красной подсветки по бокам при <= 10 секунд
+      if (secondsLeft <= 10 && secondsLeft > 0 && !roundConfirmed) {
+        if (dangerOverlay) {
+          // Вычисляем скорость анимации: чем меньше секунд, тем быстрее частота пульсации
+          let speed = 0.15 + (secondsLeft * 0.085);
+          dangerOverlay.style.animation = `dangerPulse ${speed}s infinite ease-in-out`;
+        }
+      } else if (secondsLeft <= 0 || roundConfirmed) {
+        if (dangerOverlay) {
+          dangerOverlay.style.animation = "none";
+          dangerOverlay.style.boxShadow = "inset 0 0 20px rgba(231, 76, 60, 0)";
+        }
+      }
+
+      if (secondsLeft <= 0) {
+        clearInterval(countdownInterval);
+        handleTimeOut();
+      }
+    }
+    updateDisplays();
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(countdownInterval);
+  const dangerOverlay = document.getElementById("dangerOverlay");
+  if (dangerOverlay) {
+    dangerOverlay.style.animation = "none";
+    dangerOverlay.style.boxShadow = "inset 0 0 20px rgba(231, 76, 60, 0)";
+  }
+}
+
+function handleTimeOut() {
+  if (roundConfirmed) return;
+  if (!guessLatLng) {
+    // Точка не была поставлена вообще — настоящий таймаут: считается самой дальней
+    didTimeOut = true;
+    const center = cities.World.center;
+    guessLatLng = new google.maps.LatLng(center.lat, center.lng);
+  }
+  // Если точка уже была поставлена игроком — засчитываем её как обычный ответ
+  processConfirmation();
+}
+
+
+
+
+
+
+
+
+
+
+
+// ================= СОЛО РЕЖИМ =================
+
+
+
+
+// ================= МУЛЬТИПЛЕЕР =================
+
+
+
+
+document.getElementById("lobbyStartBtn").addEventListener("click", async () => {
+  if (myRole !== "host" || !roomId) return;
+  
+  document.getElementById("lobbyStartBtn").innerText = "Генерация панорам...";
+  document.getElementById("lobbyStartBtn").disabled = true;
+
+  try {
+    // Создаем массив из 20 промисов (запросы запускаются одновременно)
+    const promises = Array.from({ length: 20 }, () => randomPanoramaPoint());
+    
+    // Ждем, пока выполнятся абсолютно все запросы
+    const points = await Promise.all(promises);
+    
+    // Форматируем их в массив для базы данных
+    let roundLocations = points.map(p => ({ lat: p.lat(), lng: p.lng() }));
+
+    const startScore = 5000;
+    const startUpdate = {
+      status: "playing",
+      "currentRound": 1,
+      "locations": roundLocations,
+      "syncSecondsLeft": configRoundTime,
+      "syncPanoSecondsLeft": configPanoTime
+    };
+    const _freshSnap = await get(ref(rtdb, `rooms/${roomId}`));
+    const _fresh = _freshSnap.exists() ? _freshSnap.val() : {};
+    const allGameRoles = ALL_ROLES.filter(r => _fresh[r] && _fresh[r].name);
+    startUpdate["roundResult"] = null;
+    for (const role of allGameRoles) {
+      startUpdate[`${role}/dmgMult`] = 1;
+      startUpdate[`${role}/eliminated`] = false;
+      startUpdate[`${role}/score`] = startScore;
+      startUpdate[`${role}/roundConfirmed`] = false;
+      startUpdate[`${role}/guess`] = null;
+      startUpdate[`${role}/tempRoundScore`] = 0;
+      startUpdate[`${role}/rawDistance`] = 99999999;
+      startUpdate[`${role}/answerTime`] = null;
+    }
+    await update(ref(rtdb, `rooms/${roomId}`), startUpdate);
+  } catch (error) {
+    console.error("Ошибка при генерации точек:", error);
+    alert("Не удалось сгенерировать панорамы, попробуйте еще раз.");
+  } finally {
+    document.getElementById("lobbyStartBtn").innerText = "Запустить игру 🚀";
+    document.getElementById("lobbyStartBtn").disabled = false;
+  }
+});
+function listenToRoom() {
+  roomListenerRef = ref(rtdb, `rooms/${roomId}`);
+  onValue(roomListenerRef, async snapshot => {
+    if (ignoreDisconnect) return;
+    const data = snapshot.val(); 
+
+    if (!data) { 
+      if (myRole !== "host") {
+        handleOpponentLeft(null); 
+      }
+      return; 
+    }
+    
+    if (data.status === "playing" && !data.host) { 
+      handleOpponentLeft(data); 
+      return; 
+    }
+
+    // === Синхронизируем настройки для ВСЕХ участников из Firebase ===
+    if (data.roundTime)  configRoundTime = parseInt(data.roundTime);
+    if (data.panoTime)   configPanoTime  = parseInt(data.panoTime);
+    if (data.moveLimit !== undefined) configMoveLimit = parseInt(data.moveLimit);
+    if (data.maxPlayers) maxPlayers      = parseInt(data.maxPlayers);
+
+    if (document.getElementById("lobby").style.display === "flex") {
+      document.getElementById("lobbyRoundTimerSelect").value = configRoundTime;
+      document.getElementById("lobbyPanoTimerSelect").value  = configPanoTime;
+      document.getElementById("lobbyMoveLimitSelect").value  = configMoveLimit;
+    }
+
+    if (data.status === "finished_lobby") {
+      resultsDisplayedForRound = 0;
+      currentLocalRound = 0;
+      roundConfirmed = false;
+      window._spectatingRole = null;
+      window._isEliminated = false;
+      stopTimer();
+      // Хост сбрасывает статус на waiting чтобы кнопка старта снова стала доступна
+      if (myRole === "host" && roomId) {
+        await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" });
+      }
+      openLobbyUI();
+      return;
+    }
+
+    round = data.currentRound;
+    
+    // === ЛОББИ: обновляем слоты всех игроков ===
+
+    // Хост
+    if (data.host) {
+      document.getElementById("lobbyName_host").innerText = `👑 Хост: ${data.host.name}`;
+      setLobbyPlayerAvatar("host", data.host.avatar || "");
+    }
+    
+    // p2/p3/p4 — универсальный обработчик слотов
+    const nonHostRoles = ["p2","p3","p4"];
+    for (const role of nonHostRoles) {
+      const slotEl = document.getElementById(`lobbySlot_${role}`);
+      const nameEl = document.getElementById(`lobbyName_${role}`);
+      const avatarWrapEl = document.getElementById(`lobbyAvatar_${role}`);
+      if (!slotEl || !nameEl) continue;
+
+      const pd = data[role];
+      if (pd && pd.name) {
+        slotEl.classList.remove("pulse-text");
+        nameEl.innerText = `${role === "p2" ? "⚔️" : "👤"} ${pd.name}`;
+        setLobbyPlayerAvatar(role, pd.avatar || "");
+        if (avatarWrapEl) avatarWrapEl.style.display = "";
+        if (myRole === "host" && role === "p2") lastGuestUid = pd.uid;
+      } else {
+        // Слот пустой
+        const neededIdx = nonHostRoles.indexOf(role); // 0,1,2
+        const needed = neededIdx + 2 <= maxPlayers;
+        if (needed) {
+          slotEl.classList.add("pulse-text");
+          nameEl.innerText = `Свободное место (ждём приглашённых)...`;
+          if (avatarWrapEl) avatarWrapEl.style.display = "none";
+        }
+        // p2 покинул — уведомление хосту
+        if (role === "p2" && myRole === "host" && lastGuestUid !== null && !_guestLeftToastPending) {
+          lastGuestUid = null;
+          _guestLeftToastPending = true;
+          setTimeout(() => { _guestLeftToastPending = false; }, 2000);
+          showProfileToast("⚠️", "Соперник вышел", "Покинул комнату", "#e67e22");
+          await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" });
+        }
+      }
+    }
+    
+    // Показываем кнопку старта если хост и достаточно игроков зашло
+    if (myRole === "host") {
+      const hasEnough = ["p2","p3","p4"].some(r => data[r] && data[r].name);
+      const lobbyActive = data.status === "ready" || data.status === "waiting" || data.status === "finished_lobby";
+      document.getElementById("lobbyStartBtn").style.display = (hasEnough && lobbyActive) ? "block" : "none";
+    }
+    
+    if (data.status === "playing") {
+      if (document.getElementById("game").style.display !== "block") {
+        openGameUI();
+      }
+      
+      // ИСПРАВЛЕНО: Синхронизация урезания оставшегося времени, сделанного другим игроком
+      if (data.syncSecondsLeft !== undefined && data.syncSecondsLeft < secondsLeft) {
+        secondsLeft = data.syncSecondsLeft;
+      }
+      if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < panoSecondsLeft) {
+        panoSecondsLeft = data.syncPanoSecondsLeft;
+      }
+
+
+      if (currentLocalRound !== round && data.locations && data.locations[round - 1]) {
+        currentLocalRound = round;
+        roundConfirmed = false;
+        closeSpectatorMode();
+        removeLiveOppMarkerOnMyMap();
+        const activeLoc = data.locations[round - 1];
+        target = new google.maps.LatLng(activeLoc.lat, activeLoc.lng);
+        
+        if (!window.map) {
+          initGoogleMaps(cities.World.center);
+        } else {
+          window.map.setCenter(cities.World.center);
+          window.map.setZoom(1);
+        }
+        
+        clearGameLayout();
+        // Очищаем таблицу результатов и виджет наблюдения для нового раунда
+        const mpTable = document.getElementById("mpResultsTable");
+        if (mpTable) mpTable.classList.remove("visible");
+        document.getElementById("spectateWidget")?.classList.remove("visible");
+
+        // Выбывший игрок сразу переходит в спектатор — не инициализируем свою панораму
+        if (window._isEliminated) {
+          roundConfirmed = true; // блокируем ставку
+  document.querySelector('.results-box')?.classList.add('answered');
+          startDualTimer();
+          const allR = ALL_ROLES.filter(r => data[r] && data[r].name);
+          const firstAlive = allR.find(r => r !== myRole && (data[r].score === undefined || data[r].score > 0));
+          if (firstAlive) {
+            window._spectatingRole = firstAlive;
+            initSpectatorMode({ ...data[firstAlive], _role: firstAlive }, allR, data);
+            updateSpectateWidget(allR, data);
+          }
+        } else {
+          setupPanorama(target);
+          startDualTimer();
+        }
+      }
+    }
+    
+    if (document.getElementById("game").style.display === "block" && data.status !== "finished_lobby" && data.status !== "waiting" && data.status !== "ready") {
+      document.getElementById("round").innerText = currentMode === "hp" ? `Раунд: ${round}` : `Раунд: ${round} / 5`;
+      const myData = data[myRole];
+      // Для HUD отображаем только свои данные + всех остальных в opponentScore
+      if (myData) {
+        const defaultScore = (currentMode === "hp") ? 5000 : 0;
+        totalScore = myData.score !== undefined ? myData.score : defaultScore;
+        document.getElementById("score").innerHTML = `<span>${myData.name}: ${totalScore}${currentMode === "hp" ? " HP" : ""}</span>`;
+        
+        // Показываем всех остальных игроков в opponentScore
+        const others = ALL_ROLES.filter(r => r !== myRole && data[r] && data[r].name);
+        const othersHtml = others.map(r => {
+          const s = data[r].score !== undefined ? data[r].score : defaultScore;
+          return `${data[r].name}: ${s}${currentMode === "hp" ? " HP" : ""}`;
+        }).join(" | ");
+        document.getElementById("opponentScore").innerHTML = othersHtml;
+      }
+      
+      // Статус подтверждения
+      const allRolesInGame = ALL_ROLES.filter(r => data[r] && data[r].name);
+
+      // Мгновенное обновление HP/очков своих из Firebase (для всех участников, не только хоста)
+      if (isMultiplayer && myData && myData.score !== undefined) {
+        const fbScore = parseInt(myData.score);
+        if (!isNaN(fbScore) && fbScore !== totalScore) {
+          totalScore = fbScore;
+          updateHUD(); // перерисовать hudScore сразу
+        }
+      }
+
+      // Мгновенное обновление пузырей соперников в HUD
+      if (isMultiplayer && allRolesInGame.length > 0) {
+        updateOpponentHudPills(data, allRolesInGame);
+      }
+      const myConfirmed = myData && myData.roundConfirmed;
+      // Мёртвые (score<=0 в HP режиме) считаются автоматически подтверждёнными
+      const isDeadRole = r => currentMode === "hp" && data[r] && data[r].score !== undefined && data[r].score <= 0;
+      const allOthersConfirmed = allRolesInGame.filter(r => r !== myRole).every(r => data[r].roundConfirmed || isDeadRole(r));
+      const allConfirmed = allRolesInGame.every(r => data[r] && (data[r].roundConfirmed || isDeadRole(r)));
+
+      if (myConfirmed && !allOthersConfirmed) { 
+        document.getElementById("mpStatus").innerText = window._isEliminated ? "💀 Вы выбыли — наблюдаете" : "Ждем остальных...";
+        const overlay = document.getElementById("spectatorOverlay");
+        const unconfirmedRoles = allRolesInGame.filter(r => r !== myRole && !data[r].roundConfirmed);
+
+        // Обновляем виджет наблюдения
+        updateSpectateWidget(allRolesInGame, data);
+
+        if (unconfirmedRoles.length > 0) {
+          if (!overlay.classList.contains("active")) {
+            const firstRole = unconfirmedRoles[0];
+            window._spectatingRole = firstRole;
+            initSpectatorMode({ ...data[firstRole], _role: firstRole }, allRolesInGame, data);
+          } else {
+            if (window._spectatingRole && data[window._spectatingRole] && data[window._spectatingRole].roundConfirmed) {
+              const nextRole = unconfirmedRoles[0];
+              if (nextRole) {
+                window._spectatingRole = nextRole;
+                switchSpectatorTo(nextRole, { ...data[nextRole], _role: nextRole });
+              }
+            }
+          }
+        } else {
+          if (!window._isEliminated) window._spectatingRole = null;
+        }
+      } else if (!myConfirmed && window._isEliminated) {
+        document.getElementById("mpStatus").innerText = "💀 Вы выбыли — наблюдаете";
+        updateSpectateWidget(allRolesInGame, data);
+        // Выбывший сразу видит панораму соперника
+        const overlay = document.getElementById("spectatorOverlay");
+        if (!overlay.classList.contains("active")) {
+          const firstAlive = allRolesInGame.find(r => r !== myRole && (data[r].score === undefined || data[r].score > 0));
+          if (firstAlive) {
+            window._spectatingRole = firstAlive;
+            initSpectatorMode({ ...data[firstAlive], _role: firstAlive }, allRolesInGame, data);
+          }
+        }
+      } else if (!myConfirmed) { 
+        document.getElementById("mpStatus").innerText = "Твой ход!";
+        document.getElementById("spectateWidget")?.classList.remove("visible");
+      }
+      
+      if (allConfirmed && resultsDisplayedForRound !== round) { 
+        stopTimer();
+        showMultiplayerResults(data[myRole], data, allRolesInGame);
+      }
+    }
+  });
+}
+
+// ================= ИСПРАВЛЕННАЯ СИНХРОНИЗАЦИЯ ВЫХОДОВ И ОБНОВЛЕНИЕ ПАНОРАМ =================
+async function handleOpponentLeft(roomData = null) {
+  stopTimer();
+
+  if (!roomData) {
+    ignoreDisconnect = true;
+    if (roomListenerRef) off(roomListenerRef);
+    
+    if (roomId) {
+      if (myRole === "host") {
+        try { await remove(ref(rtdb, `rooms/${roomId}`)); } catch(e) { console.error(e); }
+      } else {
+        try { await set(ref(rtdb, `rooms/${roomId}/${myRole}`), null); } catch(e) { console.error(e); }
+        try { await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" }); } catch(e) { console.error(e); }
+      }
+    }
+    backToMenuUI();
+    return;
+  }
+
+  if (myRole === "host" && (!roomData.p2 && !roomData.guest)) {
+    showProfileToast("⚠️", "Соперник вышел", "Возврат в лобби", "#e67e22");
+    
+    resultsDisplayedForRound = 0;
+    currentLocalRound = 0;
+    roundConfirmed = false;
+    clearGameLayout();
+    openLobbyUI(); 
+
+    await update(ref(rtdb, `rooms/${roomId}`), {
+      status: "waiting",
+      currentRound: 1,
+      locations: [], 
+      "host/roundConfirmed": false,
+      "host/guess": null,
+      "host/tempRoundScore": 0,
+      "host/rawDistance": 99999999,
+      "host/score": currentMode === "hp" ? 5000 : 0
+    });
+
+    let newLocations = [];
+    for (let r = 1; r <= 20; r++) {
+      let p = await randomPanoramaPoint();
+      newLocations.push({ lat: p.lat(), lng: p.lng() });
+    }
+
+    await update(ref(rtdb, `rooms/${roomId}`), {
+      locations: newLocations
+    });
+  } 
+  else if (myRole !== "host" && !roomData.host) {
+    ignoreDisconnect = true;
+    if (roomListenerRef) off(roomListenerRef);
+    showProfileToast("⚠️", "Хост вышел", "Возврат в меню", "#e74c3c");
+    setTimeout(() => backToMenuUI(), 1800);
+  }
+}
+
+async function notifyAbandon() {
+  await handleOpponentLeft(null);
+}
+
+function backToMenuUI() {
+  document.body.classList.remove("game-active");
+  stopTimer();
+  if (roomListenerRef) off(roomListenerRef);
+  closeSpectatorMode();
+  removeLiveOppMarkerOnMyMap();
+  spectatorPanorama = null;
+  isMultiplayer = false;
+  roomId = null;
+  myRole = null;
+  resultsDisplayedForRound = 0;
+  currentLocalRound = 0;
+  document.getElementById("game").style.display = "none";
+  document.getElementById("lobby").style.display = "none";
+  // Игра живёт внутри Mute — просим закрыть окно игры
+  try { window.parent.postMessage({ type: "mute-game-closed" }, location.origin); } catch (e) {}
+}
+
+document.getElementById("forceLeaveBtn").addEventListener("click", () => {
+  showGameConfirm("🚪 Выйти из игры?", "Прогресс раунда будет потерян", async () => {
+    await notifyAbandon();
+  });
+});
+
+document.getElementById("lobbyLeaveBtn").addEventListener("click", () => {
+  showGameConfirm("🚪 Покинуть комнату?", "Вы выйдете из лобби", async () => {
+    await notifyAbandon();
+  });
+});
+
+// --- СИСТЕМА Google Maps Карты ---
+window.map = null; let panorama, streetService, target, guessLatLng=null;
+let guessMarker=null, targetMarker=null, opponentMarker=null, line=null, oppLine=null;
+let startPoint=null, lastValidPosition=null;
+
+// Helper: обновить аватарку в лобби
+function setLobbyPlayerAvatar(role, avatarUrl) {
+  const wrap = document.getElementById("lobbyAvatar_" + role);
+  const img  = document.getElementById("lobbyAvatarImg_" + role);
+  if (!wrap || !img) return;
+  wrap.style.display = "block";
+  img.src = avatarUrl || "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  img.onerror = function() { this.src = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png"; };
+  // Рамки в лобби не показываем — только чистый аватар
+}
+
+// Update lobby slots visibility based on maxPlayers
+
+
+
+
+
+// ================= МАРКЕР ПРАВИЛЬНОГО МЕСТА =================
+function buildTargetMarkerElement() {
+  const tc = "#ef4444";
+  const rgba = (a) => `rgba(239,68,68,${a})`;
+  const outer = document.createElement("div");
+  outer.className = "custom-map-overlay";
+  outer.style.cssText = "position:relative;width:26px;height:26px;display:flex;align-items:center;justify-content:center;overflow:visible;cursor:default;pointer-events:none;z-index:9999;";
+  const pulse = document.createElement("div");
+  pulse.style.cssText = `position:absolute;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,${rgba(0.4)} 0%,transparent 70%);animation:targetPulse 1.4s ease-in-out infinite;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;`;
+  const ring = document.createElement("div");
+  ring.style.cssText = `position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid ${rgba(0.75)};animation:targetRing 1.4s ease-in-out infinite;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;`;
+  const center = document.createElement("div");
+  center.style.cssText = `width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,${tc},${tc}bb);border:2px solid #fff;box-shadow:0 1px 6px ${rgba(0.7)},0 0 0 2px ${rgba(0.3)};display:flex;align-items:center;justify-content:center;font-size:11px;z-index:1;position:relative;box-sizing:border-box;pointer-events:none;`;
+  center.textContent = "📍";
+  outer.append(pulse, ring, center);
+  return outer;
+}
+
+const DEFAULT_AVATAR = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+// Маркер игрока на карте: аватар в рамке цвета его роли + имя под ним
+function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
+  const outer = document.createElement("div");
+  outer.className = "custom-map-overlay";
+  outer.style.cssText = "position:relative; width:38px; height:38px; overflow:visible; z-index:1;";
+
+  const container = document.createElement("div");
+  container.className = `custom-avatar-marker ${extraClass}`;
+  const color = ROLE_COLORS[role] || ROLE_COLORS.host;
+  container.style.borderColor = color;
+  container.style.boxShadow = `0 0 0 2px ${color}55, 0 2px 8px rgba(0,0,0,0.5)`;
+
+  const img = document.createElement("img");
+  img.src = avatarUrl && avatarUrl.trim() !== "" ? avatarUrl : DEFAULT_AVATAR;
+  img.alt = nameText;
+  img.onerror = function() { this.src = DEFAULT_AVATAR; };
+
+  const label = document.createElement("div");
+  label.className = "marker-label-name";
+  label.textContent = nameText || "";
+  label.style.cssText = "position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:2px; white-space:nowrap; pointer-events:none;";
+
+  container.appendChild(img);
+  outer.append(container, label);
+  return outer;
+}
+
+function initMapContainersOnly() { streetService = new google.maps.StreetViewService(); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Раньше здесь был только геофильтр по кругу (расстояние от центра).
+// Теперь, если для города уже загружен настоящий полигон границ из OSM
+// (см. _getCityBoundary), используется точный point-in-polygon тест по
+// реальной форме города — это и не даёт точке улететь за город (как
+// бывало с кругом для компактных городов типа Чернигова), и не отсекает
+// настоящие, но удалённые от точечного центра районы (как западная
+// часть Токио). Если полигон ещё не загружен/не найден — используется
+// прежний круг как безопасный фолбэк, чтобы игра не блокировалась.
+
+
+// ── Проверка города панорамы по адресу (Geocoding API) ───────────────────
+// Вместо локальных полигонов границ (CITY_BOUNDARIES) точность определения
+// "панорама внутри выбранного города" теперь обеспечивается обратным
+// геокодированием координат панорамы: запрашиваем у Google адрес точки и
+// сверяем название населённого пункта из адреса с названием выбранного
+// города. Если название не совпадает — точка отбрасывается и точка поиска
+// генерируется заново (см. randomPanoramaPoint).
+//
+// ВАЖНО: без явного указания языка Google возвращает адрес на языке региона
+// точки (например, украинский для Украины, родной язык — для Японии и т.д.),
+// а не на английском/русском, который мы сравниваем. Из-за этого проверка
+// могла не срабатывать для части городов (например, Google мог вернуть
+// "Чернігів" вместо "Чернигов"/"Chernihiv", и совпадения не находилось).
+// Поэтому верификация выполняется через прямой запрос к Geocoding Web Service
+// с параметром language=en — так ответ всегда приходит на английском и
+// надёжно сравнивается с английским названием города (выводится из ID города),
+// независимо от страны. Это не меняет язык самой карты/интерфейса — language=en
+// используется только для этого служебного запроса.
+
+// Типы компонентов адреса, которые надёжно соответствуют именно населённому
+// пункту (городу), а НЕ району/области вокруг него.
+//
+// ВАЖНО: administrative_area_level_2/3 — это район/область (например,
+// "Chernihivskyi District", "Chernihiv Oblast"), и их название очень часто
+// совпадает (или включает) название самого города, хотя сам район намного
+// больше и включает соседние сёла. Если сравнивать с этими уровнями, то
+// панорама из села в том же районе будет ошибочно засчитана как находящаяся
+// в городе — именно это вызывало промахи "не в городе, а в соседнем селе".
+// Поэтому сравниваем только с типами, которые Google присваивает именно
+// конкретному населённому пункту точки, а не вмещающему его району/области.
+//
+// "locality"/"postal_town" покрывают подавляющее большинство стран, но не
+// все: для части городов (часто — там, где нет официального полигона в
+// OSM/Nominatim, например новые в этой игре города вроде Сеула, Маската,
+// Кигали, Ханоя) Google присваивает имя города компоненту другого типа —
+// "sublocality_level_1" (крупный город как часть мегаполиса) либо, в
+// отдельных странах без отдельного уровня "город", самому нижнему
+// административному уровню "administrative_area_level_2"/"_level_3".
+// Без этих типов в списке проверка по адресу всегда возвращала false для
+// таких городов, и панорамы там бракавались (и игра проваливалась в более
+// грубый круговой фолбэк значительно чаще, чем для городов с "locality").
+// Добавляем их КАК ДОПОЛНИТЕЛЬНЫЙ, а не основной критерий — основной поиск
+// всё так же сначала проверяет "locality"/"postal_town" (см. порядок ниже),
+// и только если ни один компонент адреса не дал явного locality/postal_town,
+// используется more permissive набор типов для финальной попытки сравнения.
+
+
+
+
+// Достаём ключ Google Maps API из уже подключённого <script> тега —
+// чтобы не дублировать ключ в коде вручную.
+
+
+// Превращает идентификатор города вида "NewYork" / "SaintPetersburg" в
+// читаемое английское название "New York" / "Saint Petersburg" — так как
+// сами ID городов в этой игре уже являются английскими названиями в CamelCase.
+
+
+// Нормализация строки для нестрогого сравнения названий городов:
+// убираем диакритику, регистр и небуквенные символы.
+
+
+// Возвращает список «ожидаемых» названий выбранного города для сравнения
+// с адресными компонентами от Google. Английское название (из ID города) —
+// основное, т.к. ответ Geocoding API всегда запрашивается на английском
+// (language=en), плюс русское название как доп. подстраховка.
+
+
+// Сверяет одно нормализованное название из адреса с ожидаемыми названиями города.
+
+
+// Обратное геокодирование точки и проверка, что в её адресе встречается
+// название выбранного города. Возвращает Promise<boolean>.
+// При ошибке запроса (нет сети/лимит/нет API-ключа) — не блокируем игру и
+// считаем точку допустимой, полагаясь на предварительный радиус-фильтр.
+
+
+// ── Реальная форма города (OpenStreetMap/Nominatim) ───────────────────
+// Один и тот же полигон используется и для подсветки границ на карте,
+// и для генерации точек игры — это гарантирует, что точка раунда не
+// может оказаться за пределами настоящего города (как было с кругом
+// фиксированного радиуса) и что она равномерно распределена по всей
+// реальной форме города, включая вытянутые/неправильные районы
+// (например, западная часть Токио).
+
+// Point-in-polygon (ray casting) для одного кольца координат GeoJSON
+// (массив [lng, lat]). Возвращает true, если точка внутри кольца.
+
+
+// Проверка точки внутри одного полигона GeoJSON (с учётом дырок —
+// первое кольцо — внешний контур, остальные — вырезы).
+
+
+// Проверка точки внутри GeoJSON геометрии типа Polygon или MultiPolygon.
+
+
+// Bounding box GeoJSON геометрии — {minLat, maxLat, minLng, maxLng}.
+
+
+
+
+// Из списка кандидатов Nominatim выбираем тот, что реальнее всего
+// соответствует именно контуру населённого пункта (а не области/района/
+// агломерации/улицы):
+//  1) обязателен реальный полигон (Polygon/MultiPolygon), не точка;
+//  2) addresstype/type из Nominatim — самое надёжное поле для уровня
+//     иерархии (Manchester возвращается с addresstype="city", тогда как
+//     область/район — addresstype="state"/"county"/"state_district").
+//     Берём ТОЛЬКО кандидатов с городским addresstype и явно отбрасываем
+//     административные единицы регионального уровня — иначе (как было
+//     раньше) более крупная область выигрывает у города просто по площади.
+//  3) среди оставшихся — Nominatim уже сортирует по релевантности
+//     (importance), поэтому берём первый, а не "самый большой по площади".
+
+
+// Nominatim присваивает place_rank по уровню адм. иерархии: страна ~4,
+// область/штат/регион ~8-12, город/городской округ ~16, район города ~17-20.
+// Это куда надёжнее, чем addresstype — то поле иногда приходит undefined
+// для relation с class=boundary/type=administrative (целые области), и
+// тогда фильтр "не регион" по addresstype пропускал их по ошибке, потому
+// что undefined не входит в список региональных типов.
+
+
+
+// centerHint — известные нам координаты центра города (cityData.center).
+// КРИТИЧЕСКАЯ ЗАЩИТА: кандидат принимается только если этот центр
+// реально лежит внутри его геометрии. Это отсекает случаи, когда OSM
+// relation для области/района построен как "регион МИНУС сам город"
+// (так в реальности устроена, например, Київська область — Київ в неё
+// административно не входит, и в OSM область хранится как полигон с
+// дыркой ровно в форме города). Без этой проверки такой полигон мог
+// пройти все остальные фильтры и подсветить "всё вокруг города, кроме
+// самого города" — именно тот случай, который нужно исправить.
+
+
+
+
+
+
+// Выполняет один поисковый запрос к Nominatim и возвращает массив кандидатов
+// (или [] при ошибке/нет сети — не бросает исключение наружу).
+
+
+
+
+// Единая точка доступа к границе города — используется и подсветкой на
+// карте, и генерацией точек игры, чтобы оба места видели одну и ту же
+// реальную форму города. Запрос выполняется один раз на город и кэшируется.
+
+
+
+
+
+function initGoogleMaps(centerPosition) {
+  window.map = new google.maps.Map(document.getElementById("map"),{
+    center: centerPosition, zoom: 1, fullscreenControl: false, mapTypeControl: false, streetViewControl: false, gestureHandling: "greedy", 
+    styles: getActiveMapStyle()
+  });
+  panorama = new google.maps.StreetViewPanorama(document.getElementById("pano"),{
+    position: centerPosition, addressControl:false, panControl:false, zoomControl:false, showRoadLabels:false, fullscreenControl:false, imageDateControl:false,
+    linksControl: (configMoveLimit !== 0),
+    clickToGo: (configMoveLimit !== 0),
+    keyboardShortcuts: (configMoveLimit !== 0)
+  });
+  let _isSnappingBack = false;
+  panorama.addListener("position_changed", () => {
+    if(!startPoint) return;
+    if(_isSnappingBack) return; // защита от рекурсии/дёрганья при откате
+    const pos = panorama.getPosition();
+    const limit = (typeof configMoveLimit !== "undefined") ? configMoveLimit : 50;
+    if (limit === 0) {
+      // Без ходьбы: движение и так заблокировано на уровне UI (links/click/keyboard),
+      // это лишь подстраховка на случай редких сторонних способов сдвинуть позицию.
+      if (lastValidPosition && google.maps.geometry.spherical.computeDistanceBetween(startPoint,pos) > 1) {
+        _isSnappingBack = true;
+        panorama.setPosition(lastValidPosition);
+        _isSnappingBack = false;
+      }
+    } else if (limit < 99999 && google.maps.geometry.spherical.computeDistanceBetween(startPoint,pos) > limit) {
+      _isSnappingBack = true;
+      panorama.setPosition(lastValidPosition);
+      _isSnappingBack = false;
+    } else {
+      lastValidPosition = pos;
+    }
+  });
+  
+  window.map.addListener("click", e=>{
+    if(roundConfirmed) return;
+    if(window._isEliminated) return; // выбывший наблюдатель не ставит метки
+    if(guessMarker) { guessMarker.setMapNull(); guessMarker = null; }
+    guessLatLng = e.latLng;
+    
+    const el = buildAvatarElement(user ? user.photoURL : null, "marker-temp", user ? (user.displayName || "Я") : "Я", myRole);
+    guessMarker = new CustomHTMLOverlay(guessLatLng, el, window.map);
+
+    // Живая синхронизация — отправляем метку сопернику
+    if (isMultiplayer) pushLiveGuess(guessLatLng.lat(), guessLatLng.lng());
+  });
+
+  // Живая синхронизация направления взгляда в панораме
+  panorama.addListener("pov_changed", () => {
+    if (window._isEliminated) return; // выбывший не синхронизирует
+    if (isMultiplayer && !roundConfirmed) {
+      const pov = panorama.getPov();
+      pushLivePov(pov.heading, pov.pitch);
+    }
+    // Обновляем компас
+    updateCompass(panorama.getPov().heading);
+  });
+}
+
+function setupPanorama(latLng) {
+  startPoint = latLng; lastValidPosition = latLng; panorama.setPosition(latLng);
+  // Показываем компас
+  const c = document.getElementById("hudCompass");
+  if (c) c.style.display = "flex";
+}
+
+// ===== КОМПАС =====
+function updateCompass(heading) {
+  const needle = document.getElementById("hudCompassNeedle");
+  const label  = document.getElementById("hudCompassLabel");
+  if (!needle || !label) return;
+  // Стрелка указывает на Север, поворачиваем против heading
+  needle.style.transform = `rotate(${-heading}deg)`;
+  // Текстовая метка стороны света
+  const dirs = ["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"];
+  label.textContent = dirs[Math.round(((heading % 360) + 360) % 360 / 45) % 8];
+}
+
+
+
+// ===== /КОМПАС =====
+
+// ================= ЖИВАЯ СИНХРОНИЗАЦИЯ В МУЛЬТИПЛЕЕРЕ =================
+let _liveGuessThrottle = null;
+let spectatorPanorama = null;
+let spectatorMarker = null;
+let spectatorLiveRef = null;
+let spectatorListenerOff = null;
+
+// Отправляем живую позицию метки соперникам (throttle 300мс)
+function pushLiveGuess(lat, lng) {
+  if (!isMultiplayer || !roomId || !myRole) return;
+  clearTimeout(_liveGuessThrottle);
+  _liveGuessThrottle = setTimeout(() => {
+    update(ref(rtdb), {
+      [`rooms/${roomId}/live/${myRole}/guess`]: { lat, lng, t: Date.now() }
+    }).catch(() => {});
+  }, 200);
+}
+
+// Отправляем живой POV (heading/pitch) — прямая трансляция без задержки
+// Используем флаг _livePovInFlight чтобы не заваливать Firebase пока не пришёл ответ
+let _livePovInFlight = false;
+let _livePovPending = null;
+function pushLivePov(heading, pitch) {
+  if (!isMultiplayer || !roomId || !myRole) return;
+  const h = Math.round(heading);
+  const p = Math.round(pitch);
+  if (_livePovInFlight) {
+    _livePovPending = { h, p };
+    return;
+  }
+  _livePovInFlight = true;
+  update(ref(rtdb), {
+    [`rooms/${roomId}/live/${myRole}/pov`]: { heading: h, pitch: p, t: Date.now() }
+  }).catch(() => {}).finally(() => {
+    _livePovInFlight = false;
+    if (_livePovPending) {
+      const next = _livePovPending;
+      _livePovPending = null;
+      pushLivePov(next.h, next.p);
+    }
+  });
+}
+
+// Инициализируем режим наблюдателя — показываем панораму + карту соперника
+function switchSpectatorTo(role, pd) {
+  if (!pd || !role) return;
+  window._spectatingRole = role;
+  document.getElementById("spectatorOpponentName").textContent = pd.name || role;
+  document.getElementById("spectatorStatus").textContent = "— ставит метку...";
+
+  // Подсвечиваем активную кнопку в баннере и в виджете
+  document.querySelectorAll(".sp-switch-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.role === role));
+  document.querySelectorAll(".sw-player-btn").forEach(b =>
+    b.classList.toggle("watching", b.dataset.role === role));
+
+  // Переключаем live listener
+  if (spectatorListenerOff) { spectatorListenerOff(); spectatorListenerOff = null; }
+  if (spectatorMarker) { spectatorMarker.setMapNull(); spectatorMarker = null; }
+
+  spectatorLiveRef = ref(rtdb, `rooms/${roomId}/live/${role}`);
+  spectatorListenerOff = onValue(spectatorLiveRef, snap => {
+    const liveData = snap.val();
+    if (!liveData) return;
+    if (liveData.pov && spectatorPanorama) {
+      const targetPov = { heading: liveData.pov.heading, pitch: liveData.pov.pitch };
+      const curPov = spectatorPanorama.getPov();
+      if (window._specPovAnim) cancelAnimationFrame(window._specPovAnim);
+      const startH = curPov.heading, startP = curPov.pitch;
+      let dH = targetPov.heading - startH;
+      if (dH > 180) dH -= 360; if (dH < -180) dH += 360;
+      const dP = targetPov.pitch - startP;
+      const dur = 280, t0 = performance.now();
+      const animPov = (now) => {
+        const t = Math.min((now - t0) / dur, 1);
+        const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+        spectatorPanorama.setPov({ heading: startH + dH*ease, pitch: startP + dP*ease });
+        if (t < 1) window._specPovAnim = requestAnimationFrame(animPov);
+      };
+      window._specPovAnim = requestAnimationFrame(animPov);
+    }
+    if (liveData.guess && window.map) {
+      const pos = new google.maps.LatLng(liveData.guess.lat, liveData.guess.lng);
+      if (!spectatorMarker) {
+        const el = buildAvatarElement(pd.avatar, "marker-enemy", pd.name, role);
+        const ring = document.createElement("div");
+        ring.style.cssText = "position:absolute;top:50%;left:50%;width:44px;height:44px;border-radius:50%;border:2px solid rgba(136,196,255,0.6);animation:liveRing 1.4s ease-out infinite;pointer-events:none;transform:translate(-50%,-50%);";
+        el.querySelector(".custom-avatar-marker")?.appendChild(ring);
+        spectatorMarker = new CustomHTMLOverlay(pos, el, window.map);
+      } else {
+        spectatorMarker.latlng = pos;
+        spectatorMarker.draw();
+      }
+      window.map.panTo(pos);
+      document.getElementById("spectatorStatus").textContent = "— выбирает место...";
+    }
+  });
+}
+
+function initSpectatorMode(oppData, allRolesInGame, roomData) {
+  if (!oppData) return;
+  const overlay = document.getElementById("spectatorOverlay");
+  overlay.classList.add("active");
+
+  // Инициализируем панораму
+  if (!spectatorPanorama) {
+    spectatorPanorama = new google.maps.StreetViewPanorama(
+      document.getElementById("spectatorPano"), {
+        position: target,
+        addressControl: false, panControl: false, zoomControl: false,
+        showRoadLabels: false, fullscreenControl: false,
+        imageDateControl: false, linksControl: false,
+        clickToGo: false, scrollwheel: false,
+        disableDefaultUI: true
+      }
+    );
+  } else {
+    spectatorPanorama.setPosition(target);
+  }
+
+  const spectatorMapWrapEl = document.getElementById("spectatorMapWrap");
+  if (spectatorMapWrapEl) spectatorMapWrapEl.style.display = "none";
+
+  // Начинаем следить за переданным игроком
+  const role = oppData._role || window._spectatingRole || (myRole === "host" ? "p2" : "host");
+  switchSpectatorTo(role, oppData);
+}
+
+function closeSpectatorMode() {
+  if (spectatorListenerOff) { spectatorListenerOff(); spectatorListenerOff = null; }
+  if (spectatorMarker) { spectatorMarker.setMapNull(); spectatorMarker = null; }
+  const overlay = document.getElementById("spectatorOverlay");
+  overlay.classList.remove("active");
+  // Восстанавливаем левую карту (на случай если она будет нужна снова)
+  const spectatorMapWrapEl = document.getElementById("spectatorMapWrap");
+  if (spectatorMapWrapEl) spectatorMapWrapEl.style.display = "";
+  // Очищаем живые данные свои из БД
+  if (roomId && myRole) {
+    update(ref(rtdb), { [`rooms/${roomId}/live/${myRole}`]: null }).catch(() => {});
+  }
+}
+
+function removeLiveOppMarkerOnMyMap() { /* маркер соперника до ответа скрыт */ }
+
+
+
+
+
+// ── Полосовое распределение точек раунда (центр / середина / окраина) ──
+// Чтобы раунды не "залипали" в центре города, точка каждого раунда
+// сначала тянется к одному из трёх поясов удалённости от центра
+// (ближний/средний/дальний), причём один и тот же пояс не повторяется
+// два раунда подряд для одного и того же города — так за несколько
+// раундов гарантированно бывают и центральные, и окраинные точки.
+
+
+
+
+
+// Случайная точка в кольце [minFrac*radius, maxFrac*radius] от центра,
+// с равномерной плотностью по площади кольца (а не по радиусу).
+
+
+// Версия _randomPointInCityShape с привязкой к конкретному поясу удалённости:
+// если есть настоящий полигон города — ищем точку нужного пояса внутри него;
+// если за разумное число попыток не нашли — отдаём обычную равномерную точку
+// по всему полигону/кругу (чтобы поиск панорамы точно не застрял).
+
+
+// Анкоры для городов удалены — точка для раунда теперь генерируется
+// случайно в радиусе (gameRadius) от географического центра города.
+
+// ── Умная система генерации панорам ───────────────────────────────────
+// История последних панорам для антиповтора
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ── Генерация точки игры ──────────────────────────────────────────────
+// Система якорей (CITY_ANCHORS, сетка покрытия, ручные точки) удалена.
+// Теперь точка для раунда — это просто случайная точка, равномерно
+// распределённая внутри круга радиуса gameRadius/radius вокруг
+// географического центра города (cityData.center). Чем больше город,
+// тем больше радиус поиска панорамы у Street View — радиус подгоняется
+// под конкретный город через его собственный gameRadius/radius.
+
+// Запрашивает у Street View реальную ближайшую панораму к точке candidate
+// и проверяет её адрес (для конкретных городов) — используется и в
+// основном цикле поиска, и в запасном варианте.
+
+
+// Запасной вариант после исчерпания maxAttempts: пробуем несколько
+// случайных точек в радиусе/полигоне города, затем — сам центр со
+// постепенно расширяющимся радиусом поиска панорамы, и только в крайнем
+// случае отдаём координаты центра без подтверждённой панорамы.
+
+
+// Случайная точка внутри настоящей формы города: если полигон границ
+// (geojson) загружен — берём случайную точку в его bounding box и
+// проверяем point-in-polygon (несколько попыток подряд, без сети — это
+// быстро); если за разумное число попыток не попали в полигон, либо
+// полигон не загружен/не найден — используем старый честный круг от
+// географического центра радиусом gameRadius/radius как надёжный фолбэк.
+
+
+// Хабы по всему миру, где есть покрытие Street View: случайная точка берётся в радиусе 700 км от хаба.
+const WORLD_HUBS = [
+  [51.5,-0.1],[48.9,2.3],[52.5,13.4],[41.9,12.5],[40.4,-3.7],[38.7,-9.1],[59.3,18.1],[60.2,24.9],[50.1,14.4],[47.5,19.0],
+  [44.4,26.1],[50.4,30.5],[53.9,27.6],[55.8,37.6],[59.9,30.3],[56.8,60.6],[55.0,82.9],[43.1,131.9],[39.9,32.9],[41.0,29.0],
+  [40.7,-74.0],[34.0,-118.2],[41.9,-87.6],[29.8,-95.4],[47.6,-122.3],[39.7,-105.0],[45.5,-73.6],[43.7,-79.4],[49.3,-123.1],[19.4,-99.1],
+  [4.7,-74.1],[-12.0,-77.0],[-23.5,-46.6],[-34.6,-58.4],[-33.4,-70.7],[-0.2,-78.5],[-15.8,-47.9],[-3.7,-38.5],
+  [35.7,139.7],[34.7,135.5],[37.6,127.0],[25.0,121.5],[22.3,114.2],[13.8,100.5],[3.1,101.7],[-6.2,106.8],[14.6,121.0],[10.8,106.7],
+  [28.6,77.2],[19.1,72.9],[13.1,80.3],[6.9,79.9],[23.8,90.4],[33.7,73.0],[25.2,55.3],[31.8,35.2],
+  [-33.9,151.2],[-37.8,145.0],[-31.9,115.9],[-36.8,174.8],[-26.2,28.0],[-33.9,18.4],[-1.3,36.8],[6.5,3.4],[30.0,31.2],[33.6,-7.6],
+  [64.1,-21.9],[45.4,-75.7],[21.3,-157.9],[-22.9,-43.2],[9.0,38.7],[47.9,106.9],[51.2,71.4],[41.3,69.2],[41.7,44.8],[40.2,44.5]
+];
+function _randomWorldHub() {
+  const h = WORLD_HUBS[Math.floor(Math.random() * WORLD_HUBS.length)];
+  return { lat: h[0], lng: h[1] };
+}
+
+// Случайная панорама Street View по всему миру: берём случайный хаб и точку в радиусе 700 км от него
+async function randomPanoramaPoint() {
+  return new Promise(resolve => {
+    const tryPoint = () => {
+      const hub = _randomWorldHub();
+      const r = Math.sqrt(Math.random()) * 700000, th = Math.random() * 2 * Math.PI;
+      const searchPt = {
+        lat: hub.lat + r * Math.cos(th) / 111000,
+        lng: hub.lng + r * Math.sin(th) / (111000 * Math.cos(hub.lat * Math.PI / 180))
+      };
+      streetService.getPanorama({
+        location: searchPt,
+        radius: 60000,
+        preference: google.maps.StreetViewPreference.NEAREST,
+        source: google.maps.StreetViewSource.OUTDOOR
+      }, (data, status) => {
+        if (status === "OK") resolve(data.location.latLng);
+        else tryPoint();
+      });
+    };
+    tryPoint();
+  });
+}
+
+
+
+
+document.getElementById("confirmBtn").addEventListener("click", () => {
+  if(roundConfirmed) return;
+  if(window._isEliminated) return; // выбывший не может отвечать
+  if(!guessLatLng){ showProfileToast("📍", "Точка не поставлена", "Поставь точку на карте, чтобы подтвердить!", "#e0412b"); return; }
+  processConfirmation();
+});
+
+async function processConfirmation() {
+  // Расстояние до цели; при таймауте считается «бесконечно далеко» (то есть самая дальняя метка)
+  let d = 0;
+  if (didTimeOut) d = 99999999;
+  else d = google.maps.geometry.spherical.computeDistanceBetween(guessLatLng, target);
+
+  roundConfirmed = true;
+  document.querySelector('.results-box')?.classList.add('answered');
+  document.getElementById("panoBlind").style.display = "none";
+
+  // После ответа время раунда и панорамы сокращается вдвое (минимум 5 секунд) для всех
+  const halvedTime = Math.floor(secondsLeft / 2);
+  const newSyncedRoundTime = halvedTime < 5 ? 5 : halvedTime;
+  const halvedPanoTime = Math.floor(panoSecondsLeft / 2);
+  const newSyncedPanoTime = halvedPanoTime < 5 ? 5 : halvedPanoTime;
+  secondsLeft = newSyncedRoundTime;
+  if (panoSecondsLeft > 0) panoSecondsLeft = newSyncedPanoTime;
+
+  document.getElementById("timerDisplay").innerText = `⏱️ Вы ответили! (Осталось: ${secondsLeft}с)`;
+  document.getElementById("panoTimerDisplay").innerText = `👁️ Пано: Вы ответили!`;
+
+  const _answerSec = Math.round((Date.now() - _roundStartTime) / 1000);
+  await update(ref(rtdb), {
+    [`rooms/${roomId}/${myRole}/guess`]: { lat: guessLatLng.lat(), lng: guessLatLng.lng() },
+    [`rooms/${roomId}/${myRole}/roundConfirmed`]: true,
+    [`rooms/${roomId}/${myRole}/rawDistance`]: d,
+    [`rooms/${roomId}/${myRole}/lastDistance`]: didTimeOut ? "Таймаут" : (d >= 1000 ? (d/1000).toFixed(2) + " км" : Math.round(d) + " м"),
+    [`rooms/${roomId}/${myRole}/answerTime`]: _answerSec,
+    [`rooms/${roomId}/syncSecondsLeft`]: newSyncedRoundTime,
+    [`rooms/${roomId}/syncPanoSecondsLeft`]: newSyncedPanoTime
+  });
+
+  // Пока остальные отвечают — смотрим их панораму
+  try {
+    const roomSnap = await get(ref(rtdb, `rooms/${roomId}`));
+    if (roomSnap.exists()) {
+      const rd = roomSnap.val();
+      const allR = ALL_ROLES.filter(r => rd[r] && rd[r].name);
+      const firstOpen = allR.find(r => r !== myRole && !rd[r].roundConfirmed);
+      if (firstOpen) initSpectatorMode({ ...rd[firstOpen], _role: firstOpen }, allR, rd);
+    }
+  } catch (e) {}
+}
+
+function showMultiplayerResults(myData, roomData, allRolesInGame) {
+  resultsDisplayedForRound = round;
+  roundConfirmed = true;
+  document.querySelector('.results-box')?.classList.add('answered');
+  document.getElementById("panoBlind").style.display = "none";
+  closeSpectatorMode();
+  removeLiveOppMarkerOnMyMap();
+  if (guessMarker) { guessMarker.setMapNull(); guessMarker = null; }
+  Object.values(oppMarkers).forEach(m => { try { m.setMapNull(); } catch (e) {} });
+  Object.values(oppLines).forEach(l => { try { l.setMap(null); } catch (e) {} });
+  oppMarkers = {}; oppLines = {};
+
+  targetMarker = new CustomHTMLOverlay(target, buildTargetMarkerElement(), window.map);
+  const bounds2 = new google.maps.LatLngBounds();
+  bounds2.extend(target);
+
+  // Моя метка и линия до цели
+  if (guessLatLng) {
+    const iAmDead = !!window._isEliminated;
+    const el = buildAvatarElement(myData.avatar, "marker-me", myData.name, myRole);
+    if (iAmDead) el.style.opacity = "0.25";
+    guessMarker = new CustomHTMLOverlay(guessLatLng, el, window.map);
+    line = new google.maps.Polyline({ path: [guessLatLng, target], map: window.map, strokeColor: iAmDead ? "#888" : ROLE_COLORS[myRole], strokeOpacity: iAmDead ? 0.2 : 0.85, strokeWeight: iAmDead ? 2 : 3, geodesic: true });
+    if (!iAmDead) bounds2.extend(guessLatLng);
+  }
+
+  // Метки и линии остальных игроков
+  for (const role of allRolesInGame) {
+    if (role === myRole) continue;
+    const pd = roomData[role];
+    if (!pd || !pd.guess) continue;
+    const isDead = (pd.score !== undefined && pd.score <= 0) || pd.eliminated || (pd.guess && pd.guess.eliminated);
+    const latLng = new google.maps.LatLng(parseFloat(pd.guess.lat), parseFloat(pd.guess.lng));
+    const el = buildAvatarElement(pd.avatar, "marker-enemy" + (isDead ? " marker-dead-ghost" : ""), pd.name, role);
+    if (isDead) el.style.opacity = "0.25";
+    oppMarkers[role] = new CustomHTMLOverlay(latLng, el, window.map);
+    if (!isDead) bounds2.extend(latLng);
+    oppLines[role] = new google.maps.Polyline({ path: [latLng, target], map: window.map, strokeColor: isDead ? "#888888" : ROLE_COLORS[role], strokeOpacity: isDead ? 0.2 : 0.7, strokeWeight: isDead ? 2 : 3, geodesic: true });
+  }
+  window.map.fitBounds(bounds2);
+
+  let earlyEnd = false;
+  const newScores = {};
+
+  // ============================================================
+  // СИСТЕМА УРОНА (ХП, весь мир, у каждого свой множитель)
+  //  • Очки за метку: 2000 * exp(-расстояние / 1500 км) (0 при таймауте)
+  //  • Урон получает ТОЛЬКО тот, кто поставил метку дальше всех
+  //  • Базовый урон = очки лучшей метки − очки самой дальней
+  //  • Итоговый урон = базовый × личный множитель этого игрока
+  //  • После получения урона личный множитель этого игрока растёт
+  //    (только у него) на DMG_MULT_STEP
+  // ============================================================
+  const DMG_MULT_STEP = 0.25;
+  const MAX_ROUND_SCORE = 2000;
+  const _pointsByDist = (m) => (m >= 99999999) ? 0 : Math.round(MAX_ROUND_SCORE * Math.exp(-(m / 1000) / 1500));
+  const _isAliveBefore = (r) => { const p = roomData[r]; return p && !p.eliminated && (p.score === undefined || p.score > 0); };
+
+  let res;
+  if (roomData.roundResult && roomData.roundResult.round === round) {
+    res = roomData.roundResult; // уже посчитано хостом — берём как есть, чтобы у всех совпало
+  } else {
+    const alive = allRolesInGame.filter(_isAliveBefore);
+    const rawOf = (r) => { const v = roomData[r] && roomData[r].rawDistance !== undefined ? parseFloat(roomData[r].rawDistance) : 99999999; return isNaN(v) ? 99999999 : v; };
+    const maxRaw = alive.length ? Math.max(...alive.map(rawOf)) : 0;
+    const minRaw = alive.length ? Math.min(...alive.map(rawOf)) : 0;
+    const victims = (alive.length >= 2 && maxRaw > minRaw) ? alive.filter(r => rawOf(r) === maxRaw) : [];
+    const baseDmg = victims.length ? Math.max(0, _pointsByDist(minRaw) - _pointsByDist(maxRaw)) : 0;
+    res = { round, base: baseDmg, victims, dmg: {}, mult: {}, newMult: {}, newScores: {} };
+    for (const role of allRolesInGame) {
+      const pd = roomData[role] || {};
+      const m = pd.dmgMult !== undefined ? parseFloat(pd.dmgMult) : 1;
+      const oldHp = pd.score !== undefined ? pd.score : 5000;
+      const isVictim = victims.includes(role);
+      const d = isVictim ? Math.round(baseDmg * m) : 0;
+      res.mult[role] = m;
+      res.dmg[role] = d;
+      res.newMult[role] = (isVictim && d > 0) ? Math.round((m + DMG_MULT_STEP) * 100) / 100 : m;
+      res.newScores[role] = Math.max(0, oldHp - d);
+    }
+  }
+  window._roundRes = res;
+  const dmgMap = {};
+  for (const role of allRolesInGame) {
+    dmgMap[role] = (res.dmg && res.dmg[role]) || 0;
+    newScores[role] = res.newScores && res.newScores[role] !== undefined ? res.newScores[role] : ((roomData[role] && roomData[role].score) || 0);
+  }
+
+  if (myRole === "host") {
+    const updates = {};
+    for (const role of allRolesInGame) {
+      updates[`rooms/${roomId}/${role}/score`] = newScores[role];
+      updates[`rooms/${roomId}/${role}/dmgMult`] = res.newMult[role];
+    }
+    updates[`rooms/${roomId}/roundResult`] = res;
+    update(ref(rtdb), updates);
+  }
+
+  const deadCount = allRolesInGame.filter(r => newScores[r] <= 0).length;
+  if (deadCount >= allRolesInGame.length - 1) earlyEnd = true;
+
+  // Если я выбыл — становлюсь наблюдателем
+  if (newScores[myRole] <= 0 && !window._isEliminated) {
+    window._isEliminated = true;
+    document.getElementById("confirmBtn").style.opacity = "0.4";
+    document.getElementById("confirmBtn").disabled = true;
+    document.getElementById("confirmBtn").title = "Вы выбыли";
+    const nextAlive = allRolesInGame.find(r => r !== myRole && newScores[r] > 0);
+    if (nextAlive && roomData[nextAlive]) {
+      setTimeout(() => { initSpectatorMode({ ...roomData[nextAlive], _role: nextAlive }, allRolesInGame, roomData); window._spectatingRole = nextAlive; }, 500);
+    }
+  }
+
+  updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap);
+
+  if (earlyEnd) {
+    document.getElementById("mpStatus").innerText = "Игра завершена!";
+  } else {
+    // Обратный отсчёт до следующего раунда
+    let _cdSec = 7;
+    const _cdEl = document.getElementById("mpStatus");
+    _cdEl.innerText = `След. раунд через ${_cdSec}с`;
+    if (window._mpCountdownInterval) clearInterval(window._mpCountdownInterval);
+    window._mpCountdownInterval = setInterval(() => {
+      _cdSec--;
+      if (_cdSec <= 0) { clearInterval(window._mpCountdownInterval); window._mpCountdownInterval = null; return; }
+      if (_cdEl) _cdEl.innerText = `След. раунд через ${_cdSec}с`;
+    }, 1000);
+  }
+
+  // HUD-пилюли с обновлённым HP и множителями
+  const updatedRoom = {};
+  for (const role of allRolesInGame) {
+    updatedRoom[role] = Object.assign({}, roomData[role], { score: newScores[role], dmgMult: res.newMult[role] });
+  }
+  updateOpponentHudPills(updatedRoom, allRolesInGame);
+  document.getElementById("spectateWidget")?.classList.remove("visible");
+
+  if (myRole === "host") {
+    setTimeout(async () => {
+      if (ignoreDisconnect) return;
+      if (!earlyEnd) {
+        const resetUpdates = { "currentRound": round + 1, "syncSecondsLeft": configRoundTime, "syncPanoSecondsLeft": configPanoTime };
+        for (const role of allRolesInGame) {
+          const isDeadPlayer = newScores[role] !== undefined && newScores[role] <= 0;
+          resetUpdates[`${role}/roundConfirmed`] = isDeadPlayer; // выбывший сразу подтверждён
+          resetUpdates[`${role}/guess`] = isDeadPlayer ? { lat: 0, lng: 0, eliminated: true } : null;
+          resetUpdates[`${role}/rawDistance`] = 99999999;
+          resetUpdates[`${role}/eliminated`] = isDeadPlayer;
+        }
+        await update(ref(rtdb, `rooms/${roomId}`), resetUpdates);
+      } else {
+        await update(ref(rtdb, `rooms/${roomId}`), { status: "finished_lobby" });
+        showMultiWinScreen();
+      }
+    }, 7000);
+  } else if (earlyEnd) {
+    setTimeout(() => { showMultiWinScreen(); }, 7000);
+  }
+}
+
+
+
+// ---- Кастомный экран победы мультиплеера ----
+function showMultiWinScreen() {
+  // Собираем данных всех игроков из Firebase (из текущего состояния комнаты)
+  get(ref(rtdb, `rooms/${roomId}`)).then(snap => {
+    if (!snap.exists()) return;
+    const data = snap.val();
+    const allRoles = ["host", "p2", "p3", "p4"];
+    let players = [];
+    for (const role of allRoles) {
+      const pd = data[role];
+      if (!pd || !pd.name) continue;
+      const score = pd.score !== undefined ? pd.score : (pd.finalScore !== undefined ? pd.finalScore : 0);
+      players.push({ name: pd.name, avatar: pd.avatar || "", score, role });
+    }
+    // Сортировка по убыванию очков
+    players.sort((a, b) => b.score - a.score);
+
+    const medals = ["🥇", "🥈", "🥉", "4️⃣"];
+    const listEl = document.getElementById("winPlayersList");
+    listEl.innerHTML = "";
+
+    players.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "win-player-row" + (i === 0 ? " winner" : "");
+
+      const scoreLabel = p.score > 0 ? `${p.score} HP` : "выбыл";
+      row.innerHTML = `
+        <div class="win-player-rank">${medals[i] || (i+1)}</div>
+        <img class="win-player-avatar" src="${p.avatar || 'https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png'}" onerror="this.src='https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png'">
+        <div class="win-player-info">
+          <div class="win-player-name">${p.name}</div>
+          <div class="win-player-score"><b>${scoreLabel}</b></div>
+        </div>
+      `;
+      listEl.appendChild(row);
+    });
+
+    const winner = players[0];
+    const isMe = winner && winner.role === myRole;
+    const titleEl = document.getElementById("winScreenTitle");
+    if (isMe) {
+      titleEl.textContent = "🏆 Вы победили!";
+      titleEl.classList.remove("lose");
+      document.getElementById("winScreenSubtitle").textContent = "Итоговые результаты";
+    } else {
+      titleEl.textContent = "😔 Вы проиграли!";
+      titleEl.classList.add("lose");
+      document.getElementById("winScreenSubtitle").textContent = `Победил: ${winner ? winner.name : "—"}`;
+    }
+
+    document.getElementById("multiWinScreen").classList.add("active");
+  }).catch(() => {
+    // Fallback — показываем без данных
+    document.getElementById("winScreenTitle").textContent = "🏆 Матч завершён!";
+    document.getElementById("winPlayersList").innerHTML = "";
+    document.getElementById("multiWinScreen").classList.add("active");
+  });
+}
+
+document.getElementById("winBackBtn")?.addEventListener("click", async () => {
+  document.getElementById("multiWinScreen").classList.remove("active");
+  resultsDisplayedForRound = 0;
+  currentLocalRound = 0;
+  roundConfirmed = false;
+  window._spectatingRole = null;
+  window._isEliminated = false;
+  stopTimer();
+  clearGameLayout();
+  if (myRole === "host" && roomId) {
+    const allRoles = ["host","p2","p3","p4"];
+    const resetUpd = { status: "waiting", currentRound: 1, locations: [], roundResult: null };
+    allRoles.forEach(r => {
+      resetUpd[`${r}/roundConfirmed`] = false;
+      resetUpd[`${r}/guess`] = null;
+      resetUpd[`${r}/tempRoundScore`] = 0;
+      resetUpd[`${r}/rawDistance`] = 99999999;
+      resetUpd[`${r}/score`] = 5000;
+      resetUpd[`${r}/dmgMult`] = 1;
+      resetUpd[`${r}/eliminated`] = false;
+      resetUpd[`${r}/answerTime`] = null;
+    });
+    try { await update(ref(rtdb, `rooms/${roomId}`), resetUpd); } catch(e) { console.error(e); }
+  }
+  openLobbyUI();
+});
+
+
+function clearGameLayout() {
+  // Сброс кнопки подтверждения (для выбывших на след. раунд)
+  // НЕ сбрасываем _isEliminated здесь — это делается только при возврате в лобби
+  const confirmBtn = document.getElementById("confirmBtn");
+  if (confirmBtn) { confirmBtn.style.opacity = ""; confirmBtn.title = ""; confirmBtn.disabled = false; }
+  document.querySelector('.results-box')?.classList.remove('answered');
+  if (guessMarker) { guessMarker.setMapNull(); guessMarker = null; }
+  if (targetMarker) { try { targetMarker.setMapNull ? targetMarker.setMapNull() : targetMarker.setMap(null); } catch(e){} targetMarker = null; }
+  // Clear legacy single opponent refs
+  if (opponentMarker) { opponentMarker.setMapNull(); opponentMarker = null; }
+  if (line) { line.setMap(null); line = null; }
+  if (oppLine) { oppLine.setMap(null); oppLine = null; }
+  // Clear multi-player markers/lines
+  Object.values(oppMarkers).forEach(m => { try { m.setMapNull ? m.setMapNull() : m.setMap(null); } catch(e){} });
+  oppMarkers = {};
+  Object.values(oppLines).forEach(l => { try { l.setMap(null); } catch(e){} });
+  oppLines = {};
+  guessLatLng = null;
+  // Очистка результатов предыдущего раунда
+  const mpTbody = document.getElementById("mpResultsTbody");
+  if (mpTbody) mpTbody.innerHTML = "";
+  const mpTable = document.getElementById("mpResultsTable");
+  if (mpTable) mpTable.classList.remove("visible");
+  const mpStatus = document.getElementById("mpStatusRow");
+  if (mpStatus) mpStatus.style.display = "none";
+}
+
+
+
+
+
+// ================= СИСТЕМА СКИНОВ =================
+
+// Промокоды удалены
+
+
+
+
+
+// ── ПРОФИЛЬ В FIREBASE (скины, монеты, статистика) ──────────────────────────
+// Данные хранятся в Realtime DB: users/{uid}/profile
+// Локальный кеш обновляется сразу, Firebase — асинхронно.
+ // локальный кеш профиля
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Безопасный ключ для цвета (Firebase не допускает # в ключах)
+
+
+// Check if a specific color is unlocked (shared between borders and lines)
+
+
+
+// =============== ГАЧА СИСТЕМА ===============
+// Используем тот же пул цветов что и палитра кастомизации
+
+
+
+
+
+
+// Таблица монеток для гачи 1 (крутка 100 🪙)
+// coinChance растёт по мере того как скины кончаются
+// Возможные выпадения монет: 10, 50, 100, 200, 300
+
+// Веса для монет (редкость): 10=50%, 50=28%, 100=14%, 200=6%, 300=2%
+
+
+
+
+
+
+// =============== ГАЧА 2: МИГАЮЩИЕ СКИНЫ ===============
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// =============== ГАЧА 3: ЦВЕТ МАРКЕРА ЦЕЛИ ===============
+// Используем тот же пул цветов что и гача 1, но ключ "targetColor_"
+
+
+
+
+
+// Гача 3 монеты (те же веса что гача 1)
+
+
+
+
+
+
+// =============== ГАЧА 4: ФЛАГИ СТРАН ===============
+// Список флагов = все страны из COUNTRIES
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// =============== ВКЛ. КАСТОМИЗАЦИИ: МАРКЕР ПРАВИЛЬНОГО ОТВЕТА ===============
+
+
+
+
+
+
+
+// Монеты гачи 4 (точно как у шайни-гачи: те же суммы и веса)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Таблица монеток для гачи 2 (крутка 250 🪙)
+// Возможные выпадения: 50, 100, 250, 500, 1000
+
+// Веса: 50=50%, 100=27%, 250=14%, 500=7%, 1000=2%
+
+
+
+
+
+
+
+
+
+
+// Применить рамку к элементу аватара
+
+
+// Цвет линии по скину — все скины линий отключены, используется единый цвет
+
+
+
+
+// Рендер превью скина
+// ===== МИНИ-КАРТА ПРЕВЬЮ СКИНОВ =====
+
+
+
+
+
+
+
+// Две фиксированные точки: игрок и "цель"
+ // Париж
+ // Лувр
+
+
+
+
+
+// Рендер сетки скинов
+
+
+// Обновить аватарку в хедере
+
+
+
+
+
+
+// Открыть/закрыть окно скинов
+
+
+
+// Проверка разблокировки по попаданиям/промахам — тосты удалены
+
+
+// ================= УВЕДОМЛЕНИЯ О РАЗБЛОКИРОВКЕ =================
+function showGameConfirm(title, subtitle, onConfirm) {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const bg      = isDark ? "#23232d" : "#ffffff";
+  const border  = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.10)";
+  const titleC  = isDark ? "#f0f0f0" : "#1a1a2e";
+  const subC    = isDark ? "#999" : "#666";
+  const cancelBg   = isDark ? "rgba(255,255,255,0.07)" : "#f2f2f2";
+  const cancelC    = isDark ? "#ccc" : "#444";
+  const cancelBor  = isDark ? "rgba(255,255,255,0.12)" : "#ddd";
+
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1000000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);";
+  overlay.innerHTML = `
+    <div style="
+      background:${bg};
+      border-radius:22px;
+      padding:32px 36px 28px;
+      box-shadow:0 12px 48px rgba(0,0,0,0.35);
+      border:1px solid ${border};
+      text-align:center;
+      max-width:300px;
+      width:90%;
+    ">
+      <div style="font-size:36px;margin-bottom:10px;line-height:1;">${title.split(" ")[0]}</div>
+      <div style="font-size:17px;font-weight:700;color:${titleC};margin-bottom:6px;">${title.slice(title.indexOf(" ")+1)}</div>
+      <div style="font-size:13px;color:${subC};margin-bottom:26px;line-height:1.5;">${subtitle}</div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button id="_gcCancel" style="
+          flex:1;padding:11px 0;border-radius:13px;
+          border:1px solid ${cancelBor};
+          background:${cancelBg};color:${cancelC};
+          font-size:14px;font-weight:600;cursor:pointer;
+          transition:opacity .15s;
+        ">Отмена</button>
+        <button id="_gcConfirm" style="
+          flex:1;padding:11px 0;border-radius:13px;border:none;
+          background:linear-gradient(135deg,#c0392b,#e74c3c);
+          color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+          box-shadow:0 3px 12px rgba(231,76,60,0.35);
+          transition:opacity .15s;
+        ">Выйти</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector("#_gcCancel").onmouseenter  = e => e.target.style.opacity = "0.75";
+  overlay.querySelector("#_gcCancel").onmouseleave  = e => e.target.style.opacity = "1";
+  overlay.querySelector("#_gcConfirm").onmouseenter = e => e.target.style.opacity = "0.85";
+  overlay.querySelector("#_gcConfirm").onmouseleave = e => e.target.style.opacity = "1";
+  overlay.querySelector("#_gcCancel").onclick  = () => overlay.remove();
+  overlay.querySelector("#_gcConfirm").onclick = () => { overlay.remove(); onConfirm(); };
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+}
+
+// Расширенный toast с заголовком и подзаголовком (для профиля и важных событий)
+function showProfileToast(icon, title, subtitle, color) {
+  const container = document.getElementById("toast-container");
+  const item = document.createElement("div");
+  item.className = "toast-item";
+
+  const accent = document.createElement("div");
+  accent.className = "toast-accent";
+  accent.style.background = color || "#3d82f0";
+
+  item.innerHTML = `
+    <span class="toast-icon">${icon}</span>
+    <div class="toast-body">
+      <div class="toast-title">${title}</div>
+      ${subtitle ? `<div class="toast-msg">${subtitle}</div>` : ""}
+    </div>
+  `;
+  item.prepend(accent);
+  container.appendChild(item);
+
+  const hide = () => {
+    item.classList.add("hiding");
+    setTimeout(() => item.remove(), 320);
+  };
+  const timer = setTimeout(hide, 4000);
+  item.addEventListener("click", () => { clearTimeout(timer); hide(); });
+}
+
+
+
+// Секретная кнопка клоуна
+
+
+
+
+
+
+// Вкладки
+
+
+// Промокод
+
+
+// ================= НАСТРОЙКА И ИЗМЕНЕНИЕ ПРОФИЛЯ =================
+
+
+
+// 1. Отслеживание входа пользователя
+
+
+// 2. Открытие окна редактирования
+
+
+// Живое превью авы при вводе ссылки
+
+
+// 3. Закрытие окна
+
+
+
+
+// 4. Сохранение изменений
+
+
+// ================= МОНЕТКИ =================
+// coins хранятся в Firebase, значение инициализируется из localStorage как фоллбек
+// и перезаписывается после loadUserProfile().
+
+
+// Daily login bonus — привязан к Firebase профилю, запускается после loadUserProfile
+
+
+
+// Update on page load
+
+
+
+
+
+
+
+
+
+
+// Начисление монеток при подтверждении результата
+// Монетки только за: идеальное попадание (<=20м) = 50, попадание в радиус 1 (<=1км) = 50
+
+
+// ================= КВЕСТЫ =================
+ // обновление в 12:00
+
+
+// Пул ежедневных квестов. У каждого шаблона есть варианты сложности (target меняется),
+// итоговая награда подбирается алгоритмом так, чтобы сумма 4 квестов была 250-350 монет.
+
+
+// Пул недельных квестов. Сложность влияет на размер цели и на итоговую награду (1500-3500).
+
+
+
+
+
+
+
+
+
+// Простой детерминированный PRNG на основе строкового сида (чтобы у всех в один день/неделю были одни квесты)
+
+
+
+
+// Генерирует набор квестов на период, балансируя суммарную награду в заданном диапазоне
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Добавляет прогресс по указанному типу метрики к активным квестам (дневным и недельным)
+
+
+
+
+// Помечает все текущие выполненные квесты как просмотренные (вызывается при открытии окна квестов)
+
+
+
+
+
+
+
+
+
+// Проверяем сброс квестов каждую минуту — если вкладка открыта через 14:00, квесты обновятся автоматически
+
+
+
+
+
+
+
+
+
+
+
+// ================= HUD =================
+function updateHUD() {
+  const roundEl = document.getElementById("hudRound");
+  if (roundEl) {
+    const roundText = document.getElementById("round")?.innerText || "";
+    roundEl.innerText = roundText || `Раунд ${round}`;
+  }
+  const scoreEl = document.getElementById("hudScore");
+  if (scoreEl) scoreEl.style.display = "none";
+
+  const hudPano = document.getElementById("hudPanoTimer");
+  if (hudPano) {
+    if (panoSecondsLeft <= 0) {
+      hudPano.innerText = "👁️ ✗";
+      hudPano.className = "hud-pill pano-done";
+    } else if (roundConfirmed) {
+      hudPano.innerText = panoSecondsLeft >= 99999 ? "👁️ ✓ ♾️" : `👁️ ✓ ${panoSecondsLeft}с`;
+      hudPano.className = "hud-pill" + (panoSecondsLeft <= 5 ? " danger" : "");
+    } else {
+      hudPano.innerText = panoSecondsLeft >= 99999 ? "👁️ ♾️" : `👁️ ${panoSecondsLeft}с`;
+      hudPano.className = "hud-pill" + (panoSecondsLeft <= 5 ? " danger" : "");
+    }
+  }
+
+  const hudTimer = document.getElementById("hudTimer");
+  if (hudTimer) {
+    if (roundConfirmed) {
+      hudTimer.innerText = secondsLeft >= 99999 ? "⏱️ ✓ ♾️" : `⏱️ ✓ ${secondsLeft}с`;
+    } else {
+      hudTimer.innerText = secondsLeft >= 99999 ? "⏱️ ♾️" : `⏱️ ${secondsLeft}с`;
+    }
+    hudTimer.className = "hud-pill" + (secondsLeft <= 10 && secondsLeft > 0 ? " danger" : "");
+  }
+}
+
+function updateOpponentHudPills(roomData, allRoles) {
+  const wrap = document.getElementById("hudOpponentsWrap");
+  if (!wrap) return;
+
+  // В мультиплеере перерисовываем весь hud-left: свой пилл + соперники
+  const hudLeft = document.querySelector(".hud-left");
+  // Очищаем старые avatar pills (не трогаем hudRound, hudScore, hudOpponentsWrap, hudRoom)
+  hudLeft.querySelectorAll(".hud-player-pill").forEach(el => el.remove());
+
+  // Скрываем обычный hudScore — вместо него показываем avatar pill
+  const plainScore = document.getElementById("hudScore");
+  if (plainScore) plainScore.style.display = "none";
+  wrap.style.display = "none"; // старый wrap не нужен
+
+  const defaultScore = (currentMode === "hp") ? 5000 : 0;
+  const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+
+  // Вставляем после hudRound
+  const roundEl = document.getElementById("hudRound");
+
+  for (const role of allRoles) {
+    const isMe = role === myRole;
+    const pd = roomData[role];
+    if (!pd || !pd.name) continue;
+    const score = pd.score !== undefined ? pd.score : defaultScore;
+    const isDead = currentMode === "hp" && score <= 0;
+    const avatar = pd.avatar || defaultAvatar;
+
+    let scoreText, color;
+    if (currentMode === "hp") {
+      const pct = score / 5000;
+      color = getHpColorVar(pct, isDead);
+      scoreText = isDead ? "💀" : `${score}`;
+    } else {
+      color = isMe ? "#fff" : "#88c4ff";
+      scoreText = `${score}`;
+    }
+
+    const pill = document.createElement("div");
+    pill.className = "hud-player-pill" + (isMe ? " hud-me-pill" : "") + (isDead ? " dead" : "");
+    pill.dataset.role = role;
+    pill.style.color = color;
+    pill.innerHTML = `
+      <div class="hp-avatar-wrap">
+        <img class="hp-avatar" src="${avatar}" onerror="this.src='${defaultAvatar}'">
+        <span class="hp-skull">💀</span>
+      </div>
+      <span class="hp-text">${scoreText}${currentMode === "hp" && !isDead ? " HP" : ""}${currentMode === "hp" && !isDead && pd.dmgMult && pd.dmgMult > 1 ? ` ⚡×${pd.dmgMult}` : ""}</span>
+    `;
+    roundEl.insertAdjacentElement("afterend", pill);
+  }
+}
+
+// Обновить только skull/dead-статус конкретного игрока в HUD (не перерисовывая всё)
+
+
+// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ МУЛЬТИПЛЕЕРА =====
+// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ СОЛО =====
+
+
+function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
+  const table = document.getElementById("mpResultsTable");
+  const tbody = document.getElementById("mpResultsTbody");
+  if (!table || !tbody) return;
+
+  if (allRolesInGame.length < 2) {
+    table.classList.remove("visible");
+    return;
+  }
+  table.classList.add("visible");
+  tbody.innerHTML = "";
+
+  const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  const defaultScore = currentMode === "hp" ? 5000 : 0;
+
+  for (const role of allRolesInGame) {
+    const pd = roomData[role];
+    if (!pd || !pd.name) continue;
+    const isMe = role === myRole;
+    const score = newScores && newScores[role] !== undefined ? newScores[role] : (pd.score !== undefined ? pd.score : defaultScore);
+    const isDead = currentMode === "hp" && score <= 0;
+    const dist = pd.lastDistance !== undefined ? pd.lastDistance : "—";
+    const dmg = dmgMap ? dmgMap[role] : null;
+    const avatar = pd.avatar || defaultAvatar;
+
+    let hpText, hpColor;
+    if (currentMode === "hp") {
+      const pct = score / 5000;
+      hpColor = getHpColorVar(pct, isDead);
+      hpText = isDead ? "💀 выбыл" : `${score} HP`;
+    } else {
+      hpColor = 'var(--hp-score)';
+      hpText = `${score} оч.`;
+    }
+
+    let dmgText = "";
+    if (dmg !== null && dmg !== undefined) {
+      if (currentMode === "hp") {
+        const _rr = window._roundRes;
+        const _mu = _rr && _rr.mult && _rr.mult[role] ? _rr.mult[role] : null;
+        dmgText = dmg === 0 ? `<span class="game-dmg-good">🛡️ 0</span>` : `<span class="game-dmg-bad">-${dmg}${_mu ? ` (×${_mu})` : ""}</span>`;
+      } else {
+        dmgText = `<span class="game-dmg-good">+${dmg}</span>`;
+      }
+    }
+
+    const tr = document.createElement("tr");
+    if (isDead) tr.className = "mp-dead-row";
+    if (isMe) tr.style.background = "var(--game-row-me)";
+
+    const answerTime = pd.answerTime !== undefined ? pd.answerTime : null;
+    const timeText = answerTime !== null
+      ? (pd.roundConfirmed ? `⏱️ ${answerTime}с` : "...")
+      : "";
+
+    tr.innerHTML = `
+      <td>
+        <div class="col-player">
+          <img src="${avatar}" onerror="this.src='${defaultAvatar}'" style="${isDead ? 'filter:grayscale(1);opacity:0.5' : ''}">
+          <span class="pname ${isMe ? 'pname-me' : 'pname-opp'}">${isMe ? '⭐ ' : ''}${pd.name}${(currentMode === "hp" && window._roundRes && window._roundRes.newMult && window._roundRes.newMult[role]) ? ` <small style="opacity:.8">⚡×${window._roundRes.newMult[role]}</small>` : ""}</span>
+        </div>
+      </td>
+      <td class="col-dist">${dist}</td>
+      <td class="col-hp ${isMe ? 'col-hp-me' : 'col-hp-opp'}" style="${hpColor ? 'color:'+hpColor : ''}">${hpText}</td>
+      <td class="col-dmg">${dmgText}</td>
+      <td class="col-time">${timeText}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// ===== ВИДЖЕТ НАБЛЮДЕНИЯ =====
+function updateSpectateWidget(allRolesInGame, roomData) {
+  const widget = document.getElementById("spectateWidget");
+  const list = document.getElementById("spectateList");
+  if (!widget || !list) return;
+
+  // Показываем только когда мы ответили и есть неответившие
+  const allOthers = allRolesInGame.filter(r => r !== myRole && roomData[r] && roomData[r].name);
+  const myConfirmed = roomData[myRole] && roomData[myRole].roundConfirmed;
+  const iAmEliminated = window._isEliminated;
+
+  if ((!myConfirmed && !iAmEliminated) || allOthers.length === 0) {
+    widget.classList.remove("visible");
+    return;
+  }
+  widget.classList.add("visible");
+  list.innerHTML = "";
+
+  const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  for (const role of allOthers) {
+    const pd = roomData[role];
+    if (!pd || !pd.name) continue;
+    const isWatching = window._spectatingRole === role;
+    const hasAnswered = pd.roundConfirmed;
+    const isDead = currentMode === "hp" && (pd.score || 0) <= 0;
+
+    const btn = document.createElement("button");
+    btn.className = "sw-player-btn" + (isWatching ? " watching" : "");
+    btn.dataset.role = role;
+
+    const answeredMark = hasAnswered ? `<span class="sw-answered">✓</span>` : "";
+    const deadMark = isDead ? `<span style="font-size:14px;">💀</span>` : "";
+    btn.innerHTML = `
+      <img src="${pd.avatar || defaultAvatar}" onerror="this.src='${defaultAvatar}'" style="${isDead ? 'filter:grayscale(1);opacity:0.5' : ''}">
+      <span class="sw-name">${pd.name}</span>
+      ${deadMark}${answeredMark}
+    `;
+    btn.addEventListener("click", () => {
+      if (isDead) return;
+      window._spectatingRole = role;
+      switchSpectatorTo(role, pd);
+      // Обновляем активную кнопку
+      list.querySelectorAll(".sw-player-btn").forEach(b => b.classList.toggle("watching", b.dataset.role === role));
+    });
+    list.appendChild(btn);
+  }
+}
+
+// Map expand helpers
+
+
+
+// Hovering the UI panel also expands the map
+document.addEventListener("DOMContentLoaded", () => {
+  const ui = document.getElementById("ui");
+  const mapWrap = document.getElementById("map-container");
+  if (ui && mapWrap) {
+    ui.addEventListener("mouseenter", () => {
+      mapWrap.classList.add("ui-hovered");
+      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
+    });
+    ui.addEventListener("mouseleave", () => {
+      mapWrap.classList.remove("ui-hovered");
+      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
+    });
+  }
+});
+
+// Наведение на мини-карту: увеличивается сразу, а уменьшается только через 1.5 секунды после ухода курсора
+let _mapHoverShrinkTimer = null;
+document.addEventListener("DOMContentLoaded", () => {
+  const mapWrap = document.getElementById("map-container");
+  if (!mapWrap) return;
+  mapWrap.addEventListener("mouseenter", () => {
+    if (_mapHoverShrinkTimer) { clearTimeout(_mapHoverShrinkTimer); _mapHoverShrinkTimer = null; }
+    mapWrap.classList.add("hover-expand");
+    setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
+  });
+  mapWrap.addEventListener("mouseleave", () => {
+    if (_mapHoverShrinkTimer) clearTimeout(_mapHoverShrinkTimer);
+    _mapHoverShrinkTimer = setTimeout(() => {
+      mapWrap.classList.remove("hover-expand");
+      _mapHoverShrinkTimer = null;
+      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
+    }, 1500);
+  });
+});
+
+// ================= АНИМАЦИЯ ЛИНИЙ =================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ================= ОТРИСОВКА МАРКЕРОВ И ЛИНИЙ НА КАРТЕ =================
+
+// ---- Segmented fade-glow line ----
+// Splits the path into SEGS segments; each segment gets an opacity based
+// on a gaussian centered at the midpoint — bright in the middle, transparent at ends.
+// Three layers per segment: core / mid-glow / outer-glow, all pulsing.
+
+
+
+
+
+
+
+// ─── Хелперы для цветовых интерполяций (общие для всех аним линий) ───────────
+
+
+
+// Период каждого скина (мс) — точно как duration в anim-строке BLINK_SKINS
+
+
+// Пары тёмный/светлый цвет — точно из @keyframes рамок
+
+
+// pulse [0..1] на основе реального времени — единая фаза для рамки и линии
+
+
+// ── Реестр JS-анимаций рамок (чтобы останавливать их при смене скина) ─────────
+
+
+
+// box-shadow строки для каждого скина — dark и light, как в @keyframes
+
+
+// Интерполяция двух box-shadow строк: px-числа и hex-цвета интерполируются раздельно
+
+
+// Анимировать рамку blink-скина через JS — синхронно с линией.
+// Интервал хранится на самом элементе (el._blinkBorderInterval),
+// поэтому каждый элемент независим и не мешает другим.
+
+
+// Анимация мигающей линии (шайни-скин)
+
+
+
+
+// ============================================================
+// CITY PICKER — карта мира на OpenLayers + TopoJSON
+// ============================================================
+
+
+
+
+
+
+// Границы регионов для зума (minLon minLat maxLon maxLat)
+
+
+// ---- OPEN / CLOSE ----
+
+
+
+
+
+// Bind buttons after DOM ready
+
+
+// ---- MAP INIT (OpenLayers) ----
+
+// OL instance references
+
+
+
+
+
+
+
+
+
+
+
+// Numeric ISO → alpha3 mapping (world-atlas uses numeric codes)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ========== ЭКРАН КОНЦА СОЛО-ИГРЫ ==========
+
+
+// ========== ПУЗЫРИ ИГРОКОВ В HUD (мультиплеер) ==========
+
+
+// ★ Экспорт всех функций в глобальный window (type="module" изолирует их иначе)
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ================= ИНТЕГРАЦИЯ С MUTE =================
+// Mute просит выйти из комнаты перед закрытием окна игры и может сразу создать комнату / зайти по коду
+// (ссылка вида geo.html?mode=create или ?mode=join&code=1234).
+
+
+
+
+// ================= КОМНАТА: СОЗДАНИЕ И ВХОД =================
+function newPlayerData() {
+  return { uid: user.uid, name: user.displayName || "Игрок", avatar: user.photoURL || "", score: 5000, dmgMult: 1, roundConfirmed: false };
+}
+function failAndClose(text) {
+  showProfileToast("⚠️", text, "", "#e67e22");
+  setTimeout(() => { try { window.parent.postMessage({ type: "mute-game-closed" }, location.origin); } catch (e) {} }, 2000);
+}
+
+async function createRoom() {
+  roomId = Math.floor(1000 + Math.random() * 9000).toString();
+  myRole = "host"; isMultiplayer = true; ignoreDisconnect = false;
+  round = 0; totalScore = 5000; lastGuestUid = null;
+  resultsDisplayedForRound = 0;
+  currentLocalRound = 0;
+
+  openLobbyUI();
+  initMapContainersOnly();
+  document.getElementById("lobbyName_host").innerText = `👑 Хост: ${user.displayName || "Игрок 1"}`;
+  setLobbyPlayerAvatar("host", user.photoURL || "");
+
+  try {
+    await set(ref(rtdb, `rooms/${roomId}`), {
+      city: "World",
+      mode: "hp",
+      status: "waiting",
+      roundTime: configRoundTime,
+      panoTime: configPanoTime,
+      moveLimit: configMoveLimit,
+      maxPlayers: 4,
+      roundResult: null,
+      locations: [],
+      currentRound: 1,
+      host: newPlayerData(),
+      p2: null, p3: null, p4: null
+    });
+    listenToRoom();
+    // Сообщаем Mute код комнаты — он разошлёт приглашения участникам голосового канала
+    try { window.parent.postMessage({ type: "mute-game-room", code: roomId }, location.origin); } catch (e) {}
+  } catch (e) {
+    console.error(e);
+    failAndClose("Не удалось создать комнату");
+  }
+}
+
+async function joinRoom(code) {
+  roomId = code;
+  isMultiplayer = true; ignoreDisconnect = false;
+  round = 0; lastGuestUid = null;
+  resultsDisplayedForRound = 0;
+  currentLocalRound = 0;
+
+  const roomRef = ref(rtdb, `rooms/${roomId}`);
+  try {
+    const snapshot = await get(roomRef);
+    if (!snapshot.exists()) { failAndClose("Комната не найдена"); return; }
+    const roomData = snapshot.val();
+
+    // Свободное место (или своё прежнее)
+    let freeSlot = null;
+    for (const slot of ["p2", "p3", "p4"]) {
+      const slotData = roomData[slot];
+      if (!slotData || slotData.uid === user.uid) { freeSlot = slot; break; }
+    }
+    if (!freeSlot) { failAndClose("Комната заполнена"); return; }
+    if (roomData.status === "playing") { failAndClose("Игра уже идёт"); return; }
+
+    myRole = freeSlot;
+    totalScore = 5000;
+    configRoundTime = roomData.roundTime || 60;
+    configPanoTime = roomData.panoTime || 60;
+    configMoveLimit = roomData.moveLimit !== undefined ? parseInt(roomData.moveLimit) : 50;
+
+    openLobbyUI();
+    initMapContainersOnly();
+    listenToRoom();
+    setLobbyPlayerAvatar(myRole, user.photoURL || "");
+    await update(roomRef, { [myRole]: newPlayerData(), status: "ready" });
+  } catch (err) { console.error(err); failAndClose("Не удалось войти в комнату"); }
+}
+
+// ================= ИНТЕГРАЦИЯ С MUTE =================
+// Mute просит выйти из комнаты перед закрытием окна игры.
+window.addEventListener("message", async (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "mute-game-close") return;
+  try { if (roomId) await notifyAbandon(); } catch (err) { console.error(err); }
+  try { window.parent.postMessage({ type: "mute-game-closed" }, location.origin); } catch (err) {}
+});
+
+// Окно игры открывается ссылкой geo.html?mode=create (хост) или ?mode=join&code=1234 (приглашённый).
+onAuthStateChanged(auth, u => {
+  if (!u) { showFatal("Не удалось войти через Mute. Запустите игру командой /geo в чате."); return; }
+  user = u;
+  const p = new URLSearchParams(location.search);
+  const mode = p.get("mode"), code = (p.get("code") || "").trim();
+  if (mode === "create") createRoom();
+  else if (mode === "join" && /^\d{4}$/.test(code)) joinRoom(code);
+  else showFatal("Игра запускается из Mute: зайдите в голосовой канал и напишите в чате /geo.");
+});
+</script>
+
+<!-- Кастомный экран победы мультиплеера -->
+<div id="multiWinScreen">
+  <div class="multi-win-card">
+    <div class="win-title" id="winScreenTitle">🏆 Матч завершён!</div>
+    <div class="win-subtitle" id="winScreenSubtitle">Итоговые результаты</div>
+    <div class="win-players-list" id="winPlayersList"></div>
+    <button class="win-back-btn" id="winBackBtn">Вернуться в лобби</button>
+  </div>
+</div>
+
+
+</body>
+</html>

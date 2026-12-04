@@ -23,21 +23,6 @@ const io = new Server(server, {
 
 // Клиентские файлы лежат в корне репозитория. html/js/css отдаём с no-cache (браузер каждый раз
 // сверяет их с сервером), иначе после деплоя страница могла бы остаться на старой версии.
-// Игра: ключ Google Maps берём из переменной окружения GOOGLE_MAPS_KEY (в коде и в git его нет).
-// Страница не кэшируется, ключ подставляется при каждой отдаче.
-app.get('/geo.html', (req, res) => {
-    const key = process.env.GOOGLE_MAPS_KEY || '';
-    if (!key) console.warn('⚠️ Не задана переменная GOOGLE_MAPS_KEY — карта в игре не загрузится.');
-    try {
-        const html = require('fs').readFileSync(require('path').join(__dirname, 'geo.html'), 'utf8')
-            .replace('%%MAPS_KEY%%', encodeURIComponent(key));
-        res.setHeader('Cache-Control', 'no-store');
-        res.type('html').send(html);
-    } catch (e) {
-        res.status(500).send('geo.html не найден');
-    }
-});
-
 app.use(express.static(__dirname, {
     setHeaders: (res, filePath) => {
         if (/\.(html|js|css)$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');

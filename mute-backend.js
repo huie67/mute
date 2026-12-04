@@ -48,18 +48,11 @@ const authPromise = (async () => {
 
 export function initializeApp() { return {}; }
 export function getAuth() { return authObj; }
-export class GoogleAuthProvider {}
-export async function signInWithPopup() {
-  await authPromise;
-  if (!authObj.currentUser) throw new Error('Не удалось войти через Mute');
-  return { user: authObj.currentUser };
-}
 export function onAuthStateChanged(auth, cb) {
   authCbs.add(cb);
   if (authReady) queueMicrotask(() => cb(authObj.currentUser));
   return () => authCbs.delete(cb);
 }
-export function updateProfile(user, patch) { Object.assign(user, patch || {}); return Promise.resolve(); }
 
 // ---------------- Realtime Database ----------------
 export function getDatabase() { return { _rtdb: true }; }
@@ -133,60 +126,9 @@ export function off(r) {
   refListeners.delete(r);
 }
 
-// ---------------- Firestore (только таблица лидеров) ----------------
-export function getFirestore() { return { _fs: true }; }
-export function collection(db, name) { return { _col: String(name) }; }
-export function doc(db, col, id) { return { _doc: true, col: String(col), id: String(id) }; }
-export function where(field, op, value) { return { field, op, value }; }
-export function query(colRef, ...filters) { return { _col: colRef._col, filters }; }
-
-function makeDocSnap(id, data) {
-  const d = data === undefined ? null : data;
-  return { id, exists: () => d !== null, data: () => (d === null ? undefined : clone(d)), get: (f) => (d ? d[f] : undefined) };
-}
-function makeQuerySnap(docs) {
-  const arr = (docs || []).map((x) => makeDocSnap(x.id, x.data));
-  return { docs: arr, size: arr.length, empty: arr.length === 0, forEach: (cb) => arr.forEach(cb) };
-}
-
-export async function getDoc(r) {
-  const res = await need().request('game:fs:get', { col: r.col, id: r.id });
-  return makeDocSnap(r.id, res.exists ? res.data : null);
-}
-export async function setDoc(r, data, options) {
-  await need().request('game:fs:set', { col: r.col, id: r.id, data: clone(data), merge: !!(options && options.merge) });
-}
-export async function getDocs(q) {
-  const res = await need().request('game:fs:query', { col: q._col, filters: q.filters || [] });
-  return makeQuerySnap(res.docs);
-}
-
-const fsHandlers = new Map(); // id -> { isDoc, docId, cb }
-let fsWired = false;
-function emitFs(h, docs) {
-  if (h.isDoc) {
-    const first = (docs || [])[0];
-    h.cb(makeDocSnap(h.docId, first ? first.data : null));
-  } else {
-    h.cb(makeQuerySnap(docs));
-  }
-}
-export function onSnapshot(target, cb, errCb) {
-  if (!fsWired) {
-    fsWired = true;
-    need().on('game:fs:snapshot', ({ id, docs }) => { const h = fsHandlers.get(id); if (h) emitFs(h, docs); });
-  }
-  const id = nextId();
-  const isDoc = !!target._doc;
-  const h = { isDoc, docId: isDoc ? target.id : null, cb };
-  fsHandlers.set(id, h);
-  need().request('game:fs:listen', {
-    id, col: isDoc ? target.col : target._col, docId: isDoc ? target.id : null, filters: isDoc ? [] : (target.filters || []),
-  }).then((res) => { if (fsHandlers.has(id)) emitFs(h, res.docs); })
-    .catch((e) => { fsHandlers.delete(id); if (errCb) errCb(e); else console.error(e); });
-  return () => {
-    if (!fsHandlers.has(id)) return;
-    fsHandlers.delete(id);
-    need().request('game:fs:unlisten', { id }).catch(() => {});
-  };
+// ---------------- Ключ Google Maps ----------------
+// Ключ хранится на сервере Mute (переменная GOOGLE_MAPS_KEY) и выдаётся только вошедшему пользователю.
+export async function getMapsKey() {
+  const res = await need().request('game:mapsKey', {});
+  return res.key || '';
 }

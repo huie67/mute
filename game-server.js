@@ -1,18 +1,15 @@
 // Серверная часть игр в Mute: команда /geo в чате, приглашения участникам голосового канала
-// и мини-хранилище вместо Firebase (то, что ждёт mute-backend.js: game:whoami, game:rtdb:*, game:fs:*).
+// и мини-хранилище вместо Firebase (то, что ждёт mute-backend.js: game:whoami, game:mapsKey, game:rtdb:*).
 //
 //   rooms/*            — комнаты игры, живут в памяти сервера
 //   users/<uid>/*      — профиль игрока (монеты, скины), хранится в Postgres
-//   Firestore-доки     — таблица лидеров, хранится в Postgres
 
 let pool = null;
 
 // ---------------- Хранилище ----------------
 const tree = {};                 // Realtime-DB: корень дерева
 const loadedUsers = new Map();   // uid -> Promise (профиль уже подгружен из БД)
-const fsDocs = new Map();        // 'col/id' -> data
 const rtdbListeners = new Set(); // { socket, id, parts }
-const fsListeners = new Set();   // { socket, id, col, docId, filters }
 
 const parts = (p) => String(p || '').split('/').filter(Boolean);
 const clone = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -95,48 +92,6 @@ function ensureUser(uid) {
         })());
     }
     return loadedUsers.get(uid);
-}
-
-function saveFsDoc(col, id, data) {
-    if (!pool) return;
-    pool.query(
-        `INSERT INTO game_store (kind, key, value) VALUES ('fs', $1, $2)
-         ON CONFLICT (kind, key) DO UPDATE SET value = EXCLUDED.value`, [`${col}/${id}`, JSON.stringify(data)]
-    ).catch((e) => console.error('❌ [game] не удалось сохранить документ:', e.message));
-}
-
-// ---- Firestore-подобные запросы ----
-function matchFilters(data, filters) {
-    return (filters || []).every(({ field, op, value }) => {
-        const v = data ? data[field] : undefined;
-        switch (op) {
-            case '==': return v === value;
-            case '!=': return v !== value;
-            case '<': return v < value;
-            case '<=': return v <= value;
-            case '>': return v > value;
-            case '>=': return v >= value;
-            default: return true;
-        }
-    });
-}
-function queryCol(col, filters) {
-    const out = [];
-    for (const [k, data] of fsDocs) {
-        if (!k.startsWith(col + '/')) continue;
-        if (matchFilters(data, filters)) out.push({ id: k.slice(col.length + 1), data: clone(data) });
-    }
-    return out;
-}
-function notifyFs(col, id) {
-    for (const l of fsListeners) {
-        if (l.col !== col) continue;
-        if (l.docId && l.docId !== id) continue;
-        const docs = l.docId
-            ? (fsDocs.has(`${col}/${id}`) ? [{ id, data: clone(fsDocs.get(`${col}/${id}`)) }] : [])
-            : queryCol(col, l.filters);
-        try { l.socket.emit('game:fs:snapshot', { id: l.id, docs }); } catch (e) { /* ignore */ }
-    }
 }
 
 // ---------------- Приглашения ----------------
@@ -226,6 +181,8 @@ function attachSocket(io, socket, ctx) {
             const { type, payload = {} } = msg || {};
 
             if (type === 'game:whoami') return reply({ uid: uid(), username: username() });
+            // Ключ Google Maps хранится только на сервере и выдаётся вошедшему пользователю
+            if (type === 'game:mapsKey') return reply({ key: process.env.GOOGLE_MAPS_KEY || '' });
 
             if (type.startsWith('game:rtdb:')) {
                 const op = type.slice('game:rtdb:'.length);
@@ -262,37 +219,6 @@ function attachSocket(io, socket, ctx) {
                 return;
             }
 
-            if (type.startsWith('game:fs:')) {
-                const op = type.slice('game:fs:'.length);
-                const col = String(payload.col || '');
-                if (op === 'unlisten') {
-                    for (const l of [...fsListeners]) if (l.socket === socket && l.id === payload.id) fsListeners.delete(l);
-                    return reply({});
-                }
-                if (op === 'get') {
-                    const key = `${col}/${payload.id}`;
-                    return reply(fsDocs.has(key) ? { exists: true, data: clone(fsDocs.get(key)) } : { exists: false });
-                }
-                if (op === 'set') {
-                    const key = `${col}/${payload.id}`;
-                    const data = payload.merge ? Object.assign({}, fsDocs.get(key) || {}, clone(payload.data)) : clone(payload.data);
-                    // Чужие записи в таблице лидеров не принимаем
-                    if (col === 'leaderboard' && data && data.userId && data.userId !== uid()) return reply({ error: 'forbidden' });
-                    fsDocs.set(key, data);
-                    saveFsDoc(col, payload.id, data);
-                    reply({});
-                    notifyFs(col, String(payload.id));
-                    return;
-                }
-                if (op === 'query') return reply({ docs: queryCol(col, payload.filters) });
-                if (op === 'listen') {
-                    fsListeners.add({ socket, id: payload.id, col, docId: payload.docId ? String(payload.docId) : null, filters: payload.filters || [] });
-                    const docs = payload.docId
-                        ? (fsDocs.has(`${col}/${payload.docId}`) ? [{ id: String(payload.docId), data: clone(fsDocs.get(`${col}/${payload.docId}`)) }] : [])
-                        : queryCol(col, payload.filters);
-                    return reply({ docs });
-                }
-            }
             reply({ error: 'unknown_request' });
         } catch (e) {
             console.error('❌ [game] ошибка запроса:', e);
@@ -302,7 +228,6 @@ function attachSocket(io, socket, ctx) {
 
     socket.on('disconnect', () => {
         for (const l of [...rtdbListeners]) if (l.socket === socket) rtdbListeners.delete(l);
-        for (const l of [...fsListeners]) if (l.socket === socket) fsListeners.delete(l);
         for (const s of [...sessions.values()]) if (s.hostSocketId === socket.id) cancelSession(io, s, 'Хост отключился');
     });
 
@@ -319,8 +244,6 @@ async function init(dbPool) {
             PRIMARY KEY (kind, key)
         );
     `);
-    const r = await pool.query(`SELECT key, value FROM game_store WHERE kind = 'fs'`);
-    r.rows.forEach((row) => fsDocs.set(row.key, row.value));
 }
 
 module.exports = { init, attachSocket };
