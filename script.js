@@ -12216,6 +12216,15 @@ async function syncMyGifsFromServer() {
     #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(20,22,28,.88);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
     #game-overlay-close:hover{background:#c0392b;border-color:#c0392b}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
+    /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
+       а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
+    body.game-open .left-col{width:72px !important}
+    body.game-open .left-top > .sidebar,
+    body.game-open #sidebar-resizer{display:none !important}
+    body.game-open .bottom-actions .playlist-widget,
+    body.game-open .bottom-actions .listen-session-bar{display:none !important}
+    body.game-open .left-col > .bottom-actions{margin:0 6px 8px;min-width:calc(100% - 12px);padding:6px 4px}
+    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:6px}
     #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
     .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
     .game-invite b{color:#7dd3fc}
@@ -12248,6 +12257,7 @@ async function syncMyGifsFromServer() {
         if (!gameOverlay) return;
         gameOverlay.el.style.display = visible ? 'flex' : 'none';
         gameOverlay.icon.classList.toggle('active', visible);
+        document.body.classList.toggle('game-open', visible);
         if (visible) {
             // карта и панорама в скрытом окне теряют размер — сообщаем им, что окно снова видно
             try { gameOverlay.iframe.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
@@ -12293,6 +12303,7 @@ async function syncMyGifsFromServer() {
             gameOverlay = null;
             g.el.remove();
             g.icon.remove();
+            document.body.classList.remove('game-open');
             bridgeListeners.splice(0).forEach(([ev, cb]) => socket.off(ev, cb));
             if (g.isHost) socket.emit('game:closed', { sessionId: g.sessionId });
         };
