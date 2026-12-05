@@ -7643,6 +7643,8 @@ function resumeBackgroundGifElement(el) {
     el.style.backgroundImage = `url(\"${src.replace(/\"/g, '\\\"')}\")`; delete el.dataset.gifBgSrc;
 }
 function pauseAllGifs() {
+    // Игра открыта в iframe: фокус уходит в неё, но окно Mute видно — GIF-аватарки должны продолжать крутиться
+    if (!document.hidden && document.body && document.body.classList.contains('game-open')) return;
     if (gifsPaused) return; gifsPaused = true;
     document.querySelectorAll('img').forEach(pauseGifElement);
     document.querySelectorAll('[style*=\"background-image\"]').forEach(pauseBackgroundGifElement);
@@ -7668,7 +7670,7 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden && audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     if (!document.hidden) resyncRoomUsers(); syncGifActivity();
 });
-window.addEventListener('blur', pauseAllGifs);
+window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pauseAllGifs(); }, 60));
 window.addEventListener('focus', () => { resumeAllGifs(); resyncRoomUsers(); });
 window.addEventListener('online', resyncRoomUsers);
 
@@ -12215,7 +12217,9 @@ async function syncMyGifsFromServer() {
     #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0f1117)}
     #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:9px 20px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(20,22,28,.45);color:rgba(255,255,255,.78);font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 4px 20px rgba(0,0,0,.18);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
     #game-overlay-close:hover{background:rgba(231,76,60,.92);border-color:#e74c3c;color:#fff;box-shadow:0 0 20px rgba(231,76,60,.6)}
-    #game-overlay.in-game #game-overlay-close{display:none}
+    #game-overlay-close{display:none}
+    #game-overlay.in-game #game-overlay-close{display:block}
+    body.game-open .top-bar{display:none !important}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
        а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
@@ -12261,6 +12265,7 @@ async function syncMyGifsFromServer() {
         gameOverlay.el.style.display = visible ? 'flex' : 'none';
         gameOverlay.icon.classList.toggle('active', visible);
         document.body.classList.toggle('game-open', visible);
+        if (visible && !document.hidden && typeof resumeAllGifs === 'function') resumeAllGifs();
         if (visible) {
             // карта и панорама в скрытом окне теряют размер — сообщаем им, что окно снова видно
             try { gameOverlay.iframe.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
