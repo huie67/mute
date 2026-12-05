@@ -1151,7 +1151,11 @@ button:active:not(:disabled) { transform: scale(.98); }
 /* Лобби: крупнее карточка, сетка игроков по их числу, корона хоста */
 #lobby .lobby-card { max-width: 560px; padding: 30px 32px; border-radius: 20px; }
 #lobby .lobby-card h2 { font-size: 24px !important; margin-bottom: 14px; }
-#lobby .lobby-card #lobbyRoomCode { letter-spacing: 3px; }
+.lobby-invite { display: flex; gap: 8px; margin: 0 0 16px; }
+.lobby-invite input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 15px; font-family: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-input); color: var(--text); outline: none; }
+.lobby-invite input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.lobby-invite button { padding: 0 18px; background: var(--accent); color: #fff; white-space: nowrap; }
+.lobby-invite button:disabled { opacity: .6; cursor: default; }
 #lobby .lobby-card > div[style*="font-size: 20px"] { font-size: 24px !important; margin-bottom: 16px !important; }
 #lobby .lobby-card > div[style*="font-size:13px"] { font-size: 14px !important; margin-bottom: 16px !important; }
 #lobby .city-box { margin-bottom: 16px; }
@@ -1276,15 +1280,17 @@ button:active:not(:disabled) { transform: scale(.98); }
 <div id="lobby">
   <div class="lobby-card">
     <h2 style="margin-top:0; font-size: 20px;">Ожидание игроков</h2>
-    <div style="font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 12px;">
-      Код комнаты: <span id="lobbyRoomCode">----</span>
+    <div id="lobbyCount" style="font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 12px;">Игроков: 1 / 10</div>
+    <div id="lobbyInviteBox" class="lobby-invite" style="display:none;">
+      <input id="lobbyInviteInput" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Юзернейм игрока">
+      <button id="lobbyInviteBtn" type="button">Пригласить</button>
     </div>
 
     
 
     <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
       Весь мир · Режим ХП (5000)<br>
-      У каждого свой множитель урона. Урон получает только тот, кто поставил метку дальше всех — после этого его множитель растёт.
+      Урон получает только тот, кто поставил метку дальше всех. 1 на 1: разница очков. Больше игроков: средний результат минус свой. У каждого свой множитель урона — после этого его множитель растёт.
     </div>
 
     <div class="city-box">
@@ -1449,7 +1455,7 @@ const cities = { World: { center: { lat: 25, lng: 10 } } };
 <script type="module">
 // Игра работает внутри Mute: вход, данные и ключ карт приходят через мост window.parent.muteGameBridge.
 import { initializeApp, getAuth, onAuthStateChanged,
-         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey } from "./mute-backend.js";
+         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey, inviteUser } from "./mute-backend.js";
 
 const app = initializeApp({});
 const auth = getAuth(app);
@@ -1530,6 +1536,24 @@ function buildLobbySlots() {
   });
 }
 buildLobbySlots();
+
+// Приглашение игрока по юзернейму (только хост)
+async function _doInvite() {
+  const inp = document.getElementById("lobbyInviteInput");
+  const btn = document.getElementById("lobbyInviteBtn");
+  const name = (inp.value || "").trim();
+  if (!name) return;
+  btn.disabled = true;
+  try {
+    const r = await inviteUser(name);
+    showProfileToast("", "Приглашение отправлено", r && r.username ? r.username : name, "#22c55e");
+    inp.value = "";
+  } catch (e) {
+    showProfileToast("", "Не удалось пригласить", (e && e.message) || "Ошибка", "#e74c3c");
+  } finally { btn.disabled = false; }
+}
+document.getElementById("lobbyInviteBtn").addEventListener("click", _doInvite);
+document.getElementById("lobbyInviteInput").addEventListener("keydown", e => { if (e.key === "Enter") _doInvite(); });
 
 let oppMarkers = {}; // role -> CustomHTMLOverlay
 let oppLines = {};   // role -> Polyline
@@ -1679,7 +1703,7 @@ mapTypeToggle.addEventListener("click", () => {
 function openLobbyUI() {
   document.getElementById("lobby").style.display = "flex";
   document.getElementById("game").style.display = "none";
-  document.getElementById("lobbyRoomCode").innerText = roomId;
+  document.getElementById("lobbyInviteBox").style.display = myRole === "host" ? "flex" : "none";
 
   const roundTimer = document.getElementById("lobbyRoundTimerSelect");
   const panoTimer = document.getElementById("lobbyPanoTimerSelect");
@@ -1731,12 +1755,8 @@ function openGameUI() {
   document.getElementById("timerDisplay").style.display = "block";
   document.getElementById("panoTimerDisplay").style.display = "block";
   document.getElementById("panoBlind").style.display = "none";
-  document.getElementById("roomDisplay").style.display = "block";
-  document.getElementById("roomDisplay").innerText = `Рум: ${roomId}`;
   document.getElementById("opponentScore").style.display = "none";
   document.getElementById("hudOpponentsWrap").style.display = "flex";
-  document.getElementById("hudRoom").style.display = "block";
-  document.getElementById("hudRoom").innerText = `${roomId}`;
   const mpRow = document.getElementById("mpStatusRow");
   if (mpRow) mpRow.style.display = "flex";
   document.getElementById("hudTimer").style.display = "block";
@@ -2273,6 +2293,8 @@ function updateLobbyGrid(data) {
     }
   });
   container.dataset.count = String(target);
+  const cnt = document.getElementById("lobbyCount");
+  if (cnt) cnt.innerText = `Игроков: ${occupied.length + 1} / ${maxP}`;
   const card = container.closest(".lobby-card");
   if (card) card.style.maxWidth = target >= 9 ? "900px" : target >= 7 ? "800px" : target >= 5 ? "700px" : "";
 }
@@ -2957,7 +2979,7 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   //    (только у него) на DMG_MULT_STEP
   // ============================================================
   const DMG_MULT_STEP = 0.25;
-  const MAX_ROUND_SCORE = 2000;
+  const MAX_ROUND_SCORE = 5000;
   const _pointsByDist = (m) => (m >= 99999999) ? 0 : Math.round(MAX_ROUND_SCORE * Math.exp(-(m / 1000) / 1500));
   const _isAliveBefore = (r) => { const p = roomData[r]; return p && !p.eliminated && (p.score === undefined || p.score > 0); };
 
@@ -2970,14 +2992,24 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
     const maxRaw = alive.length ? Math.max(...alive.map(rawOf)) : 0;
     const minRaw = alive.length ? Math.min(...alive.map(rawOf)) : 0;
     const victims = (alive.length >= 2 && maxRaw > minRaw) ? alive.filter(r => rawOf(r) === maxRaw) : [];
-    const baseDmg = victims.length ? Math.max(0, _pointsByDist(minRaw) - _pointsByDist(maxRaw)) : 0;
-    res = { round, base: baseDmg, victims, dmg: {}, mult: {}, newMult: {}, newScores: {} };
+    // 1 на 1: разница очков лучшего и худшего.
+    // Больше игроков: самый дальний получает (средние очки всех живых − свои очки).
+    const ptsOf = (r) => _pointsByDist(rawOf(r));
+    const avgPts = alive.length ? alive.reduce((s, r) => s + ptsOf(r), 0) / alive.length : 0;
+    const baseBy = {};
+    victims.forEach(r => {
+      baseBy[r] = alive.length === 2
+        ? Math.max(0, _pointsByDist(minRaw) - ptsOf(r))
+        : Math.max(0, Math.round(avgPts - ptsOf(r)));
+    });
+    const baseDmg = victims.length ? Math.max(...victims.map(r => baseBy[r])) : 0;
+    res = { round, base: baseDmg, baseBy, victims, dmg: {}, mult: {}, newMult: {}, newScores: {} };
     for (const role of allRolesInGame) {
       const pd = roomData[role] || {};
       const m = pd.dmgMult !== undefined ? parseFloat(pd.dmgMult) : 1;
       const oldHp = pd.score !== undefined ? pd.score : 5000;
       const isVictim = victims.includes(role);
-      const d = isVictim ? Math.round(baseDmg * m) : 0;
+      const d = isVictim ? Math.round(((res.baseBy && res.baseBy[role]) || 0) * m) : 0;
       res.mult[role] = m;
       res.dmg[role] = d;
       res.newMult[role] = (isVictim && d > 0) ? Math.round((m + DMG_MULT_STEP) * 100) / 100 : m;

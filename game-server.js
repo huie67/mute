@@ -181,6 +181,28 @@ function attachSocket(io, socket, ctx) {
             const { type, payload = {} } = msg || {};
 
             if (type === 'game:whoami') return reply({ uid: uid(), username: username() });
+
+            // Хост приглашает игрока по юзернейму (приглашение приходит любому, кто в сети)
+            if (type === 'game:inviteUser') {
+                const s = [...sessions.values()].find((x) => x.hostSocketId === socket.id);
+                if (!s) return reply({ error: 'Нет активной игры' });
+                const name = String(payload.username || '').trim().replace(/^@/, '');
+                if (!name) return reply({ error: 'Введите юзернейм' });
+                if (name.toLowerCase() === String(username()).toLowerCase()) return reply({ error: 'Это вы' });
+                if (!s.code) return reply({ error: 'Комната ещё создаётся, попробуйте через секунду' });
+                const targets = [];
+                for (const [sid, sk] of io.sockets.sockets) {
+                    const u = sk.data && sk.data.username;
+                    if (u && u.toLowerCase() === name.toLowerCase()) targets.push({ sid, sk, u });
+                }
+                if (!targets.length) return reply({ error: 'Пользователь не в сети' });
+                const d = socket.data || {};
+                for (const tg of targets) {
+                    if (!s.invitees.some((i) => i.socketId === tg.sid)) s.invitees.push({ username: tg.u, socketId: tg.sid });
+                    tg.sk.emit('game:invite', { sessionId: s.id, code: s.code, from: d.displayName || d.username, fromUsername: d.username, avatar: d.avatar || '' });
+                }
+                return reply({ ok: true, username: targets[0].u });
+            }
             // Ключ Google Maps хранится только на сервере и выдаётся вошедшему пользователю
             if (type === 'game:mapsKey') return reply({ key: process.env.GOOGLE_MAPS_KEY || '' });
 

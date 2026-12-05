@@ -132,3 +132,8 @@ export async function getMapsKey() {
   const res = await need().request('game:mapsKey', {});
   return res.key || '';
 }
+
+// ---------------- Приглашение по юзернейму ----------------
+export async function inviteUser(username) {
+  return await need().request('game:inviteUser', { username });
+}
