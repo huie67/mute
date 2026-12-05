@@ -4274,6 +4274,38 @@
         @keyframes ui-badge-pop { from { transform: scale(0.4); } to { transform: scale(1); } }
         .unread-count-badge { animation: ui-badge-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
+        /* =====================================================================
+           Переключатели: анимация при наведении
+           Наведение (на сам тумблер или на всю строку с подписью) — мягкое кольцо вокруг
+           и «растягивается» ползунок; нажатие — растягивается сильнее.
+           ===================================================================== */
+        input[type="checkbox"] {
+            transition: background var(--t-med) var(--ease), box-shadow 0.2s var(--ease);
+        }
+        input[type="checkbox"]:not(:disabled):hover,
+        label:hover > input[type="checkbox"]:not(:disabled),
+        .checkbox-label:hover input[type="checkbox"]:not(:disabled) {
+            box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+        }
+        input[type="checkbox"]:not(.x):not(:disabled):hover::after,
+        label:hover > input[type="checkbox"]:not(:disabled)::after,
+        .checkbox-label:hover input[type="checkbox"]:not(:disabled)::after { width: 19px; }
+        input[type="checkbox"]:checked:not(:disabled):hover::after,
+        label:hover > input[type="checkbox"]:checked:not(:disabled)::after,
+        .checkbox-label:hover input[type="checkbox"]:checked:not(:disabled)::after { transform: translateX(13px); }
+        input[type="checkbox"]:not(:disabled):active::after { width: 21px; }
+        input[type="checkbox"]:checked:not(:disabled):active::after { transform: translateX(11px); }
+        /* маленькие тумблеры в списке каналов */
+        .sound-channel-row input[type="checkbox"]:not(:disabled):hover::after,
+        .sound-channel-row:hover input[type="checkbox"]:not(:disabled)::after { width: 13px; }
+        .sound-channel-row input[type="checkbox"]:checked:not(:disabled):hover::after,
+        .sound-channel-row:hover input[type="checkbox"]:checked:not(:disabled)::after { transform: translate(9px, -50%); }
+        .sound-channel-row input[type="checkbox"]:not(:disabled):active::after { width: 15px; }
+        .sound-channel-row input[type="checkbox"]:checked:not(:disabled):active::after { transform: translate(7px, -50%); }
+        @media (prefers-reduced-motion: reduce) {
+            input[type="checkbox"], input[type="checkbox"]::after { transition: none !important; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .bottom-actions .icon-btn, .bottom-actions .icon-btn *, .attach-btn, .attach-btn *,
             .playlist-ctrl-btn, .playlist-ctrl-btn *, .mention-item, .mention-item *,
