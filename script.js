@@ -8558,7 +8558,8 @@ function renderMessageTextWithMentions(text, members, myUsername) {
             html += `<span class="mention mention-all">f@</span>`;
         } else {
             const isMe = tok.username.toLowerCase() === meLower;
-            html += `<span class="mention${isMe ? ' mention-me' : ''}${tok.whisper ? ' mention-whisper' : ''}" data-user="${escapeHtml(tok.username)}">${tok.whisper ? 'wh' : ''}@${escapeHtml(tok.username)}</span>`;
+            // Цвет упоминания = цвет ника этого человека (тот же getUserColor, что у имени в чате и списке голоса)
+            html += `<span class="mention${isMe ? ' mention-me' : ''}${tok.whisper ? ' mention-whisper' : ''}" data-user="${escapeHtml(tok.username)}" style="--mc:${getUserColor(tok.username)}">${tok.whisper ? 'wh' : ''}@${escapeHtml(tok.username)}</span>`;
         }
         lastIndex = tok.index + tok.length;
     });
