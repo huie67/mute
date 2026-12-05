@@ -4483,6 +4483,54 @@
             animation: pc-pop-in 0.18s var(--ease);
         }
         @media (prefers-reduced-motion: reduce) { .modal-card.profile-card.profile-popover { animation: none !important; } }
+
+        /* ---- Чат: пузыри не прижимаются к правому краю ---- */
+        .chat-message { padding-right: 24px; }
+        .chat-message.own-message { padding-left: 28px; padding-right: 42px; }
+        .msg-part { width: fit-content; max-width: 100%; }
+        .msg-part .chat-image-wrap, .msg-part .chat-gallery { max-width: 100%; }
+        .msg-part .chat-image { max-width: 100%; max-height: 240px; width: auto; }
+
+        /* =====================================================================
+           Рисование в чате (как истории в Instagram): кисть, маркер, неон, ластик
+           ===================================================================== */
+        .dw-overlay { position: fixed; inset: 0; z-index: 2400; display: none; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ui-overlay-in var(--t-med) var(--ease); }
+        .dw-overlay.open { display: flex; }
+        .dw-card { width: min(920px, 96vw); max-height: 96vh; display: flex; flex-direction: column; gap: 10px; padding: 12px;
+            background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+            animation: ui-pop-in 0.22s var(--ease); }
+        .dw-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .dw-title { font-weight: 700; font-size: 15px; margin-right: auto; padding-left: 4px; }
+        .dw-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+            background: repeating-conic-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0% 25%, transparent 0% 50%) 50% / 18px 18px; border-radius: 12px; overflow: hidden; }
+        .dw-wrap { position: relative; max-width: 100%; max-height: calc(96vh - 190px); line-height: 0; box-shadow: 0 6px 24px rgba(0,0,0,0.4); border-radius: 6px; overflow: hidden; }
+        .dw-wrap canvas { display: block; max-width: 100%; max-height: calc(96vh - 190px); width: auto; height: auto; }
+        .dw-wrap canvas.dw-draw { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+        .dw-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .dw-tools, .dw-colors { display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        .dw-tool, .dw-act { height: 32px; min-width: 32px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+            transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
+        .dw-tool:hover, .dw-act:hover:not(:disabled) { background: var(--btn); color: var(--text); transform: translateY(-1px); }
+        .dw-tool:active, .dw-act:active:not(:disabled) { transform: scale(0.92); }
+        .dw-tool.active { background: var(--accent); color: #fff; }
+        .dw-act:disabled { opacity: 0.35; cursor: not-allowed; }
+        .dw-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; flex: 0 0 22px;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), border-color var(--t-fast) var(--ease); }
+        .dw-swatch:hover { transform: scale(1.18); }
+        .dw-swatch.active { border-color: var(--text); transform: scale(1.15); }
+        .dw-color-input { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+        .dw-size { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        .dw-size input[type=range] { width: 110px; }
+        .dw-size-dot { border-radius: 50%; background: var(--text); width: 4px; height: 4px; transition: all var(--t-fast) var(--ease); flex: none; }
+        .dw-spacer { flex: 1; }
+        .dw-send { height: 38px; padding: 0 18px; border: 0; border-radius: 11px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 7px; transition: transform 0.18s var(--ease), box-shadow 0.2s var(--ease), filter var(--t-fast) var(--ease); }
+        .dw-send:hover { transform: translateY(-1px); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
+        .dw-send:active { transform: scale(0.95); }
+        .dw-send:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+        @media (prefers-reduced-motion: reduce) { .dw-overlay, .dw-card { animation: none !important; } }
     </style>
 </head>
 <body>
@@ -4718,6 +4766,9 @@
                         <div class="mention-autocomplete" id="mention-autocomplete"></div>
                         <button class="attach-btn emoji-btn" id="emoji-btn" type="button" title="Смайлики" disabled><span class="emoji-btn-icon icon-smile"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg></span><span class="emoji-btn-icon icon-gif"><span class="gif-btn-label">GIF</span></span></button>
                         <button class="attach-btn gif-btn" id="gif-btn" type="button" title="GIF" disabled><span class="gif-btn-label">GIF</span></button>
+                        <button class="attach-btn" id="draw-btn" type="button" title="Нарисовать и отправить в чат">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>
+                        </button>
                         <button class="attach-btn" id="attach-file-btn" type="button" title="Прикрепить фото или файлы (можно перетащить в окно)">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
