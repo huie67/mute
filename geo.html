@@ -95,7 +95,7 @@
 * { scrollbar-width: thin; scrollbar-color: var(--border-color) var(--bg-color); }
 body { 
   margin:0; 
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; 
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; 
   background-color: var(--bg-color); 
   color: var(--text-color);
   transition: background 0.3s, color 0.3s;
@@ -146,7 +146,7 @@ body.game-active .right-controls-container { display: none !important; }
   --bg-input: #141820;
   --border-color: #333a4a;
 }
- #lobby { 
+#lobby { 
   display:flex; 
   flex-direction:column; 
   align-items:center; 
@@ -168,7 +168,6 @@ body.game-active .right-controls-container { display: none !important; }
   max-width: 400px;
   box-sizing: border-box;
 }
-@keyframes blink { 50% { opacity: 0.5; } }
 @keyframes dangerPulse {
   0% { box-shadow: inset 0 0 15px rgba(231, 76, 60, 0); }
   50% { box-shadow: inset 0 0 40px rgba(231, 76, 60, 0.7); }
@@ -707,10 +706,6 @@ button:active { transform: scale(0.97); }
   display: block;
   flex-shrink: 0;
 }
-.custom-avatar-marker[class*="skin-border-"] img {
-  width: 38px;
-  height: 38px;
-}
 .custom-avatar-marker::after {
   content: none;
   display: none;
@@ -722,23 +717,6 @@ button:active { transform: scale(0.97); }
 .marker-enemy {
   border-color: #4a90e2;
   --triangle-color: #4a90e2;
-}
-.custom-avatar-marker[class*="skin-border-"] {
-  border: none !important;
-  overflow: visible !important;
-}
-.custom-avatar-marker[class*="skin-border-"]::before {
-  content: "" !important;
-  display: block !important;
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 3;
-  box-sizing: border-box;
-}
-.custom-avatar-marker[class*="skin-border-"]::after {
-  
 }
 @media (min-width: 769px) { #lobby { justify-content: center; }#container { position: relative; }#pano { position: absolute; inset: 0; width: 100%; height: 100%; }.results-box { font-size: 13px; padding: 12px; gap: 4px; }.stats-row-sub { font-size: 12px; }}
 @keyframes toastIn {
@@ -760,72 +738,6 @@ button:active { transform: scale(0.97); }
   max-width: 70px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.custom-avatar-marker[class*="skin-border-blink-"] {
-  border: none !important;
-  overflow: visible !important;
-  animation: none !important;
-}
-.custom-avatar-marker[class*="skin-border-blink-"]::before {
-  display: none !important;
-  content: none !important;
-}
-@keyframes blinkRed    { 0%,100%{box-shadow:0 0 0 3px #ff2222,0 0 14px #ff000066} 50%{box-shadow:0 0 0 3px #ff8888,0 0 28px #ff000099} }
-@keyframes blinkBlue   { 0%,100%{box-shadow:0 0 0 3px #2255ff,0 0 14px #0044ff66} 50%{box-shadow:0 0 0 3px #88aaff,0 0 28px #0044ff99} }
-@keyframes blinkGreen  { 0%,100%{box-shadow:0 0 0 3px #00cc44,0 0 14px #00ff4466} 50%{box-shadow:0 0 0 3px #66ff88,0 0 28px #00ff4499} }
-@keyframes blinkGold2  { 0%,100%{box-shadow:0 0 0 3px #ffd700,0 0 14px #ffcc0066} 50%{box-shadow:0 0 0 3px #fff099,0 0 28px #ffd70099} }
-@keyframes blinkPurple { 0%,100%{box-shadow:0 0 0 3px #9933ff,0 0 14px #8800ff66} 50%{box-shadow:0 0 0 3px #cc88ff,0 0 28px #9933ff99} }
-@keyframes blinkCyan   { 0%,100%{box-shadow:0 0 0 3px #00ccff,0 0 14px #00eeff66} 50%{box-shadow:0 0 0 3px #88eeff,0 0 28px #00ccff99} }
-@keyframes blinkPink   { 0%,100%{box-shadow:0 0 0 3px #ff44bb,0 0 14px #ff009966} 50%{box-shadow:0 0 0 3px #ffaadd,0 0 28px #ff44bb99} }
-@keyframes blinkOrange { 0%,100%{box-shadow:0 0 0 3px #ff8800,0 0 14px #ff660066} 50%{box-shadow:0 0 0 3px #ffcc66,0 0 28px #ff880099} }
-@keyframes blinkIce    { 0%,100%{box-shadow:0 0 0 3px #aaeeff,0 0 14px #00ccff44} 50%{box-shadow:0 0 0 3px #ddf8ff,0 0 28px #aaeeff99} }
-@keyframes blinkMagma  { 0%,100%{box-shadow:0 0 0 3px #ff3300,0 0 14px #ff000066,0 0 0 6px #ff880022} 50%{box-shadow:0 0 0 3px #ff9900,0 0 28px #ff440099,0 0 0 8px #ff330044} }
-@keyframes blinkNeon   { 0%,100%{box-shadow:0 0 0 3px #00ff88,0 0 14px #00ff4466,0 0 20px #00ff8833} 50%{box-shadow:0 0 0 3px #88ffcc,0 0 28px #00ff8899,0 0 30px #00ff8866} }
-@keyframes blinkVoid   { 0%,100%{box-shadow:0 0 0 3px #6600cc,0 0 14px #330066aa} 50%{box-shadow:0 0 0 3px #cc44ff,0 0 28px #9900ffcc} }
-@keyframes blinkBloodRed { 0%,100%{box-shadow:0 0 0 3px #cc0000,0 0 14px #88000066} 50%{box-shadow:0 0 0 3px #ff4444,0 0 28px #ff000099,0 0 0 6px #cc000033} }
-@keyframes blinkAurora { 
-  0%  {box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
-  33% {box-shadow:0 0 0 3px #ff00cc,0 0 18px #ff00cc66}
-  66% {box-shadow:0 0 0 3px #00ccff,0 0 18px #00ccff66}
-  100%{box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
-}
-@keyframes blinkStorm  { 
-  0%,100%{box-shadow:0 0 0 3px #aaaaff,0 0 14px #8888ff55}
-  25%    {box-shadow:0 0 0 5px #ffffff,0 0 28px #ffffff99}
-  50%    {box-shadow:0 0 0 3px #6666ff,0 0 14px #4444ff55}
-  75%    {box-shadow:0 0 0 4px #ccccff,0 0 20px #aaaaff77}
-}
-@keyframes blinkRainbow {
-  0%   {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
-  14%  {box-shadow:0 0 0 3px #ff8800,0 0 14px #ff880066}
-  28%  {box-shadow:0 0 0 3px #ffff00,0 0 14px #ffff0066}
-  42%  {box-shadow:0 0 0 3px #00cc44,0 0 14px #00cc4466}
-  57%  {box-shadow:0 0 0 3px #0088ff,0 0 14px #0088ff66}
-  71%  {box-shadow:0 0 0 3px #8800ff,0 0 14px #8800ff66}
-  85%  {box-shadow:0 0 0 3px #ff00cc,0 0 14px #ff00cc66}
-  100% {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
-}
-@keyframes questReadyPulse {
-  0%,100% { box-shadow: 0 0 0 2px rgba(240,165,0,0.18); }
-  50%      { box-shadow: 0 0 0 5px rgba(240,165,0,0.32); }
-}
-@keyframes previewLinePulse {
-  0%, 100% {
-    opacity: 0.6;
-    box-shadow: 0 0 2px 1px var(--line-glow, #fff3);
-    height: 4px;
-    margin-top: 1px;
-  }
-  50% {
-    opacity: 1;
-    box-shadow: 0 0 8px 3px var(--line-glow, #fff9), 0 0 16px 5px var(--line-glow, #fff5);
-    height: 6px;
-    margin-top: 0px;
-  }
-}
-@keyframes previewRainbowSlide {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
 }
 #multiWinScreen {
   display: none;
@@ -1037,7 +949,7 @@ button:active { transform: scale(0.97); }
 <style id="mute-skin">
 /* ===== Оформление под Mute =====
    Цвета берутся у приложения (applyMuteTheme копирует --accent, --bg-app, … из родительского окна),
-   поэтому игра меняется вместе с выбранной темой Mute. Значения ниже — запасные (тёмная тема Mute). */
+   поэтому игра меняется вместе с выбранной темой Mute. Значения в :root — запасные (тёмная тема Mute). */
 :root {
   --bg-app: #0f1117; --bg-raised: #14171f; --bg-card: #181b22; --bg-input: #101217;
   --border: #232733; --bg-elevated: #1f2430; --bg-elevated-hover: #2b3142;
@@ -1047,101 +959,94 @@ button:active { transform: scale(0.97); }
   --line: color-mix(in srgb, var(--text) 10%, transparent);
   --surface: color-mix(in srgb, var(--text) 5%, transparent);
   --surface-hover: color-mix(in srgb, var(--text) 9%, transparent);
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  --glass: color-mix(in srgb, var(--bg-card) 86%, transparent);
 }
 html[data-theme] {
-  --bg-color: var(--bg-app);
-  --panel-bg: var(--bg-card);
-  --text-color: var(--text);
-  --border-color: var(--border);
-  --btn-primary: var(--accent);
-  --btn-secondary: var(--success);
-  --single-bg: var(--accent-soft);
-  --multi-bg: var(--accent-soft);
-  --win-color: var(--success);
-  --lose-color: var(--danger);
-  --radius: 12px;
-  --shadow: 0 14px 44px rgba(0,0,0,.42);
-  --game-panel-bg: color-mix(in srgb, var(--bg-card) 90%, transparent);
-  --game-panel-border: var(--line);
-  --game-panel-text: var(--text);
-  --game-panel-text-sub: var(--text-muted);
-  --game-hud-bg: color-mix(in srgb, var(--bg-app) 70%, transparent);
-  --game-hud-text: var(--text);
-  --game-hud-border: var(--line);
-  --game-accent-dist: var(--accent);
-  --game-accent-me: var(--text);
-  --game-accent-opp: var(--accent);
-  --game-accent-good: var(--success);
-  --game-row-me: var(--accent-soft);
-  --hp-high: var(--success);
-  --hp-low: var(--danger);
-  --hp-score: var(--accent);
-  --hp-dist: var(--accent);
-  --hp-dmg-bad: var(--danger);
-  --hp-dmg-good: var(--success);
+  --bg-color: var(--bg-app); --panel-bg: var(--bg-card); --text-color: var(--text); --border-color: var(--border);
+  --btn-primary: var(--accent); --btn-secondary: var(--success);
+  --single-bg: var(--accent-soft); --multi-bg: var(--accent-soft);
+  --win-color: var(--success); --lose-color: var(--danger);
+  --radius: var(--r-md); --shadow: 0 14px 44px rgba(0,0,0,.42);
+  --game-panel-bg: var(--glass); --game-panel-border: var(--line);
+  --game-panel-text: var(--text); --game-panel-text-sub: var(--text-muted);
+  --game-hud-bg: var(--glass); --game-hud-text: var(--text); --game-hud-border: var(--line); --game-hud-shadow: 0 2px 10px rgba(0,0,0,.25);
+  --game-accent-dist: var(--accent); --game-accent-me: var(--text); --game-accent-opp: var(--accent);
+  --game-accent-good: var(--success); --game-row-me: var(--accent-soft);
+  --hp-high: var(--success); --hp-low: var(--danger); --hp-score: var(--accent); --hp-dist: var(--accent);
+  --hp-dmg-bad: var(--danger); --hp-dmg-good: var(--success);
+  --toast-bg: var(--bg-elevated); --toast-border: var(--line); --toast-text: var(--text); --toast-shadow: 0 10px 30px rgba(0,0,0,.4);
 }
 body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg-app); color: var(--text); }
+button { font-family: inherit; font-weight: 600; border-radius: var(--r-sm); transition: background .14s, opacity .14s, transform .14s, border-color .14s; }
+button:active:not(:disabled) { transform: scale(.98); }
+select { background: var(--bg-input); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 500; }
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:disabled { opacity: .6; }
 
-/* Лобби — как карточки Mute */
+/* Кнопки: основная (акцент) и вторичная (поверхность), как в Mute */
+#lobbyStartBtn, #confirmBtn, .win-back-btn { background: var(--accent) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
+#lobbyStartBtn:hover:not(:disabled), #confirmBtn:hover:not(:disabled), .win-back-btn:hover { background: var(--accent-hover) !important; opacity: 1; }
+#confirmBtn:disabled { background: var(--bg-elevated) !important; color: var(--text-faint) !important; opacity: 1; }
+#lobbyLeaveBtn { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+#lobbyLeaveBtn:hover { background: color-mix(in srgb, var(--danger) 20%, transparent) !important; color: var(--danger) !important; }
+
+/* Лобби */
 #lobby { background: var(--bg-app); }
-.lobby-card {
-  background: var(--bg-card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-}
+.lobby-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .lobby-card h2 { color: var(--text); font-weight: 700; letter-spacing: -.01em; }
 .city-box label { color: var(--text-muted); font-weight: 600; letter-spacing: .04em; }
-select {
-  background: var(--bg-input); color: var(--text);
-  border: 1px solid var(--line); border-radius: 10px; font-weight: 500;
-}
-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-select:disabled { opacity: .6; cursor: default; }
-button { font-family: inherit; font-weight: 600; border-radius: 10px; transition: background .14s, opacity .14s, transform .14s; }
-button:active:not(:disabled) { transform: scale(.98); }
-#lobbyStartBtn, #confirmBtn, .win-back-btn {
-  background: var(--accent) !important; color: #fff !important; box-shadow: none !important;
-}
-#lobbyStartBtn:hover:not(:disabled), #confirmBtn:hover:not(:disabled), .win-back-btn:hover { background: var(--accent-hover) !important; opacity: 1; }
-#lobbyLeaveBtn {
-  background: var(--surface) !important; color: var(--text) !important;
-  border: 1px solid var(--line) !important; box-shadow: none !important;
-}
-#lobbyLeaveBtn:hover { background: color-mix(in srgb, var(--danger) 22%, transparent) !important; color: var(--danger) !important; }
 
-/* HUD и таблица результатов */
-.hud-pill, .hud-player-pill {
-  background: var(--game-hud-bg); border: 1px solid var(--line); color: var(--text);
-  border-radius: 999px; font-weight: 600;
-}
-.results-box { background: var(--game-panel-bg); border: 1px solid var(--line); border-radius: 14px; }
-.map-type-toggle {
-  background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
-}
-.map-type-toggle:hover { background: var(--bg-elevated-hover); border-color: var(--line); transform: none; box-shadow: none; }
+/* HUD: капсулы как карточки Mute */
+.hud-pill, .hud-player-pill { background: var(--glass); border: 1px solid var(--line); color: var(--text); border-radius: var(--r-md); box-shadow: var(--game-hud-shadow); font-weight: 600; letter-spacing: 0; }
+.hud-pill { padding: 6px 12px; }
+.hud-pill.danger { background: color-mix(in srgb, var(--danger) 82%, #000); border-color: transparent; color: #fff; }
+.hud-pill.pano-done { background: color-mix(in srgb, #d98a1a 80%, #000); border-color: transparent; color: #fff; }
+.hud-player-pill { padding: 3px 10px 3px 3px; }
+.hud-player-pill .hp-avatar { border: 2px solid var(--line); }
+.hud-player-pill .hp-skull { top: 50%; right: 50%; transform: translate(50%, -50%); font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.hud-me-pill { border-color: var(--accent); }
+.hud-me-pill.dead { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.map-type-toggle { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: none; }
+.map-type-toggle:hover { background: var(--bg-elevated-hover); transform: none; box-shadow: none; }
+#hudCompassRose, #hudCompassLabel { background: var(--glass); border-color: var(--line); }
+
+/* Мини-карта и панель ответа */
+#map-container { border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+#map-hint { background: color-mix(in srgb, var(--bg-app) 70%, transparent); color: var(--text-muted); border-radius: 999px; font-weight: 500; }
+.results-box { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: none; color: var(--text); }
+#confirmBtn { border-radius: var(--r-sm); font-weight: 600; letter-spacing: .01em; }
+#mpResultsTable td { border-bottom: 1px solid var(--line); color: var(--text); }
+#mpResultsTable .col-player img { border: 2px solid var(--line); }
+#mpResultsTable .col-time { color: var(--text-muted); }
+.pname-me { color: var(--text); }
+.pname-opp { color: var(--text-muted); }
+
+/* Наблюдение за другими игроками */
+#spectatorMapWrap { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
+#spectateWidget { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 8px 26px rgba(0,0,0,.4); }
+#spectateWidget .sw-title { color: var(--text-muted); letter-spacing: .06em; }
+.sw-player-btn { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--text); }
+.sw-player-btn:hover { background: var(--surface-hover); }
+.sw-player-btn.watching { background: var(--accent-soft); border-color: var(--accent); }
+.sw-player-btn img { border: 2px solid var(--line); }
+#panoBlind { background: color-mix(in srgb, var(--bg-app) 90%, transparent); color: var(--text); font-weight: 600; }
+
+/* Метки игроков на карте */
+.marker-label-name { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
 
 /* Экран победы и уведомления */
-.multi-win-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
-.win-player-row { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+#multiWinScreen { background: color-mix(in srgb, var(--bg-app) 78%, transparent); backdrop-filter: blur(10px); }
+.multi-win-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); color: var(--text); }
+.win-title { color: var(--text); font-weight: 700; }
+.win-subtitle { color: var(--text-muted); }
+.win-player-row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .win-player-row.winner { background: var(--accent-soft); border-color: var(--accent); }
-.toast-item { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
-
-/* Сетка игроков в лобби: колонки зависят от числа участников */
-#lobbyPlayersContainer { display: grid; gap: 10px; margin: 14px 0; grid-template-columns: 1fr; }
-#lobbyPlayersContainer[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
-#lobbyPlayersContainer[data-count="3"] { grid-template-columns: repeat(3, 1fr); }
-#lobbyPlayersContainer[data-count="4"] { grid-template-columns: repeat(2, 1fr); }
-.lobby-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; min-width: 0;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-weight: 600; font-size: 13px; }
-#lobbyPlayersContainer[data-count="1"] .lobby-slot { flex-direction: row; justify-content: flex-start; padding: 10px 14px; gap: 12px; font-size: 14px; }
-.lobby-player-avatar-wrap { width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; overflow: hidden; border: 2px solid var(--line); }
-#lobbyPlayersContainer[data-count="1"] .lobby-player-avatar-wrap { width: 44px; height: 44px; }
-.lobby-player-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lobby-slot-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
-.lobby-slot-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crown-ico { width: 16px; height: 16px; flex-shrink: 0; fill: #e0a526; }
-#lobbyWaitHint { font-size: 12px; color: var(--text-muted); margin: -4px 0 12px; }
+.win-player-rank { color: var(--text-muted); font-weight: 700; }
+.win-player-name { color: var(--text); }
+.win-player-score { color: var(--text-muted); }
+.toast-item { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 10px 30px rgba(0,0,0,.4); font-weight: 500; }
+.toast-title { font-weight: 600; }
 </style>
 
 </head>
@@ -1433,9 +1338,6 @@ let roundConfirmed = false;
 // Цвет каждого игрока (рамка аватара и линия на карте)
 const ROLE_COLORS = { host: "#6366f1", p2: "#22c55e", p3: "#e0a526", p4: "#ec4899" };
 
-
-
-
 // Helper: returns CSS variable name for HP colour based on pct
 function getHpColorVar(pct, isDead) {
   if (isDead || pct <= 0) return "var(--hp-dead)";
@@ -1443,7 +1345,6 @@ function getHpColorVar(pct, isDead) {
   if (pct > 0.3) return "var(--hp-mid)";
   return "var(--hp-low)";
 }
-
 
 class CustomHTMLOverlay extends google.maps.OverlayView {
   constructor(latlng, element, map) {
@@ -1475,30 +1376,6 @@ class CustomHTMLOverlay extends google.maps.OverlayView {
   }
 }
 
-
-
-
-
-
-
-// Settings modal
-
-
-
-
-
-
-
-
-
-
-
-// Dark map toggle
-
-
-// Language buttons (stub — EN will be added later)
-
-
 // Patch theme toggle to respect dark map setting
 const mapTypeToggle = document.getElementById("mapTypeToggle");
 mapTypeToggle.addEventListener("click", () => {
@@ -1513,41 +1390,6 @@ mapTypeToggle.addEventListener("click", () => {
     mapTypeToggle.innerText = "Спутник";
   }
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Инициализируем при загрузке
-
-
-// Динамически заполняем citySelect всеми городами из объекта cities
-
-
-
-
-
-
-
-
-// Лидерборд — открыть карту выбора города
-
-
-
-
-
-
-
-
 
 function openLobbyUI() {
   document.getElementById("lobby").style.display = "flex";
@@ -1702,26 +1544,6 @@ function handleTimeOut() {
   processConfirmation();
 }
 
-
-
-
-
-
-
-
-
-
-
-// ================= СОЛО РЕЖИМ =================
-
-
-
-
-// ================= МУЛЬТИПЛЕЕР =================
-
-
-
-
 document.getElementById("lobbyStartBtn").addEventListener("click", async () => {
   if (myRole !== "host" || !roomId) return;
   
@@ -1871,7 +1693,6 @@ function listenToRoom() {
       if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < panoSecondsLeft) {
         panoSecondsLeft = data.syncPanoSecondsLeft;
       }
-
 
       if (currentLocalRound !== round && data.locations && data.locations[round - 1]) {
         currentLocalRound = round;
@@ -2105,12 +1926,6 @@ function setLobbyPlayerAvatar(role, avatarUrl) {
   // Рамки в лобби не показываем — только чистый аватар
 }
 
-// Update lobby slots visibility based on maxPlayers
-
-
-
-
-
 // ================= МАРКЕР ПРАВИЛЬНОГО МЕСТА =================
 function buildTargetMarkerElement() {
   const tc = "#ef4444";
@@ -2139,8 +1954,8 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
   const container = document.createElement("div");
   container.className = `custom-avatar-marker ${extraClass}`;
   const color = ROLE_COLORS[role] || ROLE_COLORS.host;
-  container.style.borderColor = color;
-  container.style.boxShadow = `0 0 0 2px ${color}55, 0 2px 8px rgba(0,0,0,0.5)`;
+  container.style.border = `3px solid ${color}`;
+  container.style.boxShadow = "0 2px 8px rgba(0,0,0,0.45)";
 
   const img = document.createElement("img");
   img.src = avatarUrl && avatarUrl.trim() !== "" ? avatarUrl : DEFAULT_AVATAR;
@@ -2158,28 +1973,6 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
 }
 
 function initMapContainersOnly() { streetService = new google.maps.StreetViewService(); }
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Раньше здесь был только геофильтр по кругу (расстояние от центра).
-// Теперь, если для города уже загружен настоящий полигон границ из OSM
-// (см. _getCityBoundary), используется точный point-in-polygon тест по
-// реальной форме города — это и не даёт точке улететь за город (как
-// бывало с кругом для компактных городов типа Чернигова), и не отсекает
-// настоящие, но удалённые от точечного центра районы (как западная
-// часть Токио). Если полигон ещё не загружен/не найден — используется
-// прежний круг как безопасный фолбэк, чтобы игра не блокировалась.
-
 
 // ── Проверка города панорамы по адресу (Geocoding API) ───────────────────
 // Вместо локальных полигонов границ (CITY_BOUNDARIES) точность определения
@@ -2200,64 +1993,6 @@ function initMapContainersOnly() { streetService = new google.maps.StreetViewSer
 // независимо от страны. Это не меняет язык самой карты/интерфейса — language=en
 // используется только для этого служебного запроса.
 
-// Типы компонентов адреса, которые надёжно соответствуют именно населённому
-// пункту (городу), а НЕ району/области вокруг него.
-//
-// ВАЖНО: administrative_area_level_2/3 — это район/область (например,
-// "Chernihivskyi District", "Chernihiv Oblast"), и их название очень часто
-// совпадает (или включает) название самого города, хотя сам район намного
-// больше и включает соседние сёла. Если сравнивать с этими уровнями, то
-// панорама из села в том же районе будет ошибочно засчитана как находящаяся
-// в городе — именно это вызывало промахи "не в городе, а в соседнем селе".
-// Поэтому сравниваем только с типами, которые Google присваивает именно
-// конкретному населённому пункту точки, а не вмещающему его району/области.
-//
-// "locality"/"postal_town" покрывают подавляющее большинство стран, но не
-// все: для части городов (часто — там, где нет официального полигона в
-// OSM/Nominatim, например новые в этой игре города вроде Сеула, Маската,
-// Кигали, Ханоя) Google присваивает имя города компоненту другого типа —
-// "sublocality_level_1" (крупный город как часть мегаполиса) либо, в
-// отдельных странах без отдельного уровня "город", самому нижнему
-// административному уровню "administrative_area_level_2"/"_level_3".
-// Без этих типов в списке проверка по адресу всегда возвращала false для
-// таких городов, и панорамы там бракавались (и игра проваливалась в более
-// грубый круговой фолбэк значительно чаще, чем для городов с "locality").
-// Добавляем их КАК ДОПОЛНИТЕЛЬНЫЙ, а не основной критерий — основной поиск
-// всё так же сначала проверяет "locality"/"postal_town" (см. порядок ниже),
-// и только если ни один компонент адреса не дал явного locality/postal_town,
-// используется more permissive набор типов для финальной попытки сравнения.
-
-
-
-
-// Достаём ключ Google Maps API из уже подключённого <script> тега —
-// чтобы не дублировать ключ в коде вручную.
-
-
-// Превращает идентификатор города вида "NewYork" / "SaintPetersburg" в
-// читаемое английское название "New York" / "Saint Petersburg" — так как
-// сами ID городов в этой игре уже являются английскими названиями в CamelCase.
-
-
-// Нормализация строки для нестрогого сравнения названий городов:
-// убираем диакритику, регистр и небуквенные символы.
-
-
-// Возвращает список «ожидаемых» названий выбранного города для сравнения
-// с адресными компонентами от Google. Английское название (из ID города) —
-// основное, т.к. ответ Geocoding API всегда запрашивается на английском
-// (language=en), плюс русское название как доп. подстраховка.
-
-
-// Сверяет одно нормализованное название из адреса с ожидаемыми названиями города.
-
-
-// Обратное геокодирование точки и проверка, что в её адресе встречается
-// название выбранного города. Возвращает Promise<boolean>.
-// При ошибке запроса (нет сети/лимит/нет API-ключа) — не блокируем игру и
-// считаем точку допустимой, полагаясь на предварительный радиус-фильтр.
-
-
 // ── Реальная форма города (OpenStreetMap/Nominatim) ───────────────────
 // Один и тот же полигон используется и для подсветки границ на карте,
 // и для генерации точек игры — это гарантирует, что точка раунда не
@@ -2265,74 +2000,6 @@ function initMapContainersOnly() { streetService = new google.maps.StreetViewSer
 // фиксированного радиуса) и что она равномерно распределена по всей
 // реальной форме города, включая вытянутые/неправильные районы
 // (например, западная часть Токио).
-
-// Point-in-polygon (ray casting) для одного кольца координат GeoJSON
-// (массив [lng, lat]). Возвращает true, если точка внутри кольца.
-
-
-// Проверка точки внутри одного полигона GeoJSON (с учётом дырок —
-// первое кольцо — внешний контур, остальные — вырезы).
-
-
-// Проверка точки внутри GeoJSON геометрии типа Polygon или MultiPolygon.
-
-
-// Bounding box GeoJSON геометрии — {minLat, maxLat, minLng, maxLng}.
-
-
-
-
-// Из списка кандидатов Nominatim выбираем тот, что реальнее всего
-// соответствует именно контуру населённого пункта (а не области/района/
-// агломерации/улицы):
-//  1) обязателен реальный полигон (Polygon/MultiPolygon), не точка;
-//  2) addresstype/type из Nominatim — самое надёжное поле для уровня
-//     иерархии (Manchester возвращается с addresstype="city", тогда как
-//     область/район — addresstype="state"/"county"/"state_district").
-//     Берём ТОЛЬКО кандидатов с городским addresstype и явно отбрасываем
-//     административные единицы регионального уровня — иначе (как было
-//     раньше) более крупная область выигрывает у города просто по площади.
-//  3) среди оставшихся — Nominatim уже сортирует по релевантности
-//     (importance), поэтому берём первый, а не "самый большой по площади".
-
-
-// Nominatim присваивает place_rank по уровню адм. иерархии: страна ~4,
-// область/штат/регион ~8-12, город/городской округ ~16, район города ~17-20.
-// Это куда надёжнее, чем addresstype — то поле иногда приходит undefined
-// для relation с class=boundary/type=administrative (целые области), и
-// тогда фильтр "не регион" по addresstype пропускал их по ошибке, потому
-// что undefined не входит в список региональных типов.
-
-
-
-// centerHint — известные нам координаты центра города (cityData.center).
-// КРИТИЧЕСКАЯ ЗАЩИТА: кандидат принимается только если этот центр
-// реально лежит внутри его геометрии. Это отсекает случаи, когда OSM
-// relation для области/района построен как "регион МИНУС сам город"
-// (так в реальности устроена, например, Київська область — Київ в неё
-// административно не входит, и в OSM область хранится как полигон с
-// дыркой ровно в форме города). Без этой проверки такой полигон мог
-// пройти все остальные фильтры и подсветить "всё вокруг города, кроме
-// самого города" — именно тот случай, который нужно исправить.
-
-
-
-
-
-
-// Выполняет один поисковый запрос к Nominatim и возвращает массив кандидатов
-// (или [] при ошибке/нет сети — не бросает исключение наружу).
-
-
-
-
-// Единая точка доступа к границе города — используется и подсветкой на
-// карте, и генерацией точек игры, чтобы оба места видели одну и ту же
-// реальную форму города. Запрос выполняется один раз на город и кэшируется.
-
-
-
-
 
 function initGoogleMaps(centerPosition) {
   window.map = new google.maps.Map(document.getElementById("map"),{
@@ -2410,8 +2077,6 @@ function updateCompass(heading) {
   const dirs = ["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"];
   label.textContent = dirs[Math.round(((heading % 360) + 360) % 360 / 45) % 8];
 }
-
-
 
 // ===== /КОМПАС =====
 
@@ -2559,48 +2224,8 @@ function closeSpectatorMode() {
 
 function removeLiveOppMarkerOnMyMap() { /* маркер соперника до ответа скрыт */ }
 
-
-
-
-
-// ── Полосовое распределение точек раунда (центр / середина / окраина) ──
-// Чтобы раунды не "залипали" в центре города, точка каждого раунда
-// сначала тянется к одному из трёх поясов удалённости от центра
-// (ближний/средний/дальний), причём один и тот же пояс не повторяется
-// два раунда подряд для одного и того же города — так за несколько
-// раундов гарантированно бывают и центральные, и окраинные точки.
-
-
-
-
-
-// Случайная точка в кольце [minFrac*radius, maxFrac*radius] от центра,
-// с равномерной плотностью по площади кольца (а не по радиусу).
-
-
-// Версия _randomPointInCityShape с привязкой к конкретному поясу удалённости:
-// если есть настоящий полигон города — ищем точку нужного пояса внутри него;
-// если за разумное число попыток не нашли — отдаём обычную равномерную точку
-// по всему полигону/кругу (чтобы поиск панорамы точно не застрял).
-
-
 // Анкоры для городов удалены — точка для раунда теперь генерируется
 // случайно в радиусе (gameRadius) от географического центра города.
-
-// ── Умная система генерации панорам ───────────────────────────────────
-// История последних панорам для антиповтора
-
-
-
-
-
-
-
-
-
-
-
-
 
 // ── Генерация точки игры ──────────────────────────────────────────────
 // Система якорей (CITY_ANCHORS, сетка покрытия, ручные точки) удалена.
@@ -2609,25 +2234,6 @@ function removeLiveOppMarkerOnMyMap() { /* маркер соперника до 
 // географического центра города (cityData.center). Чем больше город,
 // тем больше радиус поиска панорамы у Street View — радиус подгоняется
 // под конкретный город через его собственный gameRadius/radius.
-
-// Запрашивает у Street View реальную ближайшую панораму к точке candidate
-// и проверяет её адрес (для конкретных городов) — используется и в
-// основном цикле поиска, и в запасном варианте.
-
-
-// Запасной вариант после исчерпания maxAttempts: пробуем несколько
-// случайных точек в радиусе/полигоне города, затем — сам центр со
-// постепенно расширяющимся радиусом поиска панорамы, и только в крайнем
-// случае отдаём координаты центра без подтверждённой панорамы.
-
-
-// Случайная точка внутри настоящей формы города: если полигон границ
-// (geojson) загружен — берём случайную точку в его bounding box и
-// проверяем point-in-polygon (несколько попыток подряд, без сети — это
-// быстро); если за разумное число попыток не попали в полигон, либо
-// полигон не загружен/не найден — используем старый честный круг от
-// географического центра радиусом gameRadius/radius как надёжный фолбэк.
-
 
 // Хабы по всему миру, где есть покрытие Street View: случайная точка берётся в радиусе 700 км от хаба.
 const WORLD_HUBS = [
@@ -2668,9 +2274,6 @@ async function randomPanoramaPoint() {
     tryPoint();
   });
 }
-
-
-
 
 document.getElementById("confirmBtn").addEventListener("click", () => {
   if(roundConfirmed) return;
@@ -2884,8 +2487,6 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   }
 }
 
-
-
 // ---- Кастомный экран победы мультиплеера ----
 function showMultiWinScreen() {
   // Собираем данных всех игроков из Firebase (из текущего состояния комнаты)
@@ -2972,7 +2573,6 @@ document.getElementById("winBackBtn")?.addEventListener("click", async () => {
   openLobbyUI();
 });
 
-
 function clearGameLayout() {
   // Сброс кнопки подтверждения (для выбывших на след. раунд)
   // НЕ сбрасываем _isEliminated здесь — это делается только при возврате в лобби
@@ -3000,186 +2600,12 @@ function clearGameLayout() {
   if (mpStatus) mpStatus.style.display = "none";
 }
 
-
-
-
-
 // ================= СИСТЕМА СКИНОВ =================
-
-// Промокоды удалены
-
-
-
-
-
-// ── ПРОФИЛЬ В FIREBASE (скины, монеты, статистика) ──────────────────────────
-// Данные хранятся в Realtime DB: users/{uid}/profile
-// Локальный кеш обновляется сразу, Firebase — асинхронно.
- // локальный кеш профиля
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Безопасный ключ для цвета (Firebase не допускает # в ключах)
-
-
-// Check if a specific color is unlocked (shared between borders and lines)
-
-
-
-// =============== ГАЧА СИСТЕМА ===============
-// Используем тот же пул цветов что и палитра кастомизации
-
-
-
-
-
 
 // coinChance растёт по мере того как скины кончаются
 // Возможные выпадения монет: 10, 50, 100, 200, 300
 
-// Веса для монет (редкость): 10=50%, 50=28%, 100=14%, 200=6%, 300=2%
-
-
-
-
-
-
-// =============== ГАЧА 2: МИГАЮЩИЕ СКИНЫ ===============
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// =============== ГАЧА 3: ЦВЕТ МАРКЕРА ЦЕЛИ ===============
-// Используем тот же пул цветов что и гача 1, но ключ "targetColor_"
-
-
-
-
-
-// Гача 3 монеты (те же веса что гача 1)
-
-
-
-
-
-
-// =============== ГАЧА 4: ФЛАГИ СТРАН ===============
-// Список флагов = все страны из COUNTRIES
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// =============== ВКЛ. КАСТОМИЗАЦИИ: МАРКЕР ПРАВИЛЬНОГО ОТВЕТА ===============
-
-
-
-
-
-
-
-// Монеты гачи 4 (точно как у шайни-гачи: те же суммы и веса)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Возможные выпадения: 50, 100, 250, 500, 1000
-
-// Веса: 50=50%, 100=27%, 250=14%, 500=7%, 1000=2%
-
-
-
-
-
-
-
-
-
-
-// Применить рамку к элементу аватара
-
-
-// Цвет линии по скину — все скины линий отключены, используется единый цвет
-
-
-
-
-// Рендер превью скина
-// ===== МИНИ-КАРТА ПРЕВЬЮ СКИНОВ =====
-
-
-
-
-
-
-
-// Две фиксированные точки: игрок и "цель"
- // Париж
- // Лувр
-
-
-
-
-
-// Рендер сетки скинов
-
-
-// Обновить аватарку в хедере
-
-
-
-
-
-
-// Открыть/закрыть окно скинов
-
-
-
-// Проверка разблокировки по попаданиям/промахам — тосты удалены
-
 
 // ================= УВЕДОМЛЕНИЯ О РАЗБЛОКИРОВКЕ =================
 function showGameConfirm(title, subtitle, onConfirm) {
@@ -3237,131 +2663,6 @@ function showProfileToast(icon, title, subtitle, color) {
   const timer = setTimeout(hide, 4000);
   item.addEventListener("click", () => { clearTimeout(timer); hide(); });
 }
-
-
-
-// Секретная кнопка клоуна
-
-
-
-
-
-
-// Вкладки
-
-
-// Промокод
-
-
-// ================= НАСТРОЙКА И ИЗМЕНЕНИЕ ПРОФИЛЯ =================
-
-
-
-// 1. Отслеживание входа пользователя
-
-
-// 2. Открытие окна редактирования
-
-
-// Живое превью авы при вводе ссылки
-
-
-// 3. Закрытие окна
-
-
-
-
-// 4. Сохранение изменений
-
-
-// ================= МОНЕТКИ =================
-// coins хранятся в Firebase, значение инициализируется из localStorage как фоллбек
-// и перезаписывается после loadUserProfile().
-
-
-// Daily login bonus — привязан к Firebase профилю, запускается после loadUserProfile
-
-
-
-// Update on page load
-
-
-
-
-
-
-
-
-
-
-// Начисление монеток при подтверждении результата
-// Монетки только за: идеальное попадание (<=20м) = 50, попадание в радиус 1 (<=1км) = 50
-
-
-// ================= КВЕСТЫ =================
- // обновление в 12:00
-
-
-// Пул ежедневных квестов. У каждого шаблона есть варианты сложности (target меняется),
-// итоговая награда подбирается алгоритмом так, чтобы сумма 4 квестов была 250-350 монет.
-
-
-// Пул недельных квестов. Сложность влияет на размер цели и на итоговую награду (1500-3500).
-
-
-
-
-
-
-
-
-
-// Простой детерминированный PRNG на основе строкового сида (чтобы у всех в один день/неделю были одни квесты)
-
-
-
-
-// Генерирует набор квестов на период, балансируя суммарную награду в заданном диапазоне
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Добавляет прогресс по указанному типу метрики к активным квестам (дневным и недельным)
-
-
-
-
-// Помечает все текущие выполненные квесты как просмотренные (вызывается при открытии окна квестов)
-
-
-
-
-
-
-
-
-
-// Проверяем сброс квестов каждую минуту — если вкладка открыта через 14:00, квесты обновятся автоматически
-
-
-
-
-
-
-
-
-
-
 
 // ================= HUD =================
 function updateHUD() {
@@ -3450,13 +2751,6 @@ function updateOpponentHudPills(roomData, allRoles) {
     roundEl.insertAdjacentElement("afterend", pill);
   }
 }
-
-// Обновить только skull/dead-статус конкретного игрока в HUD (не перерисовывая всё)
-
-
-// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ МУЛЬТИПЛЕЕРА =====
-// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ СОЛО =====
-
 
 function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
   const table = document.getElementById("mpResultsTable");
@@ -3577,10 +2871,6 @@ function updateSpectateWidget(allRolesInGame, roomData) {
   }
 }
 
-// Map expand helpers
-
-
-
 // Hovering the UI panel also expands the map
 (() => {
   const ui = document.getElementById("ui");
@@ -3617,158 +2907,9 @@ let _mapHoverShrinkTimer = null;
   });
 })();
 
-// ================= АНИМАЦИЯ ЛИНИЙ =================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // ================= ОТРИСОВКА МАРКЕРОВ И ЛИНИЙ НА КАРТЕ =================
 
-// ---- Segmented fade-glow line ----
-// Splits the path into SEGS segments; each segment gets an opacity based
-// on a gaussian centered at the midpoint — bright in the middle, transparent at ends.
-// Three layers per segment: core / mid-glow / outer-glow, all pulsing.
-
-
-
-
-
-
-
-// ─── Хелперы для цветовых интерполяций (общие для всех аним линий) ───────────
-
-
-
-// Период каждого скина (мс) — точно как duration в anim-строке BLINK_SKINS
-
-
-// Пары тёмный/светлый цвет — точно из @keyframes рамок
-
-
-// pulse [0..1] на основе реального времени — единая фаза для рамки и линии
-
-
-// ── Реестр JS-анимаций рамок (чтобы останавливать их при смене скина) ─────────
-
-
-
-// box-shadow строки для каждого скина — dark и light, как в @keyframes
-
-
-// Интерполяция двух box-shadow строк: px-числа и hex-цвета интерполируются раздельно
-
-
-// Анимировать рамку blink-скина через JS — синхронно с линией.
-// Интервал хранится на самом элементе (el._blinkBorderInterval),
-// поэтому каждый элемент независим и не мешает другим.
-
-
-// Анимация мигающей линии (шайни-скин)
-
-
-
-
-// ============================================================
-// CITY PICKER — карта мира на OpenLayers + TopoJSON
-// ============================================================
-
-
-
-
-
-
-// Границы регионов для зума (minLon minLat maxLon maxLat)
-
-
-// ---- OPEN / CLOSE ----
-
-
-
-
-
-// Bind buttons after DOM ready
-
-
 // ---- MAP INIT (OpenLayers) ----
-
-// OL instance references
-
-
-
-
-
-
-
-
-
-
-
-// Numeric ISO → alpha3 mapping (world-atlas uses numeric codes)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ========== ЭКРАН КОНЦА СОЛО-ИГРЫ ==========
-
-
-// ========== ПУЗЫРИ ИГРОКОВ В HUD (мультиплеер) ==========
-
-
-// ★ Экспорт всех функций в глобальный window (type="module" изолирует их иначе)
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ================= ИНТЕГРАЦИЯ С MUTE =================
-// Mute просит выйти из комнаты перед закрытием окна игры и может сразу создать комнату / зайти по коду
-// (ссылка вида geo.html?mode=create или ?mode=join&code=1234).
-
-
-
 
 // ================= КОМНАТА: СОЗДАНИЕ И ВХОД =================
 function newPlayerData() {
