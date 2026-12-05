@@ -137,3 +137,8 @@ export async function getMapsKey() {
 export async function inviteUser(username) {
   return await need().request('game:inviteUser', { username });
 }
+
+// Хост вышел, а игра продолжилась: новый хост регистрирует себя как хоста приглашений
+export async function becomeHostSession(code) {
+  return await need().request('game:becomeHost', { code });
+}

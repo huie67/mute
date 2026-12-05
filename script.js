@@ -12241,7 +12241,6 @@ async function syncMyGifsFromServer() {
     .game-invite-title{font-size:15px;font-weight:700;line-height:1.25;color:var(--text,#f3f4f6)}
     .game-invite-sub{margin-top:2px;font-size:13px;line-height:1.35;color:var(--text-muted,#9ca3af)}
     .game-invite-sub b{color:var(--text,#f3f4f6);font-weight:600}
-    .game-invite-mode{align-self:flex-start;font-size:12px;font-weight:600;color:var(--text-muted,#9ca3af);background:var(--bg-input,#101217);border:1px solid var(--border,#232733);border-radius:999px;padding:5px 12px}
     .game-invite-btns{display:flex;gap:8px}
     .game-invite-btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
     .game-invite-btns button:active{transform:scale(.97)}
@@ -12419,7 +12418,7 @@ async function syncMyGifsFromServer() {
         const el = document.querySelector(`.game-invite[data-session="${sessionId}"]`);
         if (el) el.remove();
     }
-    socket.on('game:invite', ({ sessionId, code, from } = {}) => {
+    socket.on('game:invite', ({ sessionId, code, from, fromUsername } = {}) => {
         if (!sessionId || !code) return;
         if (gameOverlay) { socket.emit('game:invite:respond', { sessionId, accepted: false }); return; }
         removeInvite(sessionId);
@@ -12439,12 +12438,11 @@ async function syncMyGifsFromServer() {
         sub.className = 'game-invite-sub';
         const nameEl = document.createElement('b');
         nameEl.textContent = from || 'Участник';
+        // цвет ника — тот же, что у этого игрока в игре и в чате
+        nameEl.style.color = getUserColor(fromUsername || from);
         sub.append(nameEl, ' зовёт вас сыграть');
         textWrap.append(title, sub);
         head.append(icon, textWrap);
-        const mode = document.createElement('div');
-        mode.className = 'game-invite-mode';
-        mode.textContent = 'Весь мир · режим ХП';
         const btns = document.createElement('div');
         btns.className = 'game-invite-btns';
         const yes = document.createElement('button'); yes.className = 'gi-yes'; yes.textContent = 'Принять';
@@ -12457,16 +12455,13 @@ async function syncMyGifsFromServer() {
         };
         no.onclick = () => { card.remove(); socket.emit('game:invite:respond', { sessionId, accepted: false }); };
         btns.append(yes, no);
-        card.append(head, mode, btns);
+        card.append(head, btns);
         invitesBox().appendChild(card);
         try { playNotifySound && playNotifySound('mention'); } catch (e) {}
         setTimeout(() => card.remove(), 5 * 60 * 1000);
     });
     socket.on('game:invite:cancel', ({ sessionId, reason } = {}) => {
         removeInvite(sessionId);
-        if (gameOverlay && !gameOverlay.isHost && gameOverlay.sessionId === sessionId) {
-            showToast(reason || 'Игра закрыта');
-        }
     });
     socket.on('game:invite:result', ({ username, accepted } = {}) => {
         showToast(accepted ? `${username} принял приглашение` : `${username} отклонил приглашение`);

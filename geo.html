@@ -1472,7 +1472,7 @@ const cities = { World: { center: { lat: 25, lng: 10 } } };
 <script type="module">
 // Игра работает внутри Mute: вход, данные и ключ карт приходят через мост window.parent.muteGameBridge.
 import { initializeApp, getAuth, onAuthStateChanged,
-         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey, inviteUser } from "./mute-backend.js";
+         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey, inviteUser, becomeHostSession } from "./mute-backend.js";
 
 const app = initializeApp({});
 const auth = getAuth(app);
@@ -1949,9 +1949,14 @@ function listenToRoom() {
       return; 
     }
     
-    if (data.status === "playing" && !data.host) { 
-      handleOpponentLeft(data); 
-      return; 
+    // Хост пропал (закрыл вкладку, обрыв): хост переходит к следующему игроку, игра продолжается
+    if (!data.host) {
+      const heir = NON_HOST_ROLES.find(r => data[r] && data[r].name);
+      if (!heir) { if (myRole !== "host") handleOpponentLeft(null); return; }
+      if (myRole === heir) {
+        try { await update(ref(rtdb, `rooms/${roomId}`), { host: data[heir], [heir]: null }); } catch (e) { console.error(e); }
+      }
+      return; // дождёмся обновлённой комнаты
     }
 
     // === Синхронизируем настройки для ВСЕХ участников из Firebase ===
@@ -1983,6 +1988,12 @@ function listenToRoom() {
 
     round = data.currentRound;
     syncRoleColors(data);
+
+    // Мне передали хоста: беру на себя обязанности хоста
+    if (data.host && user && data.host.uid === user.uid && myRole !== "host") {
+      myRole = "host";
+      onBecameHost(data);
+    }
     
     // === ЛОББИ: обновляем слоты всех игроков ===
 
@@ -2030,18 +2041,26 @@ function listenToRoom() {
       }
     }
     
-    // Уведомление, когда кто-то вышел
+    // Уведомление, когда кто-то вышел, и о смене хоста
     {
       const roster = {};
-      ALL_ROLES.forEach(r => { if (data[r] && data[r].name) roster[r] = data[r].name; });
+      ALL_ROLES.forEach(r => { const p = data[r]; if (p && p.name) roster[p.uid || r] = p.name; });
       if (window._prevRoster) {
-        for (const r of NON_HOST_ROLES) {
-          if (window._prevRoster[r] && !roster[r] && r !== myRole) {
-            showProfileToast("", `${window._prevRoster[r]} вышел`, "Покинул игру", "#e67e22");
+        for (const k of Object.keys(window._prevRoster)) {
+          if (!roster[k] && (!user || k !== user.uid)) {
+            showProfileToast("", `${window._prevRoster[k]} вышел`, "Покинул игру", "#e67e22");
           }
         }
       }
       window._prevRoster = roster;
+
+      const hostUid = data.host && data.host.uid;
+      if (window._prevHostUid && hostUid && hostUid !== window._prevHostUid) {
+        // карточка хоста принадлежит уже другому игроку — пересоздаём, чтобы не было ложной анимации урона
+        document.querySelectorAll('.hp-card[data-role="host"]').forEach(el => el.remove());
+        showProfileToast("", user && hostUid === user.uid ? "Вы теперь хост" : `Новый хост: ${data.host.name}`, "Игра продолжается", "#6366f1");
+      }
+      if (hostUid) window._prevHostUid = hostUid;
     }
 
     updateLobbyGrid(data);
@@ -2206,6 +2225,51 @@ function listenToRoom() {
   });
 }
 
+// ================= ПЕРЕДАЧА ХОСТА =================
+function onBecameHost(data) {
+  const invBox = document.getElementById("lobbyInviteBox");
+  if (invBox) invBox.style.display = "flex";
+  ["lobbyRoundTimerSelect", "lobbyPanoTimerSelect", "lobbyMoveLimitSelect"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.disabled = false;
+  });
+  // чтобы новый хост мог приглашать игроков
+  try { becomeHostSession(roomId).catch(() => {}); } catch (e) {}
+  // Если хост ушёл между раундами — сам перевожу игру на следующий раунд вовремя
+  if (data.status === "playing" && round > 0 && resultsDisplayedForRound === round) {
+    const wait = Math.max(800, 7000 - (Date.now() - (window._resultShownAt || 0)));
+    hostAdvanceFromDb(wait, round);
+  }
+}
+
+// Хост-обязанность «следующий раунд / конец игры» по актуальным данным комнаты
+function hostAdvanceFromDb(delay, forRound) {
+  setTimeout(async () => {
+    if (ignoreDisconnect || myRole !== "host" || !roomId) return;
+    try {
+      const snap = await get(ref(rtdb, `rooms/${roomId}`));
+      if (!snap.exists()) return;
+      const d = snap.val();
+      if (d.status !== "playing" || parseInt(d.currentRound) !== forRound) return; // уже перешли дальше
+      const roles = ALL_ROLES.filter(r => d[r] && d[r].name);
+      if (roles.length < 2) return; // конец игры при одном игроке обрабатывается отдельно
+      const isDead = r => d[r].score !== undefined && d[r].score <= 0;
+      if (roles.filter(isDead).length >= roles.length - 1) {
+        await update(ref(rtdb, `rooms/${roomId}`), { status: "finished_lobby" });
+        return;
+      }
+      const upd = { currentRound: forRound + 1, syncSecondsLeft: configRoundTime, syncPanoSecondsLeft: configPanoTime };
+      for (const r of roles) {
+        const dead = isDead(r);
+        upd[`${r}/roundConfirmed`] = dead;
+        upd[`${r}/guess`] = dead ? { lat: 0, lng: 0, eliminated: true } : null;
+        upd[`${r}/rawDistance`] = 99999999;
+        upd[`${r}/eliminated`] = dead;
+      }
+      await update(ref(rtdb, `rooms/${roomId}`), upd);
+    } catch (e) { console.error(e); }
+  }, delay);
+}
+
 // ================= ИСПРАВЛЕННАЯ СИНХРОНИЗАЦИЯ ВЫХОДОВ И ОБНОВЛЕНИЕ ПАНОРАМ =================
 async function handleOpponentLeft(roomData = null) {
   stopTimer();
@@ -2216,7 +2280,20 @@ async function handleOpponentLeft(roomData = null) {
     
     if (roomId) {
       if (myRole === "host") {
-        try { await remove(ref(rtdb, `rooms/${roomId}`)); } catch(e) { console.error(e); }
+        try {
+          const snap = await get(ref(rtdb, `rooms/${roomId}`));
+          const d = snap.exists() ? snap.val() : null;
+          const heir = d && NON_HOST_ROLES.find(r => d[r] && d[r].name);
+          if (heir) {
+            // Хост передаётся следующему игроку, игра продолжается
+            const upd = { host: d[heir], [heir]: null };
+            const othersLeft = NON_HOST_ROLES.some(r => r !== heir && d[r] && d[r].name);
+            if (d.status !== "playing" && !othersLeft) upd.status = "waiting";
+            await update(ref(rtdb, `rooms/${roomId}`), upd);
+          } else {
+            await remove(ref(rtdb, `rooms/${roomId}`));
+          }
+        } catch(e) { console.error(e); }
       } else {
         try {
           const snap = await get(ref(rtdb, `rooms/${roomId}`));
@@ -3041,6 +3118,7 @@ async function processConfirmation() {
 
 function showMultiplayerResults(myData, roomData, allRolesInGame) {
   resultsDisplayedForRound = round;
+  window._resultShownAt = Date.now();
   roundConfirmed = true;
   document.querySelector('.results-box')?.classList.add('answered');
   document.getElementById("panoBlind").style.display = "none";
@@ -3152,15 +3230,20 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   if (deadCount >= allRolesInGame.length - 1) earlyEnd = true;
 
   // Если я выбыл — становлюсь наблюдателем
+  // «Вы выбыли» показываем только после того, как до меня долетит урон
   if (newScores[myRole] <= 0 && !window._isEliminated) {
-    window._isEliminated = true;
-    document.getElementById("confirmBtn").style.opacity = "0.4";
-    document.getElementById("confirmBtn").disabled = true;
-    document.getElementById("confirmBtn").title = "Вы выбыли";
-    const nextAlive = allRolesInGame.find(r => r !== myRole && newScores[r] > 0);
-    if (nextAlive && roomData[nextAlive]) {
-      setTimeout(() => { initSpectatorMode({ ...roomData[nextAlive], _role: nextAlive }, allRolesInGame, roomData); window._spectatingRole = nextAlive; }, 500);
-    }
+    const _elimDelay = Math.min(hitLandDelay(myRole), 6000);
+    setTimeout(() => {
+      if (window._isEliminated || ignoreDisconnect || !roomId) return;
+      window._isEliminated = true;
+      document.getElementById("confirmBtn").style.opacity = "0.4";
+      document.getElementById("confirmBtn").disabled = true;
+      document.getElementById("confirmBtn").title = "Вы выбыли";
+      const nextAlive = allRolesInGame.find(r => r !== myRole && newScores[r] > 0);
+      if (nextAlive && roomData[nextAlive]) {
+        setTimeout(() => { initSpectatorMode({ ...roomData[nextAlive], _role: nextAlive }, allRolesInGame, roomData); window._spectatingRole = nextAlive; }, 500);
+      }
+    }, _elimDelay);
   }
 
   updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap);
@@ -3890,7 +3973,14 @@ function animateHpLoss(card, from, to, pct, delay) {
 }
 
 // Уведомления в конце раунда: урон × множитель, затем цифра «летит» в HP-карточку жертвы
+// Сколько мс осталось, пока урон по игроку «долетит» до его HP-карточки (0 — уже долетел или урона не было)
+function hitLandDelay(role) {
+  const t = window._hitLandAt && window._hitLandAt[role];
+  return t ? Math.max(0, t - Date.now()) : 0;
+}
+
 function showDamageNotifications(res, roles, roomData) {
+  window._hitLandAt = {};
   let feed = document.getElementById("dmgFeed");
   if (!feed) {
     feed = document.createElement("div");
@@ -3964,6 +4054,7 @@ function showDamageNotifications(res, roles, roomData) {
     } else {
       flyAt = t0 + 1300;
     }
+    window._hitLandAt[r] = Date.now() + flyAt + 700 + 900; // полёт цифры + анимация потери HP
     setTimeout(() => flyDamage(numEl, r, el), flyAt);
   });
 }
@@ -4015,15 +4106,20 @@ function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
 
   const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
   const defaultScore = currentMode === "hp" ? 5000 : 0;
+  let _maxLand = 0;
 
   for (const role of allRolesInGame) {
     const pd = roomData[role];
     if (!pd || !pd.name) continue;
     const isMe = role === myRole;
-    const score = newScores && newScores[role] !== undefined ? newScores[role] : (pd.score !== undefined ? pd.score : defaultScore);
+    const finalScore = newScores && newScores[role] !== undefined ? newScores[role] : (pd.score !== undefined ? pd.score : defaultScore);
+    const dmg = dmgMap ? dmgMap[role] : null;
+    // пока урон «летит» к игроку — показываем HP до удара, чтобы «выбыл» не появлялся раньше урона
+    const landIn = currentMode === "hp" ? hitLandDelay(role) : 0;
+    if (landIn > _maxLand) _maxLand = landIn;
+    const score = landIn > 0 ? finalScore + (dmg || 0) : finalScore;
     const isDead = currentMode === "hp" && score <= 0;
     const dist = pd.lastDistance !== undefined ? pd.lastDistance : "—";
-    const dmg = dmgMap ? dmgMap[role] : null;
     const avatar = pd.avatar || defaultAvatar;
 
     let hpText, hpColor;
@@ -4067,6 +4163,16 @@ function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
       <td class="col-time">${timeText}</td>
     `;
     tbody.appendChild(tr);
+  }
+
+  // Когда урон долетит — перерисовываем таблицу уже с «выбыл»
+  clearTimeout(window._mpTableRefresh);
+  if (_maxLand > 0) {
+    const _r0 = round;
+    window._mpTableRefresh = setTimeout(() => {
+      if (round !== _r0 || resultsDisplayedForRound !== _r0) return;
+      updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap);
+    }, _maxLand + 40);
   }
 }
 
@@ -4315,7 +4421,7 @@ function failAndClose(text) {
 
 async function createRoom() {
   roomId = Math.floor(1000 + Math.random() * 9000).toString();
-  myRole = "host"; isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null;
+  myRole = "host"; isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null; window._prevHostUid = null;
   round = 0; totalScore = 5000; lastGuestUid = null;
   resultsDisplayedForRound = 0;
   currentLocalRound = 0;
@@ -4351,7 +4457,7 @@ async function createRoom() {
 
 async function joinRoom(code) {
   roomId = code;
-  isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null;
+  isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null; window._prevHostUid = null;
   round = 0; lastGuestUid = null;
   resultsDisplayedForRound = 0;
   currentLocalRound = 0;

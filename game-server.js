@@ -203,6 +203,18 @@ function attachSocket(io, socket, ctx) {
                 }
                 return reply({ ok: true, username: targets[0].u });
             }
+            // Хост вышел, но игра продолжается: игрок, которому передан хост, становится хостом приглашений
+            if (type === 'game:becomeHost') {
+                const code = String(payload.code || '');
+                if (!/^\d{4}$/.test(code)) return reply({ error: 'bad_code' });
+                const hostUid = getAt(['rooms', code, 'host', 'uid']);
+                if (!hostUid || hostUid !== uid()) return reply({ error: 'not_host' });
+                for (const s of [...sessions.values()]) if (s.code === code) cancelSession(io, s, '');
+                const id = 'g' + Date.now().toString(36) + (++sessionCounter);
+                sessions.set(id, { id, host: username(), hostSocketId: socket.id, voiceRoom: null, code, invitees: [] });
+                setTimeout(() => sessions.delete(id), 3 * 60 * 60 * 1000).unref?.();
+                return reply({ ok: true });
+            }
             // Ключ Google Maps хранится только на сервере и выдаётся вошедшему пользователю
             if (type === 'game:mapsKey') return reply({ key: process.env.GOOGLE_MAPS_KEY || '' });
 
@@ -268,7 +280,17 @@ function attachSocket(io, socket, ctx) {
                 for (const role of Object.keys(room)) {
                     const p = room[role];
                     if (!p || typeof p !== 'object' || p.uid !== myUid) continue;
-                    if (role === 'host') { setAt(['rooms', code], null); notifyRtdb([['rooms', code]]); }
+                    if (role === 'host') {
+                        // Хост пропал: если в комнате остались игроки — хост передаётся следующему, игра продолжается
+                        const heir = Object.keys(room).find((r) => r !== 'host' && room[r] && typeof room[r] === 'object' && room[r].name);
+                        if (heir) {
+                            const heirData = room[heir];
+                            setAt(['rooms', code, 'host'], heirData);
+                            setAt(['rooms', code, heir], null);
+                            notifyRtdb([['rooms', code]]);
+                        } else { setAt(['rooms', code], null); notifyRtdb([['rooms', code]]); }
+                        break;
+                    }
                     else { setAt(['rooms', code, role], null); notifyRtdb([['rooms', code, role]]); }
                 }
             }
