@@ -1360,7 +1360,7 @@ button:active:not(:disabled) { transform: scale(.98); }
     </div>
     
     <button id="lobbyStartBtn" class="btn-wide">Запустить игру</button>
-    <button id="lobbyLeaveBtn" class="btn-wide">Покинуть комнату</button>
+    <button id="lobbyLeaveBtn" class="btn-wide">Выйти из игры</button>
   </div>
 </div>
 
@@ -2298,7 +2298,7 @@ function backToMenuUI() {
 }
 
 document.getElementById("lobbyLeaveBtn").addEventListener("click", () => {
-  showGameConfirm("Покинуть комнату?", "Вы выйдете из лобби", async () => {
+  showGameConfirm("Выйти из игры?", "Вы выйдете из лобби", async () => {
     await notifyAbandon();
   });
 });
@@ -4063,40 +4063,33 @@ function updateSpectateWidget(allRolesInGame, roomData) {
 
 
 
-// Hovering the UI panel also expands the map
+// Карта увеличивается при наведении на неё или на панель UI и держит большой размер ещё 0.7 с после ухода курсора
+const MAP_HOLD_MS = 700;
+let _mapShrinkTimer = null;
 (() => {
   const ui = document.getElementById("ui");
   const mapWrap = document.getElementById("map-container");
-  if (ui && mapWrap) {
-    ui.addEventListener("mouseenter", () => {
-      mapWrap.classList.add("ui-hovered");
-      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
-    });
-    ui.addEventListener("mouseleave", () => {
-      mapWrap.classList.remove("ui-hovered");
-      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
-    });
-  }
-})();
-
-// Наведение на мини-карту: увеличивается сразу, а уменьшается только через 1.5 секунды после ухода курсора
-let _mapHoverShrinkTimer = null;
-(() => {
-  const mapWrap = document.getElementById("map-container");
   if (!mapWrap) return;
-  mapWrap.addEventListener("mouseenter", () => {
-    if (_mapHoverShrinkTimer) { clearTimeout(_mapHoverShrinkTimer); _mapHoverShrinkTimer = null; }
-    mapWrap.classList.add("hover-expand");
-    setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
-  });
-  mapWrap.addEventListener("mouseleave", () => {
-    if (_mapHoverShrinkTimer) clearTimeout(_mapHoverShrinkTimer);
-    _mapHoverShrinkTimer = setTimeout(() => {
-      mapWrap.classList.remove("hover-expand");
-      _mapHoverShrinkTimer = null;
-      setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
-    }, 1500);
-  });
+  const resizeMap = () => setTimeout(() => { if (window.map) google.maps.event.trigger(window.map, "resize"); }, 310);
+  const expand = (cls) => {
+    if (_mapShrinkTimer) { clearTimeout(_mapShrinkTimer); _mapShrinkTimer = null; }
+    mapWrap.classList.add(cls);
+    resizeMap();
+  };
+  const scheduleShrink = () => {
+    if (_mapShrinkTimer) clearTimeout(_mapShrinkTimer);
+    _mapShrinkTimer = setTimeout(() => {
+      _mapShrinkTimer = null;
+      mapWrap.classList.remove("hover-expand", "ui-hovered");
+      resizeMap();
+    }, MAP_HOLD_MS);
+  };
+  mapWrap.addEventListener("mouseenter", () => expand("hover-expand"));
+  mapWrap.addEventListener("mouseleave", scheduleShrink);
+  if (ui) {
+    ui.addEventListener("mouseenter", () => expand("ui-hovered"));
+    ui.addEventListener("mouseleave", scheduleShrink);
+  }
 })();
 
 // ================= АНИМАЦИЯ ЛИНИЙ =================
