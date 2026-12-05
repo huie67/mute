@@ -37,7 +37,7 @@ const authPromise = (async () => {
     const b = need();
     const me = await b.request('game:whoami', {});
     const p = b.profile();
-    authObj.currentUser = { uid: me.uid, displayName: p.displayName || me.username, photoURL: p.photoURL || '', email: null };
+    authObj.currentUser = { uid: me.uid, username: me.username, displayName: p.displayName || me.username, photoURL: p.photoURL || '', email: null };
   } catch (e) {
     console.error('[Mute] не удалось войти в игру:', e);
     authObj.currentUser = null;

@@ -1177,6 +1177,77 @@ button:active:not(:disabled) { transform: scale(.98); }
   #lobbyPlayersContainer[data-count="3"] .lobby-player-row { padding: 14px 6px; font-size: 12px; }
   #lobbyPlayersContainer[data-count="3"] .lobby-player-avatar-wrap { width: 48px; height: 48px; }
 }
+
+/* ---- Обновлённый дизайн игры ---- */
+.hud-pill { border-radius: 12px; padding: 7px 14px; font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+#hpPanel { position: absolute; top: 62px; left: 16px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 50; }
+.hp-card {
+  position: relative; display: flex; align-items: center; gap: 9px; width: 220px; padding: 7px 12px 7px 7px;
+  background: var(--game-hud-bg); border: 1px solid var(--game-hud-border); border-radius: 14px;
+  box-shadow: var(--game-hud-shadow); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  color: var(--game-hud-text); transition: opacity .3s, filter .3s;
+}
+.hp-card.me { border-color: color-mix(in srgb, var(--nick) 70%, transparent); }
+.hp-card-avatar { position: relative; width: 32px; height: 32px; flex-shrink: 0; }
+.hp-card-avatar .hp-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--nick); box-sizing: border-box; }
+.hp-skull { position: absolute; right: -4px; top: -4px; width: 15px; height: 15px; border-radius: 50%; background: #c0392b; color: #fff; font-size: 9px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+.hp-card.dead { opacity: .55; filter: grayscale(.85); }
+.hp-card.dead .hp-skull { display: flex; }
+.hp-card-body { flex: 1; min-width: 0; }
+.hp-card-top { display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 700; line-height: 1.1; margin-bottom: 5px; }
+.hp-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-card-mult { font-size: 10px; font-weight: 700; opacity: .8; }
+.hp-card-num { font-size: 12px; font-variant-numeric: tabular-nums; }
+.hp-bar { position: relative; height: 9px; border-radius: 99px; background: rgba(127,127,127,.3); overflow: hidden; }
+.hp-bar-chip, .hp-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+.hp-bar-chip { width: 100%; background: #ff5a4d; }
+.hp-bar-fill { width: 100%; background-color: var(--hp-high); }
+.hp-bar-fill::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 65%); }
+.hp-card.hit { animation: hpShake .5s; }
+.hp-card.hit::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255,60,60,.3); animation: hpFlash .7s forwards; pointer-events: none; }
+@keyframes hpShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+@keyframes hpFlash { from { opacity: 1; } to { opacity: 0; } }
+.hp-float { position: absolute; right: 12px; top: -6px; color: #ff5a4d; font-weight: 800; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.65); pointer-events: none; animation: hpFloat 1.3s ease-out forwards; }
+@keyframes hpFloat { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.2); } 100% { opacity: 0; transform: translateY(-26px) scale(1); } }
+#hpPanel.compact { gap: 4px; }
+#hpPanel.compact .hp-card { width: 190px; padding: 4px 10px 4px 5px; gap: 7px; }
+#hpPanel.compact .hp-card-avatar, #hpPanel.compact .hp-card-avatar .hp-avatar { width: 26px; height: 26px; }
+#hpPanel.compact .hp-card-top { margin-bottom: 3px; font-size: 11px; }
+#hpPanel.compact .hp-bar { height: 7px; }
+
+/* Метки игроков на карте: дистанция под ником */
+.marker-label-name { max-width: 130px; padding: 2px 7px; border-radius: 8px; }
+.marker-label-name > div { overflow: hidden; text-overflow: ellipsis; }
+.marker-dist { color: #fff; font-size: 12px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+/* Уведомления об уроне */
+#dmgFeed { position: fixed; top: 74px; right: 16px; z-index: 100000; display: flex; flex-direction: column; gap: 10px; pointer-events: none; align-items: flex-end; }
+.dmg-toast {
+  display: flex; align-items: center; gap: 12px; min-width: 230px; max-width: 320px; padding: 10px 16px 10px 10px;
+  background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-left: 5px solid var(--nick);
+  border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  transform: translateX(120%) scale(.9); opacity: 0;
+  transition: transform .55s cubic-bezier(.2,1.3,.4,1), opacity .35s;
+}
+.dmg-toast.in { transform: translateX(0) scale(1); opacity: 1; }
+.dmg-toast.out { transform: translateX(120%) scale(.95); opacity: 0; transition: transform .45s ease-in, opacity .4s; }
+.dmg-toast img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--nick); flex-shrink: 0; box-sizing: border-box; }
+.dmg-toast-body { min-width: 0; }
+.dmg-toast-name { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmg-toast-main { font-size: 20px; font-weight: 800; color: #ff5a4d; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dmg-toast.none .dmg-toast-main { font-size: 14px; color: var(--text-muted); font-weight: 600; }
+.dmg-toast-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+/* Лобби до 10 игроков */
+#lobbyPlayersContainer[data-count="5"], #lobbyPlayersContainer[data-count="6"], #lobbyPlayersContainer[data-count="9"] { grid-template-columns: repeat(3, 1fr); }
+#lobbyPlayersContainer[data-count="7"], #lobbyPlayersContainer[data-count="8"] { grid-template-columns: repeat(4, 1fr); }
+#lobbyPlayersContainer[data-count="10"] { grid-template-columns: repeat(5, 1fr); }
+#lobbyPlayersContainer:not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) .lobby-player-row { min-height: 112px; padding: 12px 6px; font-size: 13px; }
+#lobbyPlayersContainer:not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) .lobby-player-avatar-wrap { width: 48px; height: 48px; }
+@media (max-width: 600px) {
+  #lobbyPlayersContainer[data-count="7"], #lobbyPlayersContainer[data-count="8"], #lobbyPlayersContainer[data-count="10"] { grid-template-columns: repeat(3, 1fr); }
+}
+#winPlayersList { max-height: 52vh; overflow-y: auto; }
 </style>
 
 </head>
@@ -1258,18 +1329,6 @@ button:active:not(:disabled) { transform: scale(.98); }
         <div class="lobby-player-avatar-wrap" id="lobbyAvatar_host"><img id="lobbyAvatarImg_host" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
         <div class="lobby-name-line"><svg class="host-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 7.5l4.6 4.1L12 4.5l4.4 7.1L21 7.5 19.2 19H4.8L3 7.5zm2.2 13.2h13.6v1.6H5.2v-1.6z"/></svg><span id="lobbyName_host">Хост: Инициализация...</span></div>
       </div>
-      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p2">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p2" style="display:none;"><img id="lobbyAvatarImg_p2" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-name-line"><span id="lobbyName_p2">Ожидание игрока...</span></div>
-      </div>
-      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p3" style="display:none;">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p3" style="display:none;"><img id="lobbyAvatarImg_p3" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-name-line"><span id="lobbyName_p3">Ожидание игрока...</span></div>
-      </div>
-      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p4" style="display:none;">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p4" style="display:none;"><img id="lobbyAvatarImg_p4" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-name-line"><span id="lobbyName_p4">Ожидание игрока...</span></div>
-      </div>
     </div>
     
     <button id="lobbyStartBtn" class="btn-wide">Запустить игру</button>
@@ -1320,6 +1379,7 @@ button:active:not(:disabled) { transform: scale(.98); }
         <div id="hudOpponentsWrap" style="display:none;gap:5px;align-items:center;"></div>
         <div class="hud-pill" id="hudRoom" style="display:none; color:#ffcc88;">Комната: ---</div>
       </div>
+      <div id="hpPanel"></div>
       <div class="hud-right">
         <div class="hud-pill" id="hudPanoTimer" style="display:none;">--</div>
         <div class="hud-pill" id="hudTimer" style="display:none;">--</div>
@@ -1363,7 +1423,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 
     <!-- Виджет наблюдения (снизу-слева) -->
     <div id="spectateWidget">
-      <div class="sw-title">👁 Наблюдать за:</div>
+      <div class="sw-title">Наблюдать за:</div>
       <div class="sw-list" id="spectateList"></div>
     </div>
 
@@ -1449,8 +1509,28 @@ let configRoundTime = parseInt(localStorage.getItem("geoGameLastRoundTime") || "
 let configPanoTime = parseInt(localStorage.getItem("geoGameLastPanoTime") || "60");
 let configMoveLimit = parseInt(localStorage.getItem("geoGameLastMoveLimit") || "50");
 let user = null, isMultiplayer = false, roomId = null, myRole = null;
-let maxPlayers = 4;
-const ALL_ROLES = ["host", "p2", "p3", "p4"];
+let maxPlayers = 10;
+const MAX_PLAYERS = 10;
+const ALL_ROLES = ["host", ...Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => "p" + (i + 2))];
+const NON_HOST_ROLES = ALL_ROLES.slice(1);
+// Слоты игроков лобби (до 10) создаются кодом
+function buildLobbySlots() {
+  const c = document.getElementById("lobbyPlayersContainer");
+  if (!c) return;
+  const av = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  NON_HOST_ROLES.forEach((r, i) => {
+    if (document.getElementById("lobbySlot_" + r)) return;
+    const d = document.createElement("div");
+    d.className = "player-slot lobby-player-row pulse-text";
+    d.id = "lobbySlot_" + r;
+    if (i > 0) d.style.display = "none";
+    d.innerHTML = `<div class="lobby-player-avatar-wrap" id="lobbyAvatar_${r}" style="display:none;"><img id="lobbyAvatarImg_${r}" src="${av}" alt=""></div>` +
+                  `<div class="lobby-name-line"><span id="lobbyName_${r}">Ожидание игрока...</span></div>`;
+    c.appendChild(d);
+  });
+}
+buildLobbySlots();
+
 let oppMarkers = {}; // role -> CustomHTMLOverlay
 let oppLines = {};   // role -> Polyline
 let countdownInterval = null, secondsLeft = 30, panoSecondsLeft = 30, didTimeOut = false;
@@ -1465,7 +1545,20 @@ let currentLocalRound = 0;
 let roundConfirmed = false;
 
 // Цвет каждого игрока (рамка аватара и линия на карте)
-const ROLE_COLORS = { host: "#6366f1", p2: "#22c55e", p3: "#e0a526", p4: "#ec4899" };
+// Цвет игрока = цвет его ника в Mute (тот же хэш, что и в чате). Пока ник неизвестен — запасные цвета.
+const ROLE_COLORS = {};
+["#6366f1","#22c55e","#e0a526","#ec4899","#06b6d4","#f97316","#a855f7","#14b8a6","#ef4444","#84cc16"]
+  .forEach((c, i) => { ROLE_COLORS[ALL_ROLES[i]] = c; });
+function nickColor(name) {
+  const s = name || "Участник";
+  let h = 0;
+  for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; }
+  return `hsl(${Math.abs(h) % 360}, 70%, 65%)`;
+}
+function colorA(c, a) { return `color-mix(in srgb, ${c} ${Math.round(a * 100)}%, transparent)`; }
+function syncRoleColors(data) {
+  ALL_ROLES.forEach(r => { const p = data && data[r]; if (p && p.name) ROLE_COLORS[r] = nickColor(p.username || p.name); });
+}
 
 
 
@@ -1602,7 +1695,7 @@ function openLobbyUI() {
     get(ref(rtdb, `rooms/${roomId}`)).then(snap => {
       if (!snap.exists()) return;
       const d = snap.val();
-      if (["p2","p3","p4"].some(r => d[r] && d[r].name)) document.getElementById("lobbyStartBtn").style.display = "block";
+      if (NON_HOST_ROLES.some(r => d[r] && d[r].name)) document.getElementById("lobbyStartBtn").style.display = "block";
     }).catch(() => {});
   }
 }
@@ -1622,7 +1715,7 @@ async function _saveLobbySettings() {
     roundTime: configRoundTime,
     panoTime: configPanoTime,
     moveLimit: configMoveLimit,
-    maxPlayers: 4
+    maxPlayers: 10
   });
 }
 
@@ -1849,17 +1942,19 @@ function listenToRoom() {
     }
 
     round = data.currentRound;
+    syncRoleColors(data);
     
     // === ЛОББИ: обновляем слоты всех игроков ===
 
     // Хост
     if (data.host) {
       document.getElementById("lobbyName_host").innerText = `Хост: ${data.host.name}`;
+      document.getElementById("lobbyName_host").style.color = ROLE_COLORS.host;
       setLobbyPlayerAvatar("host", data.host.avatar || "");
     }
     
     // p2/p3/p4 — универсальный обработчик слотов
-    const nonHostRoles = ["p2","p3","p4"];
+    const nonHostRoles = NON_HOST_ROLES;
     for (const role of nonHostRoles) {
       const slotEl = document.getElementById(`lobbySlot_${role}`);
       const nameEl = document.getElementById(`lobbyName_${role}`);
@@ -1870,6 +1965,7 @@ function listenToRoom() {
       if (pd && pd.name) {
         slotEl.classList.remove("pulse-text");
         nameEl.innerText = pd.name;
+        nameEl.style.color = ROLE_COLORS[role];
         setLobbyPlayerAvatar(role, pd.avatar || "");
         if (avatarWrapEl) avatarWrapEl.style.display = "";
         if (myRole === "host" && role === "p2") lastGuestUid = pd.uid;
@@ -1897,7 +1993,7 @@ function listenToRoom() {
 
     // Показываем кнопку старта если хост и достаточно игроков зашло
     if (myRole === "host") {
-      const hasEnough = ["p2","p3","p4"].some(r => data[r] && data[r].name);
+      const hasEnough = NON_HOST_ROLES.some(r => data[r] && data[r].name);
       const lobbyActive = data.status === "ready" || data.status === "waiting" || data.status === "finished_lobby";
       document.getElementById("lobbyStartBtn").style.display = (hasEnough && lobbyActive) ? "block" : "none";
     }
@@ -2152,8 +2248,8 @@ function setLobbyPlayerAvatar(role, avatarUrl) {
 function updateLobbyGrid(data) {
   const container = document.getElementById("lobbyPlayersContainer");
   if (!container) return;
-  const roles = ["p2", "p3", "p4"];
-  const maxP = Math.max(2, Math.min(4, parseInt(maxPlayers) || 4));
+  const roles = NON_HOST_ROLES;
+  const maxP = Math.max(2, Math.min(MAX_PLAYERS, parseInt(maxPlayers) || MAX_PLAYERS));
   const occupied = roles.filter(r => data && data[r] && data[r].name);
   // хост + зашедшие + один свободный слот (пока не набран максимум)
   const target = Math.min(maxP, occupied.length + 2);
@@ -2170,13 +2266,15 @@ function updateLobbyGrid(data) {
       freeToShow--;
       slot.style.display = "";
       slot.classList.add("pulse-text");
-      if (nameEl) nameEl.innerText = "Ожидание игрока...";
+      if (nameEl) { nameEl.innerText = "Ожидание игрока..."; nameEl.style.color = ""; }
       if (wrap) wrap.style.display = "none";
     } else {
       slot.style.display = "none";
     }
   });
   container.dataset.count = String(target);
+  const card = container.closest(".lobby-card");
+  if (card) card.style.maxWidth = target >= 9 ? "900px" : target >= 7 ? "800px" : target >= 5 ? "700px" : "";
 }
 
 
@@ -2204,7 +2302,7 @@ function buildTargetMarkerElement() {
 
 const DEFAULT_AVATAR = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
 // Маркер игрока на карте: аватар в рамке цвета его роли + имя под ним
-function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
+function buildAvatarElement(avatarUrl, extraClass, nameText, role, distText) {
   const outer = document.createElement("div");
   outer.className = "custom-map-overlay";
   outer.style.cssText = "position:relative; width:38px; height:38px; overflow:visible; z-index:1;";
@@ -2212,8 +2310,8 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
   const container = document.createElement("div");
   container.className = `custom-avatar-marker ${extraClass}`;
   const color = ROLE_COLORS[role] || ROLE_COLORS.host;
-  container.style.borderColor = color;
-  container.style.boxShadow = `0 0 0 2px ${color}55, 0 2px 8px rgba(0,0,0,0.5)`;
+  container.style.border = `3px solid ${color}`;
+  container.style.boxShadow = `0 0 0 3px ${colorA(color, 0.35)}, 0 0 16px ${colorA(color, 0.6)}, 0 4px 10px rgba(0,0,0,0.5)`;
 
   const img = document.createElement("img");
   img.src = avatarUrl && avatarUrl.trim() !== "" ? avatarUrl : DEFAULT_AVATAR;
@@ -2222,7 +2320,16 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
 
   const label = document.createElement("div");
   label.className = "marker-label-name";
-  label.textContent = nameText || "";
+  const nm = document.createElement("div");
+  nm.textContent = nameText || "";
+  nm.style.color = color;
+  label.appendChild(nm);
+  if (distText) {
+    const dd = document.createElement("div");
+    dd.className = "marker-dist";
+    dd.textContent = distText;
+    label.appendChild(dd);
+  }
   label.style.cssText = "position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:2px; white-space:nowrap; pointer-events:none;";
 
   container.appendChild(img);
@@ -2815,10 +2922,10 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   // Моя метка и линия до цели
   if (guessLatLng) {
     const iAmDead = !!window._isEliminated;
-    const el = buildAvatarElement(myData.avatar, "marker-me", myData.name, myRole);
+    const el = buildAvatarElement(myData.avatar, "marker-me", myData.name, myRole, (roomData[myRole] && roomData[myRole].lastDistance) || "");
     if (iAmDead) el.style.opacity = "0.25";
     guessMarker = new CustomHTMLOverlay(guessLatLng, el, window.map);
-    line = new google.maps.Polyline({ path: [guessLatLng, target], map: window.map, strokeColor: iAmDead ? "#888" : ROLE_COLORS[myRole], strokeOpacity: iAmDead ? 0.2 : 0.85, strokeWeight: iAmDead ? 2 : 3, geodesic: true });
+    line = new google.maps.Polyline({ path: [guessLatLng, target], map: window.map, strokeColor: iAmDead ? "#888" : ROLE_COLORS[myRole], strokeOpacity: iAmDead ? 0.2 : 0.95, strokeWeight: iAmDead ? 2 : 4, geodesic: true });
     if (!iAmDead) bounds2.extend(guessLatLng);
   }
 
@@ -2829,11 +2936,11 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
     if (!pd || !pd.guess) continue;
     const isDead = (pd.score !== undefined && pd.score <= 0) || pd.eliminated || (pd.guess && pd.guess.eliminated);
     const latLng = new google.maps.LatLng(parseFloat(pd.guess.lat), parseFloat(pd.guess.lng));
-    const el = buildAvatarElement(pd.avatar, "marker-enemy" + (isDead ? " marker-dead-ghost" : ""), pd.name, role);
+    const el = buildAvatarElement(pd.avatar, "marker-enemy" + (isDead ? " marker-dead-ghost" : ""), pd.name, role, pd.lastDistance || "");
     if (isDead) el.style.opacity = "0.25";
     oppMarkers[role] = new CustomHTMLOverlay(latLng, el, window.map);
     if (!isDead) bounds2.extend(latLng);
-    oppLines[role] = new google.maps.Polyline({ path: [latLng, target], map: window.map, strokeColor: isDead ? "#888888" : ROLE_COLORS[role], strokeOpacity: isDead ? 0.2 : 0.7, strokeWeight: isDead ? 2 : 3, geodesic: true });
+    oppLines[role] = new google.maps.Polyline({ path: [latLng, target], map: window.map, strokeColor: isDead ? "#888888" : ROLE_COLORS[role], strokeOpacity: isDead ? 0.2 : 0.9, strokeWeight: isDead ? 2 : 4, geodesic: true });
   }
   window.map.fitBounds(bounds2);
 
@@ -2878,6 +2985,7 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
     }
   }
   window._roundRes = res;
+  showDamageNotifications(res, allRolesInGame, roomData);
   const dmgMap = {};
   for (const role of allRolesInGame) {
     dmgMap[role] = (res.dmg && res.dmg[role]) || 0;
@@ -2965,7 +3073,7 @@ function showMultiWinScreen() {
   get(ref(rtdb, `rooms/${roomId}`)).then(snap => {
     if (!snap.exists()) return;
     const data = snap.val();
-    const allRoles = ["host", "p2", "p3", "p4"];
+    const allRoles = ALL_ROLES;
     let players = [];
     for (const role of allRoles) {
       const pd = data[role];
@@ -3028,7 +3136,7 @@ document.getElementById("winBackBtn")?.addEventListener("click", async () => {
   stopTimer();
   clearGameLayout();
   if (myRole === "host" && roomId) {
-    const allRoles = ["host","p2","p3","p4"];
+    const allRoles = ALL_ROLES;
     const resetUpd = { status: "waiting", currentRound: 1, locations: [], roundResult: null };
     allRoles.forEach(r => {
       resetUpd[`${r}/roundConfirmed`] = false;
@@ -3498,57 +3606,157 @@ function updateHUD() {
   }
 }
 
+const HP_MAX = 5000;
 function updateOpponentHudPills(roomData, allRoles) {
-  const wrap = document.getElementById("hudOpponentsWrap");
-  if (!wrap) return;
-
-  // В мультиплеере перерисовываем весь hud-left: свой пилл + соперники
-  const hudLeft = document.querySelector(".hud-left");
-  // Очищаем старые avatar pills (не трогаем hudRound, hudScore, hudOpponentsWrap, hudRoom)
-  hudLeft.querySelectorAll(".hud-player-pill").forEach(el => el.remove());
-
-  // Скрываем обычный hudScore — вместо него показываем avatar pill
+  const panel = document.getElementById("hpPanel");
+  if (!panel) return;
   const plainScore = document.getElementById("hudScore");
   if (plainScore) plainScore.style.display = "none";
-  wrap.style.display = "none"; // старый wrap не нужен
+  const wrap = document.getElementById("hudOpponentsWrap");
+  if (wrap) wrap.style.display = "none";
+  document.querySelectorAll(".hud-left .hud-player-pill").forEach(el => el.remove());
 
-  const defaultScore = (currentMode === "hp") ? 5000 : 0;
   const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  const present = allRoles.filter(r => roomData[r] && roomData[r].name)
+    .sort((x, y) => (x === myRole ? -1 : 0) - (y === myRole ? -1 : 0));
+  panel.classList.toggle("compact", present.length > 5);
+  panel.querySelectorAll(".hp-card").forEach(el => { if (!present.includes(el.dataset.role)) el.remove(); });
 
-  // Вставляем после hudRound
-  const roundEl = document.getElementById("hudRound");
-
-  for (const role of allRoles) {
-    const isMe = role === myRole;
+  for (const role of present) {
     const pd = roomData[role];
-    if (!pd || !pd.name) continue;
-    const score = pd.score !== undefined ? pd.score : defaultScore;
-    const isDead = currentMode === "hp" && score <= 0;
-    const avatar = pd.avatar || defaultAvatar;
+    const isMe = role === myRole;
+    const score = pd.score !== undefined ? pd.score : HP_MAX;
+    const isDead = score <= 0;
+    const pct = Math.max(0, Math.min(1, score / HP_MAX));
+    const color = ROLE_COLORS[role];
 
-    let scoreText, color;
-    if (currentMode === "hp") {
-      const pct = score / 5000;
-      color = getHpColorVar(pct, isDead);
-      scoreText = isDead ? "" : `${score}`;
-    } else {
-      color = isMe ? "#fff" : "#88c4ff";
-      scoreText = `${score}`;
+    let card = panel.querySelector(`.hp-card[data-role="${role}"]`);
+    const isNew = !card;
+    if (isNew) {
+      card = document.createElement("div");
+      card.className = "hp-card";
+      card.dataset.role = role;
+      card.innerHTML = `
+        <div class="hp-card-avatar"><img class="hp-avatar" alt=""><span class="hp-skull">✕</span></div>
+        <div class="hp-card-body">
+          <div class="hp-card-top"><span class="hp-card-name"></span><span class="hp-card-mult"></span><span class="hp-card-num"></span></div>
+          <div class="hp-bar"><div class="hp-bar-chip"></div><div class="hp-bar-fill"></div></div>
+        </div>`;
     }
+    panel.appendChild(card); // порядок: я первый, дальше по ролям
 
-    const pill = document.createElement("div");
-    pill.className = "hud-player-pill" + (isMe ? " hud-me-pill" : "") + (isDead ? " dead" : "");
-    pill.dataset.role = role;
-    pill.style.color = color;
-    pill.innerHTML = `
-      <div class="hp-avatar-wrap">
-        <img class="hp-avatar" src="${avatar}" onerror="this.src='${defaultAvatar}'">
-        <span class="hp-skull">✕</span>
-      </div>
-      <span class="hp-text">${scoreText}${currentMode === "hp" && !isDead ? " HP" : ""}${currentMode === "hp" && !isDead && pd.dmgMult && pd.dmgMult > 1 ? ` ×${pd.dmgMult}` : ""}</span>
-    `;
-    roundEl.insertAdjacentElement("afterend", pill);
+    card.classList.toggle("me", isMe);
+    card.style.setProperty("--nick", color);
+    const img = card.querySelector(".hp-avatar");
+    const wantSrc = pd.avatar || defaultAvatar;
+    if (img.dataset.src !== wantSrc) { img.dataset.src = wantSrc; img.src = wantSrc; img.onerror = function () { this.src = defaultAvatar; }; }
+    const nameEl = card.querySelector(".hp-card-name");
+    nameEl.textContent = pd.name;
+    nameEl.style.color = color;
+    card.querySelector(".hp-card-mult").textContent = (pd.dmgMult && pd.dmgMult > 1 && !isDead) ? `×${pd.dmgMult}` : "";
+
+    const fill = card.querySelector(".hp-bar-fill");
+    const chip = card.querySelector(".hp-bar-chip");
+    const numEl = card.querySelector(".hp-card-num");
+    const prev = card._hp;
+
+    fill.style.backgroundColor = getHpColorVar(pct, isDead);
+    if (prev === undefined || score >= prev) {
+      // первый показ или восстановление HP — без анимации урона
+      fill.style.transition = "none"; chip.style.transition = "none";
+      fill.style.width = (pct * 100) + "%"; chip.style.width = (pct * 100) + "%";
+      numEl.textContent = isDead ? "выбыл" : String(score);
+      card.classList.toggle("dead", isDead);
+      card._hp = score;
+    } else if (score < prev) {
+      card._hp = score;
+      animateHpLoss(card, prev, score, pct);
+    }
   }
+}
+
+// Анимация потери HP: полоска уезжает, красный «хвост» догоняет, число считает вниз, карточка трясётся
+function animateHpLoss(card, from, to, pct) {
+  const fill = card.querySelector(".hp-bar-fill");
+  const chip = card.querySelector(".hp-bar-chip");
+  const numEl = card.querySelector(".hp-card-num");
+  const dmg = from - to;
+  fill.style.transition = "none"; chip.style.transition = "none";
+  fill.style.width = (from / HP_MAX * 100) + "%";
+  chip.style.width = (from / HP_MAX * 100) + "%";
+  numEl.textContent = String(from);
+  setTimeout(() => {
+    card.classList.add("hit");
+    setTimeout(() => card.classList.remove("hit"), 650);
+    fill.style.transition = "width .6s cubic-bezier(.2,.8,.2,1), background-color .4s";
+    fill.style.width = (pct * 100) + "%";
+    chip.style.transition = "width .9s ease .5s";
+    chip.style.width = (pct * 100) + "%";
+    const fl = document.createElement("div");
+    fl.className = "hp-float";
+    fl.textContent = "-" + dmg;
+    card.appendChild(fl);
+    setTimeout(() => fl.remove(), 1400);
+    const t0 = performance.now(), dur = 900;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      numEl.textContent = String(Math.round(from - (from - to) * e));
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        numEl.textContent = to <= 0 ? "выбыл" : String(to);
+        card.classList.toggle("dead", to <= 0);
+      }
+    };
+    requestAnimationFrame(step);
+  }, 700);
+}
+
+// Уведомления в конце раунда: кто получил урон и сколько
+function showDamageNotifications(res, roles, roomData) {
+  let feed = document.getElementById("dmgFeed");
+  if (!feed) {
+    feed = document.createElement("div");
+    feed.id = "dmgFeed";
+    document.body.appendChild(feed);
+  }
+  const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+  const hit = roles.filter(r => res.dmg && res.dmg[r] > 0);
+  const make = (cls, color, avatar, nameText, mainText, subText) => {
+    const el = document.createElement("div");
+    el.className = "dmg-toast " + cls;
+    el.style.setProperty("--nick", color || "var(--accent)");
+    const img = document.createElement("img");
+    img.src = avatar || defaultAvatar;
+    img.onerror = function () { this.src = defaultAvatar; };
+    const body = document.createElement("div");
+    body.className = "dmg-toast-body";
+    const n = document.createElement("div"); n.className = "dmg-toast-name"; n.textContent = nameText; if (color) n.style.color = color;
+    const m = document.createElement("div"); m.className = "dmg-toast-main"; m.textContent = mainText;
+    body.append(n, m);
+    if (subText) { const s = document.createElement("div"); s.className = "dmg-toast-sub"; s.textContent = subText; body.appendChild(s); }
+    if (avatar !== null) el.appendChild(img);
+    el.appendChild(body);
+    return el;
+  };
+  const push = (el, delay) => {
+    setTimeout(() => {
+      feed.appendChild(el);
+      requestAnimationFrame(() => el.classList.add("in"));
+      setTimeout(() => { el.classList.remove("in"); el.classList.add("out"); setTimeout(() => el.remove(), 500); }, 5200);
+    }, delay);
+  };
+  if (!hit.length) {
+    push(make("none", null, null, "Урона нет", "Никто не потерял HP в этом раунде", ""), 500);
+    return;
+  }
+  hit.forEach((r, i) => {
+    const pd = roomData[r] || {};
+    const left = res.newScores && res.newScores[r] !== undefined ? res.newScores[r] : null;
+    const mult = res.mult && res.mult[r] > 1 ? `множитель ×${res.mult[r]}` : "";
+    const sub = left !== null && left <= 0 ? "выбыл из игры" : (left !== null ? `осталось ${left} HP` + (mult ? ` · ${mult}` : "") : mult);
+    push(make("", ROLE_COLORS[r], pd.avatar, pd.name || r, `-${res.dmg[r]} HP`, sub), 500 + i * 450);
+  });
 }
 
 // Обновить только skull/dead-статус конкретного игрока в HUD (не перерисовывая всё)
@@ -3617,12 +3825,10 @@ function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
       <td>
         <div class="col-player">
           <img src="${avatar}" onerror="this.src='${defaultAvatar}'" style="${isDead ? 'filter:grayscale(1);opacity:0.5' : ''}">
-          <span class="pname ${isMe ? 'pname-me' : 'pname-opp'}">${pd.name}${(currentMode === "hp" && window._roundRes && window._roundRes.newMult && window._roundRes.newMult[role]) ? ` <small style="opacity:.8">×${window._roundRes.newMult[role]}</small>` : ""}</span>
+          <span class="pname ${isMe ? 'pname-me' : 'pname-opp'}" style="color:${ROLE_COLORS[role]}">${pd.name}${(currentMode === "hp" && window._roundRes && window._roundRes.newMult && window._roundRes.newMult[role]) ? ` <small style="opacity:.8">×${window._roundRes.newMult[role]}</small>` : ""}</span>
         </div>
       </td>
-      <td class="col-dist">${dist}</td>
       <td class="col-hp ${isMe ? 'col-hp-me' : 'col-hp-opp'}" style="${hpColor ? 'color:'+hpColor : ''}">${hpText}</td>
-      <td class="col-dmg">${dmgText}</td>
       <td class="col-time">${timeText}</td>
     `;
     tbody.appendChild(tr);
@@ -3872,7 +4078,7 @@ let _mapHoverShrinkTimer = null;
 
 // ================= КОМНАТА: СОЗДАНИЕ И ВХОД =================
 function newPlayerData() {
-  return { uid: user.uid, name: user.displayName || "Игрок", avatar: user.photoURL || "", score: 5000, dmgMult: 1, roundConfirmed: false };
+  return { uid: user.uid, username: user.username || "", name: user.displayName || "Игрок", avatar: user.photoURL || "", score: 5000, dmgMult: 1, roundConfirmed: false };
 }
 function failAndClose(text) {
   showProfileToast("", text, "", "#e67e22");
@@ -3899,12 +4105,12 @@ async function createRoom() {
       roundTime: configRoundTime,
       panoTime: configPanoTime,
       moveLimit: configMoveLimit,
-      maxPlayers: 4,
+      maxPlayers: 10,
       roundResult: null,
       locations: [],
       currentRound: 1,
       host: newPlayerData(),
-      p2: null, p3: null, p4: null
+      ...Object.fromEntries(NON_HOST_ROLES.map(r => [r, null]))
     });
     listenToRoom();
     // Сообщаем Mute код комнаты — он разошлёт приглашения участникам голосового канала
@@ -3930,7 +4136,7 @@ async function joinRoom(code) {
 
     // Свободное место (или своё прежнее)
     let freeSlot = null;
-    for (const slot of ["p2", "p3", "p4"]) {
+    for (const slot of NON_HOST_ROLES) {
       const slotData = roomData[slot];
       if (!slotData || slotData.uid === user.uid) { freeSlot = slot; break; }
     }

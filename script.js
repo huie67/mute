@@ -12224,7 +12224,9 @@ async function syncMyGifsFromServer() {
     body.game-open .bottom-actions .playlist-widget,
     body.game-open .bottom-actions .listen-session-bar{display:none !important}
     body.game-open .left-col > .bottom-actions{margin:0 6px 8px;min-width:calc(100% - 12px);padding:6px 4px}
-    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:6px}
+    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:12px}
+    body.game-open .left-col > .bottom-actions{padding:16px 4px !important}
+    body.game-open .bottom-actions .icon-btn{height:52px !important;min-height:52px}
     #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
     .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
     .game-invite b{color:#7dd3fc}
