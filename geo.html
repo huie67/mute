@@ -3454,56 +3454,55 @@ function clearGameLayout() {
 
 // ================= УВЕДОМЛЕНИЯ О РАЗБЛОКИРОВКЕ =================
 function showGameConfirm(title, subtitle, onConfirm) {
-  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  const bg      = isDark ? "#23232d" : "#ffffff";
-  const border  = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.10)";
-  const titleC  = isDark ? "#f0f0f0" : "#1a1a2e";
-  const subC    = isDark ? "#999" : "#666";
-  const cancelBg   = isDark ? "rgba(255,255,255,0.07)" : "#f2f2f2";
-  const cancelC    = isDark ? "#ccc" : "#444";
-  const cancelBor  = isDark ? "rgba(255,255,255,0.12)" : "#ddd";
+  if (!document.getElementById("_gcStyle")) {
+    const st = document.createElement("style");
+    st.id = "_gcStyle";
+    st.textContent = `
+      ._gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+      ._gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:_gc-pop .22s cubic-bezier(.2,.8,.2,1)}
+      @keyframes _gc-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+      ._gc-head{display:flex;align-items:center;gap:14px}
+      ._gc-icon{width:46px;height:46px;flex-shrink:0;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--danger,#ef4444) 15%,transparent);color:var(--danger,#ef4444)}
+      ._gc-card h3{margin:0;font-size:18px;font-weight:700;color:var(--text,#f3f4f6)}
+      ._gc-sub{margin-top:2px;font-size:13px;color:var(--text-muted,#9ca3af);line-height:1.45}
+      ._gc-btns{display:flex;gap:10px}
+      ._gc-btns button{flex:1;padding:12px;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
+      ._gc-btns button:active{transform:scale(.97)}
+      ._gc-cancel{background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6)}
+      ._gc-cancel:hover{background:var(--bg-elevated-hover,#2b3142)}
+      ._gc-ok{background:var(--danger,#ef4444);color:#fff}
+      ._gc-ok:hover{filter:brightness(.9)}`;
+    document.head.appendChild(st);
+  }
+  // Заголовок может начинаться с эмодзи — в оформлении приложения он не нужен
+  const cleanTitle = String(title).replace(/^[^\p{L}\p{N}]+/u, "").trim() || String(title);
 
   const overlay = document.createElement("div");
-  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1000000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);";
-  overlay.innerHTML = `
-    <div style="
-      background:${bg};
-      border-radius:22px;
-      padding:32px 36px 28px;
-      box-shadow:0 12px 48px rgba(0,0,0,0.35);
-      border:1px solid ${border};
-      text-align:center;
-      max-width:300px;
-      width:90%;
-    ">
-      <div style="font-size:36px;margin-bottom:10px;line-height:1;">${title.split(" ")[0]}</div>
-      <div style="font-size:17px;font-weight:700;color:${titleC};margin-bottom:6px;">${title.slice(title.indexOf(" ")+1)}</div>
-      <div style="font-size:13px;color:${subC};margin-bottom:26px;line-height:1.5;">${subtitle}</div>
-      <div style="display:flex;gap:10px;justify-content:center;">
-        <button id="_gcCancel" style="
-          flex:1;padding:11px 0;border-radius:13px;
-          border:1px solid ${cancelBor};
-          background:${cancelBg};color:${cancelC};
-          font-size:14px;font-weight:600;cursor:pointer;
-          transition:opacity .15s;
-        ">Отмена</button>
-        <button id="_gcConfirm" style="
-          flex:1;padding:11px 0;border-radius:13px;border:none;
-          background:linear-gradient(135deg,#c0392b,#e74c3c);
-          color:#fff;font-size:14px;font-weight:700;cursor:pointer;
-          box-shadow:0 3px 12px rgba(231,76,60,0.35);
-          transition:opacity .15s;
-        ">Выйти</button>
+  overlay.className = "_gc-overlay";
+  const card = document.createElement("div");
+  card.className = "_gc-card";
+  card.innerHTML = `
+    <div class="_gc-head">
+      <div class="_gc-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
       </div>
+      <div><h3></h3><div class="_gc-sub"></div></div>
+    </div>
+    <div class="_gc-btns">
+      <button type="button" class="_gc-cancel">Отмена</button>
+      <button type="button" class="_gc-ok">Выйти</button>
     </div>`;
+  card.querySelector("h3").textContent = cleanTitle;
+  card.querySelector("._gc-sub").textContent = subtitle;
+  overlay.appendChild(card);
   document.body.appendChild(overlay);
-  overlay.querySelector("#_gcCancel").onmouseenter  = e => e.target.style.opacity = "0.75";
-  overlay.querySelector("#_gcCancel").onmouseleave  = e => e.target.style.opacity = "1";
-  overlay.querySelector("#_gcConfirm").onmouseenter = e => e.target.style.opacity = "0.85";
-  overlay.querySelector("#_gcConfirm").onmouseleave = e => e.target.style.opacity = "1";
-  overlay.querySelector("#_gcCancel").onclick  = () => overlay.remove();
-  overlay.querySelector("#_gcConfirm").onclick = () => { overlay.remove(); onConfirm(); };
-  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+  const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey, true); };
+  const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  document.addEventListener("keydown", onKey, true);
+  card.querySelector("._gc-cancel").onclick = close;
+  card.querySelector("._gc-ok").onclick = () => { close(); onConfirm(); };
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
 }
 
 // Расширенный toast с заголовком и подзаголовком (для профиля и важных событий)
