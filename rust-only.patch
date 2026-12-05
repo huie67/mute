@@ -1,0 +1,344 @@
+diff -ruN orig/desktop/src-tauri/Cargo.toml new/desktop/src-tauri/Cargo.toml
+--- orig/desktop/src-tauri/Cargo.toml	2026-11-28 17:12:29.126051493 +0000
++++ new/desktop/src-tauri/Cargo.toml	2026-11-28 17:13:04.794587890 +0000
+@@ -19,6 +19,11 @@
+ tauri-plugin-updater = "2"
+ serde_json = "1"
+ 
++[target.'cfg(windows)'.dependencies]
++# Версии совпадают с теми, что тянет tauri/wry (см. Cargo.lock): webview2-com 0.39, windows 0.62
++webview2-com = "0.39"
++windows = "0.62"
++
+ [features]
+ default = ["custom-protocol"]
+ custom-protocol = ["tauri/custom-protocol"]
+diff -ruN orig/desktop/src-tauri/build.rs new/desktop/src-tauri/build.rs
+--- orig/desktop/src-tauri/build.rs	2026-11-28 17:12:29.125580769 +0000
++++ new/desktop/src-tauri/build.rs	2026-11-28 17:13:04.794440999 +0000
+@@ -4,7 +4,7 @@
+     // Для каждой команды генерируется разрешение allow-<имя-с-дефисами>, см. capabilities/default.json.
+     tauri_build::try_build(
+         tauri_build::Attributes::new()
+-            .app_manifest(tauri_build::AppManifest::new().commands(&["app_ready", "set_ui_scale", "flash_window", "open_download", "set_app_icon", "update_shortcut_icon", "restart_explorer", "app_version", "check_update", "install_update", "set_close_to_tray", "overlay_open", "overlay_close", "overlay_set_edit", "overlay_set_game_only"])),
++            .app_manifest(tauri_build::AppManifest::new().commands(&["app_ready", "set_ui_scale", "flash_window", "open_download", "set_app_icon", "update_shortcut_icon", "restart_explorer", "app_version", "check_update", "install_update", "set_close_to_tray", "overlay_open", "overlay_close", "overlay_set_edit", "overlay_set_game_only", "list_capture_sources", "capture_helper_start", "capture_helper_stop"])),
+     )
+     .expect("failed to run tauri-build");
+ }
+diff -ruN orig/desktop/src-tauri/capabilities/default.json new/desktop/src-tauri/capabilities/default.json
+--- orig/desktop/src-tauri/capabilities/default.json	2026-11-28 17:12:29.125637584 +0000
++++ new/desktop/src-tauri/capabilities/default.json	2026-11-28 17:13:04.794790480 +0000
+@@ -2,8 +2,16 @@
+   "$schema": "../gen/schemas/desktop-schema.json",
+   "identifier": "default",
+   "description": "Minimal permissions for the Mute window.",
+-  "windows": ["main", "overlay"],
+-  "remote": { "urls": ["https://mute67.onrender.com/*"] },
++  "windows": [
++    "main",
++    "overlay",
++    "capture-helper-*"
++  ],
++  "remote": {
++    "urls": [
++      "https://mute67.onrender.com/*"
++    ]
++  },
+   "permissions": [
+     "core:window:allow-start-dragging",
+     "core:window:allow-minimize",
+@@ -32,6 +40,9 @@
+     "global-shortcut:allow-register",
+     "global-shortcut:allow-unregister",
+     "global-shortcut:allow-unregister-all",
+-    "global-shortcut:allow-is-registered"
++    "global-shortcut:allow-is-registered",
++    "allow-list-capture-sources",
++    "allow-capture-helper-start",
++    "allow-capture-helper-stop"
+   ]
+-}
++}
+\ No newline at end of file
+diff -ruN orig/desktop/src-tauri/src/capture.rs new/desktop/src-tauri/src/capture.rs
+--- orig/desktop/src-tauri/src/capture.rs	1970-01-01 00:00:00.000000000 +0000
++++ new/desktop/src-tauri/src/capture.rs	2026-11-28 17:12:58.935364766 +0000
+@@ -0,0 +1,248 @@
++// ---------- Демонстрация экрана через окно-пустышку ----------
++// Идея: системный выбор источника у getDisplayMedia в WebView2 заменить своим окном.
++//   1. Страница (основное окно) просит list_capture_sources и показывает СВОЙ список окон/экранов.
++//   2. По выбору вызывается capture_helper_start: Rust создаёт скрытое окно-пустышку
++//      (capture-helper.html) с отдельной папкой данных и флагом Chromium
++//      --auto-select-desktop-capture-source=<заголовок окна> — системный диалог не показывается.
++//   3. Пустышка сама вызывает getDisplayMedia (Rust даёт ей «жест пользователя» через
++//      DevTools-протокол Runtime.evaluate с userGesture=true) и по локальному WebRTC
++//      отдаёт поток основному окну (сигнализация идёт через события Tauri).
++
++use tauri::{AppHandle, Manager};
++
++const HELPER_URL: &str = "https://mute67.onrender.com/capture-helper.html";
++const HELPER_PREFIX: &str = "capture-helper-";
++
++fn clean_sid(sid: &str) -> String {
++    sid.chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect()
++}
++
++#[cfg(windows)]
++mod win {
++    use std::ffi::c_void;
++
++    type Hwnd = *mut c_void;
++
++    #[link(name = "user32")]
++    extern "system" {
++        fn EnumWindows(cb: unsafe extern "system" fn(Hwnd, isize) -> i32, lparam: isize) -> i32;
++        fn IsWindowVisible(h: Hwnd) -> i32;
++        fn GetWindowTextLengthW(h: Hwnd) -> i32;
++        fn GetWindowTextW(h: Hwnd, buf: *mut u16, max: i32) -> i32;
++        fn GetWindowLongPtrW(h: Hwnd, index: i32) -> isize;
++        fn GetWindow(h: Hwnd, cmd: u32) -> Hwnd;
++    }
++
++    #[link(name = "dwmapi")]
++    extern "system" {
++        fn DwmGetWindowAttribute(h: Hwnd, attr: u32, out: *mut c_void, size: u32) -> i32;
++    }
++
++    const GWL_EXSTYLE: i32 = -20;
++    const WS_EX_TOOLWINDOW: isize = 0x80;
++    const WS_EX_APPWINDOW: isize = 0x0004_0000;
++    const GW_OWNER: u32 = 4;
++    const DWMWA_CLOAKED: u32 = 14;
++
++    unsafe extern "system" fn on_window(h: Hwnd, lparam: isize) -> i32 {
++        let out = &mut *(lparam as *mut Vec<String>);
++        if IsWindowVisible(h) == 0 {
++            return 1;
++        }
++        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
++        let owned = !GetWindow(h, GW_OWNER).is_null();
++        // Как в Alt+Tab: пропускаем «служебные» окна без кнопки на панели задач.
++        if (ex & WS_EX_TOOLWINDOW != 0 || owned) && ex & WS_EX_APPWINDOW == 0 {
++            return 1;
++        }
++        // Окна на других виртуальных рабочих столах / UWP-призраки.
++        let mut cloaked: u32 = 0;
++        if DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4) == 0 && cloaked != 0 {
++            return 1;
++        }
++        let len = GetWindowTextLengthW(h);
++        if len <= 0 {
++            return 1;
++        }
++        let mut buf = vec![0u16; len as usize + 1];
++        let n = GetWindowTextW(h, buf.as_mut_ptr(), len + 1);
++        if n <= 0 {
++            return 1;
++        }
++        let title = String::from_utf16_lossy(&buf[..n as usize]);
++        if title != "Program Manager" && !title.starts_with("capture-helper") {
++            out.push(title);
++        }
++        1
++    }
++
++    pub fn visible_window_titles() -> Vec<String> {
++        let mut titles: Vec<String> = Vec::new();
++        unsafe {
++            EnumWindows(on_window, &mut titles as *mut Vec<String> as isize);
++        }
++        titles
++    }
++}
++
++/// Список источников для своего окна выбора: пары (подпись для пользователя, строка для флага Chromium).
++/// Пустышка запускается с --lang=en-US, поэтому экраны называются "Entire screen" / "Screen N".
++#[tauri::command]
++pub async fn list_capture_sources(app: AppHandle) -> Result<Vec<(String, String)>, String> {
++    let mut list: Vec<(String, String)> = Vec::new();
++    let monitors = app.available_monitors().map(|m| m.len()).unwrap_or(1).max(1);
++    if monitors == 1 {
++        list.push(("Весь экран".into(), "Entire screen".into()));
++    } else {
++        for i in 1..=monitors {
++            list.push((format!("Экран {i}"), format!("Screen {i}")));
++        }
++    }
++    #[cfg(windows)]
++    {
++        let mut seen = std::collections::HashSet::new();
++        for t in win::visible_window_titles() {
++            if seen.insert(t.clone()) {
++                list.push((t.clone(), t));
++            }
++        }
++    }
++    Ok(list)
++}
++
++/// DevTools-протокол: Runtime.evaluate с userGesture=true даёт странице «жест пользователя»,
++/// без которого getDisplayMedia отвечает NotAllowedError.
++#[cfg(windows)]
++fn run_with_user_gesture(window: &tauri::WebviewWindow, expression: &str) {
++    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
++    use windows::core::HSTRING;
++
++    let params = serde_json::json!({
++        "expression": expression,
++        "userGesture": true,
++        "awaitPromise": false
++    })
++    .to_string();
++    let _ = window.with_webview(move |wv| unsafe {
++        if let Ok(core) = wv.controller().CoreWebView2() {
++            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_err, _res| Ok(())));
++            let _ = core.CallDevToolsProtocolMethod(
++                &HSTRING::from("Runtime.evaluate"),
++                &HSTRING::from(params),
++                &handler,
++            );
++        }
++    });
++}
++
++#[cfg(windows)]
++#[tauri::command]
++pub async fn capture_helper_start(
++    app: AppHandle,
++    sid: String,
++    source: String,
++    width: u32,
++    height: u32,
++    fps: u32,
++    audio: bool,
++) -> Result<(), String> {
++    use std::sync::atomic::{AtomicBool, Ordering};
++    use std::sync::Arc;
++    use tauri::webview::PageLoadEvent;
++    use tauri::{WebviewUrl, WebviewWindowBuilder};
++
++    let sid = clean_sid(&sid);
++    if sid.is_empty() {
++        return Err("пустой идентификатор сессии".into());
++    }
++    // Старые пустышки (если остались) закрываем — у каждой свой флаг и своя папка данных.
++    close_helper_windows(&app);
++
++    let source = source.replace('"', "");
++    let args = format!(
++        "--auto-select-desktop-capture-source=\"{source}\" --lang=en-US \
++         --allow-loopback-in-peer-connection --disable-features=WebRtcHideLocalIpsWithMdns \
++         --autoplay-policy=no-user-gesture-required"
++    );
++    let url: tauri::Url = format!(
++        "{HELPER_URL}?sid={sid}&w={width}&h={height}&fps={fps}&audio={}",
++        if audio { 1 } else { 0 }
++    )
++    .parse()
++    .map_err(|_| "неверный адрес пустышки".to_string())?;
++
++    // WebView2 не даёт двум окружениям с разными аргументами одну папку данных — отдельная на сессию.
++    let data_dir = app
++        .path()
++        .app_local_data_dir()
++        .map_err(|e| e.to_string())?
++        .join("capture-helper")
++        .join(&sid);
++
++    let fired = Arc::new(AtomicBool::new(false));
++    let label = format!("{HELPER_PREFIX}{sid}");
++    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
++        .title("capture-helper")
++        .inner_size(320.0, 240.0)
++        .visible(false)
++        .skip_taskbar(true)
++        .focused(false)
++        .decorations(false)
++        .data_directory(data_dir)
++        .additional_browser_args(&args)
++        .on_page_load(move |w, payload| {
++            if matches!(payload.event(), PageLoadEvent::Finished) && !fired.swap(true, Ordering::SeqCst) {
++                run_with_user_gesture(&w, "window.__startCapture && window.__startCapture()");
++            }
++        })
++        .build()
++        .map_err(|e| e.to_string())?;
++    cleanup_data_dirs_later(&app, Some(sid));
++    Ok(())
++}
++
++#[cfg(not(windows))]
++#[tauri::command]
++pub async fn capture_helper_start(
++    _app: AppHandle,
++    _sid: String,
++    _source: String,
++    _width: u32,
++    _height: u32,
++    _fps: u32,
++    _audio: bool,
++) -> Result<(), String> {
++    Err("поддерживается только на Windows".into())
++}
++
++fn close_helper_windows(app: &AppHandle) {
++    for (label, w) in app.webview_windows() {
++        if label.starts_with(HELPER_PREFIX) {
++            let _ = w.destroy();
++        }
++    }
++}
++
++/// Удаляет папки данных пустышек, кроме `keep`. Через пару секунд после закрытия окна:
++/// пока WebView2 не отпустил файлы, удаление молча не удастся — это не страшно, уберём в следующий раз.
++fn cleanup_data_dirs_later(app: &AppHandle, keep: Option<String>) {
++    let Ok(base) = app.path().app_local_data_dir() else { return };
++    let root = base.join("capture-helper");
++    std::thread::spawn(move || {
++        std::thread::sleep(std::time::Duration::from_secs(3));
++        let Ok(entries) = std::fs::read_dir(&root) else { return };
++        for e in entries.flatten() {
++            if keep.as_deref().map_or(false, |k| e.file_name().to_string_lossy() == k) {
++                continue;
++            }
++            let _ = std::fs::remove_dir_all(e.path());
++        }
++    });
++}
++
++#[tauri::command]
++pub async fn capture_helper_stop(app: AppHandle) -> Result<(), String> {
++    close_helper_windows(&app);
++    cleanup_data_dirs_later(&app, None);
++    Ok(())
++}
+diff -ruN orig/desktop/src-tauri/src/lib.rs new/desktop/src-tauri/src/lib.rs
+--- orig/desktop/src-tauri/src/lib.rs	2026-11-28 17:12:29.127485993 +0000
++++ new/desktop/src-tauri/src/lib.rs	2026-11-28 17:13:11.221102425 +0000
+@@ -1,5 +1,7 @@
+ #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+ 
++mod capture;
++
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use tauri::menu::{Menu, MenuItem};
+ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+@@ -637,7 +639,8 @@
+                 // Окно оверлея всегда строим заново на весь монитор — его состояние не запоминаем
+                 .with_denylist(&["overlay"])
+                 // НЕ запоминаем decorations, иначе старое сохранённое значение вернёт системную шапку
+-                .with_state_flags(StateFlags::all() - StateFlags::DECORATIONS)
++                // VISIBLE тоже не запоминаем: иначе скрытое окно-пустышка могло бы «вспомнить» видимость
++                .with_state_flags(StateFlags::all() - StateFlags::DECORATIONS - StateFlags::VISIBLE)
+                 .build(),
+         )
+         // Глобальные горячие клавиши (мьют/дефен/выход из звонка) — работают и при свёрнутом окне
+@@ -694,7 +697,7 @@
+             }
+             Ok(())
+         })
+-        .invoke_handler(tauri::generate_handler![app_ready, set_ui_scale, flash_window, open_download, set_app_icon, update_shortcut_icon, restart_explorer, app_version, check_update, install_update, set_close_to_tray, overlay_open, overlay_close, overlay_set_edit, overlay_set_game_only, trim_memory])
++        .invoke_handler(tauri::generate_handler![app_ready, set_ui_scale, flash_window, open_download, set_app_icon, update_shortcut_icon, restart_explorer, app_version, check_update, install_update, set_close_to_tray, overlay_open, overlay_close, overlay_set_edit, overlay_set_game_only, trim_memory, capture::list_capture_sources, capture::capture_helper_start, capture::capture_helper_stop])
+         .run(tauri::generate_context!())
+         .expect("error while running Mute");
+ }

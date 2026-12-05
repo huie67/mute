@@ -95,7 +95,7 @@
 * { scrollbar-width: thin; scrollbar-color: var(--border-color) var(--bg-color); }
 body { 
   margin:0; 
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; 
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; 
   background-color: var(--bg-color); 
   color: var(--text-color);
   transition: background 0.3s, color 0.3s;
@@ -146,7 +146,7 @@ body.game-active .right-controls-container { display: none !important; }
   --bg-input: #141820;
   --border-color: #333a4a;
 }
-#lobby { 
+ #lobby { 
   display:flex; 
   flex-direction:column; 
   align-items:center; 
@@ -168,6 +168,17 @@ body.game-active .right-controls-container { display: none !important; }
   max-width: 400px;
   box-sizing: border-box;
 }
+.player-slot {
+  padding: 10px;
+  margin: 8px 0;
+  background: var(--bg-color);
+  border-radius: 8px;
+  font-weight: bold;
+  border: 1px solid var(--border-color);
+  font-size: 13px;
+}
+.pulse-text { color: var(--btn-primary); animation: blink 1.5s infinite; }
+@keyframes blink { 50% { opacity: 0.5; } }
 @keyframes dangerPulse {
   0% { box-shadow: inset 0 0 15px rgba(231, 76, 60, 0); }
   50% { box-shadow: inset 0 0 40px rgba(231, 76, 60, 0.7); }
@@ -625,6 +636,37 @@ button:active { transform: scale(0.97); }
 .sw-answered {
   font-size: 10px; color: var(--hp-dmg-good); flex-shrink: 0;
 }
+.hud-player-pill {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--game-hud-bg);
+  border: 1px solid var(--game-hud-border);
+  border-radius: 20px;
+  padding: 3px 8px 3px 3px;
+  font-size: 12px; font-weight: 600;
+  position: relative;
+  box-shadow: var(--game-hud-shadow);
+  color: var(--game-hud-text);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+}
+.hud-player-pill .hp-avatar-wrap {
+  position: relative; width: 22px; height: 22px; flex-shrink: 0;
+}
+.hud-player-pill .hp-avatar {
+  width: 22px; height: 22px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid rgba(255,255,255,0.3);
+  display: block;
+}
+.hud-player-pill .hp-skull {
+  position: absolute; top: -4px; right: -4px;
+  font-size: 13px; line-height: 1;
+  display: none;
+}
+.hud-player-pill.dead .hp-skull { display: block; }
+.hud-player-pill.dead .hp-avatar { filter: grayscale(1); opacity: 0.5; }
+.hud-player-pill .hp-text { white-space: nowrap; }
+.hud-me-pill { border-color: rgba(255,255,255,0.3); }
+.hud-me-pill.dead { border-color: rgba(200,0,0,0.5); }
 .button-group {
   display: flex;
   gap: 6px;
@@ -675,6 +717,10 @@ button:active { transform: scale(0.97); }
   display: block;
   flex-shrink: 0;
 }
+.custom-avatar-marker[class*="skin-border-"] img {
+  width: 38px;
+  height: 38px;
+}
 .custom-avatar-marker::after {
   content: none;
   display: none;
@@ -686,6 +732,23 @@ button:active { transform: scale(0.97); }
 .marker-enemy {
   border-color: #4a90e2;
   --triangle-color: #4a90e2;
+}
+.custom-avatar-marker[class*="skin-border-"] {
+  border: none !important;
+  overflow: visible !important;
+}
+.custom-avatar-marker[class*="skin-border-"]::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  box-sizing: border-box;
+}
+.custom-avatar-marker[class*="skin-border-"]::after {
+  
 }
 @media (min-width: 769px) { #lobby { justify-content: center; }#container { position: relative; }#pano { position: absolute; inset: 0; width: 100%; height: 100%; }.results-box { font-size: 13px; padding: 12px; gap: 4px; }.stats-row-sub { font-size: 12px; }}
 @keyframes toastIn {
@@ -707,6 +770,72 @@ button:active { transform: scale(0.97); }
   max-width: 70px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.custom-avatar-marker[class*="skin-border-blink-"] {
+  border: none !important;
+  overflow: visible !important;
+  animation: none !important;
+}
+.custom-avatar-marker[class*="skin-border-blink-"]::before {
+  display: none !important;
+  content: none !important;
+}
+@keyframes blinkRed    { 0%,100%{box-shadow:0 0 0 3px #ff2222,0 0 14px #ff000066} 50%{box-shadow:0 0 0 3px #ff8888,0 0 28px #ff000099} }
+@keyframes blinkBlue   { 0%,100%{box-shadow:0 0 0 3px #2255ff,0 0 14px #0044ff66} 50%{box-shadow:0 0 0 3px #88aaff,0 0 28px #0044ff99} }
+@keyframes blinkGreen  { 0%,100%{box-shadow:0 0 0 3px #00cc44,0 0 14px #00ff4466} 50%{box-shadow:0 0 0 3px #66ff88,0 0 28px #00ff4499} }
+@keyframes blinkGold2  { 0%,100%{box-shadow:0 0 0 3px #ffd700,0 0 14px #ffcc0066} 50%{box-shadow:0 0 0 3px #fff099,0 0 28px #ffd70099} }
+@keyframes blinkPurple { 0%,100%{box-shadow:0 0 0 3px #9933ff,0 0 14px #8800ff66} 50%{box-shadow:0 0 0 3px #cc88ff,0 0 28px #9933ff99} }
+@keyframes blinkCyan   { 0%,100%{box-shadow:0 0 0 3px #00ccff,0 0 14px #00eeff66} 50%{box-shadow:0 0 0 3px #88eeff,0 0 28px #00ccff99} }
+@keyframes blinkPink   { 0%,100%{box-shadow:0 0 0 3px #ff44bb,0 0 14px #ff009966} 50%{box-shadow:0 0 0 3px #ffaadd,0 0 28px #ff44bb99} }
+@keyframes blinkOrange { 0%,100%{box-shadow:0 0 0 3px #ff8800,0 0 14px #ff660066} 50%{box-shadow:0 0 0 3px #ffcc66,0 0 28px #ff880099} }
+@keyframes blinkIce    { 0%,100%{box-shadow:0 0 0 3px #aaeeff,0 0 14px #00ccff44} 50%{box-shadow:0 0 0 3px #ddf8ff,0 0 28px #aaeeff99} }
+@keyframes blinkMagma  { 0%,100%{box-shadow:0 0 0 3px #ff3300,0 0 14px #ff000066,0 0 0 6px #ff880022} 50%{box-shadow:0 0 0 3px #ff9900,0 0 28px #ff440099,0 0 0 8px #ff330044} }
+@keyframes blinkNeon   { 0%,100%{box-shadow:0 0 0 3px #00ff88,0 0 14px #00ff4466,0 0 20px #00ff8833} 50%{box-shadow:0 0 0 3px #88ffcc,0 0 28px #00ff8899,0 0 30px #00ff8866} }
+@keyframes blinkVoid   { 0%,100%{box-shadow:0 0 0 3px #6600cc,0 0 14px #330066aa} 50%{box-shadow:0 0 0 3px #cc44ff,0 0 28px #9900ffcc} }
+@keyframes blinkBloodRed { 0%,100%{box-shadow:0 0 0 3px #cc0000,0 0 14px #88000066} 50%{box-shadow:0 0 0 3px #ff4444,0 0 28px #ff000099,0 0 0 6px #cc000033} }
+@keyframes blinkAurora { 
+  0%  {box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
+  33% {box-shadow:0 0 0 3px #ff00cc,0 0 18px #ff00cc66}
+  66% {box-shadow:0 0 0 3px #00ccff,0 0 18px #00ccff66}
+  100%{box-shadow:0 0 0 3px #00ffcc,0 0 18px #00ffcc66}
+}
+@keyframes blinkStorm  { 
+  0%,100%{box-shadow:0 0 0 3px #aaaaff,0 0 14px #8888ff55}
+  25%    {box-shadow:0 0 0 5px #ffffff,0 0 28px #ffffff99}
+  50%    {box-shadow:0 0 0 3px #6666ff,0 0 14px #4444ff55}
+  75%    {box-shadow:0 0 0 4px #ccccff,0 0 20px #aaaaff77}
+}
+@keyframes blinkRainbow {
+  0%   {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
+  14%  {box-shadow:0 0 0 3px #ff8800,0 0 14px #ff880066}
+  28%  {box-shadow:0 0 0 3px #ffff00,0 0 14px #ffff0066}
+  42%  {box-shadow:0 0 0 3px #00cc44,0 0 14px #00cc4466}
+  57%  {box-shadow:0 0 0 3px #0088ff,0 0 14px #0088ff66}
+  71%  {box-shadow:0 0 0 3px #8800ff,0 0 14px #8800ff66}
+  85%  {box-shadow:0 0 0 3px #ff00cc,0 0 14px #ff00cc66}
+  100% {box-shadow:0 0 0 3px #ff0000,0 0 14px #ff000066}
+}
+@keyframes questReadyPulse {
+  0%,100% { box-shadow: 0 0 0 2px rgba(240,165,0,0.18); }
+  50%      { box-shadow: 0 0 0 5px rgba(240,165,0,0.32); }
+}
+@keyframes previewLinePulse {
+  0%, 100% {
+    opacity: 0.6;
+    box-shadow: 0 0 2px 1px var(--line-glow, #fff3);
+    height: 4px;
+    margin-top: 1px;
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 8px 3px var(--line-glow, #fff9), 0 0 16px 5px var(--line-glow, #fff5);
+    height: 6px;
+    margin-top: 0px;
+  }
+}
+@keyframes previewRainbowSlide {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
 }
 #multiWinScreen {
   display: none;
@@ -870,6 +999,16 @@ button:active { transform: scale(0.97); }
   from { opacity:1; transform:translateY(0)     scale(1); }
   to   { opacity:0; transform:translateY(-10px) scale(0.95); }
 }
+.lobby-player-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; margin: 8px 0;
+  background: var(--bg-color); border-radius: 8px;
+  font-weight: bold; border: 1px solid var(--border-color); font-size: 13px;
+}
+.lobby-player-avatar-wrap {
+  width: 36px; height: 36px; border-radius: 50%;
+  flex-shrink: 0; position: relative; overflow: visible;
+}
 .lobby-player-avatar-wrap img {
   width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
   display: block;
@@ -918,7 +1057,7 @@ button:active { transform: scale(0.97); }
 <style id="mute-skin">
 /* ===== Оформление под Mute =====
    Цвета берутся у приложения (applyMuteTheme копирует --accent, --bg-app, … из родительского окна),
-   поэтому игра меняется вместе с выбранной темой Mute. Значения в :root — запасные (тёмная тема Mute). */
+   поэтому игра меняется вместе с выбранной темой Mute. Значения ниже — запасные (тёмная тема Mute). */
 :root {
   --bg-app: #0f1117; --bg-raised: #14171f; --bg-card: #181b22; --bg-input: #101217;
   --border: #232733; --bg-elevated: #1f2430; --bg-elevated-hover: #2b3142;
@@ -928,143 +1067,116 @@ button:active { transform: scale(0.97); }
   --line: color-mix(in srgb, var(--text) 10%, transparent);
   --surface: color-mix(in srgb, var(--text) 5%, transparent);
   --surface-hover: color-mix(in srgb, var(--text) 9%, transparent);
-  --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
-  --glass: color-mix(in srgb, var(--bg-card) 86%, transparent);
 }
 html[data-theme] {
-  --bg-color: var(--bg-app); --panel-bg: var(--bg-card); --text-color: var(--text); --border-color: var(--border);
-  --btn-primary: var(--accent); --btn-secondary: var(--success);
-  --single-bg: var(--accent-soft); --multi-bg: var(--accent-soft);
-  --win-color: var(--success); --lose-color: var(--danger);
-  --radius: var(--r-md); --shadow: 0 14px 44px rgba(0,0,0,.42);
-  --game-panel-bg: var(--glass); --game-panel-border: var(--line);
-  --game-panel-text: var(--text); --game-panel-text-sub: var(--text-muted);
-  --game-hud-bg: var(--glass); --game-hud-text: var(--text); --game-hud-border: var(--line); --game-hud-shadow: 0 2px 10px rgba(0,0,0,.25);
-  --game-accent-dist: var(--accent); --game-accent-me: var(--text); --game-accent-opp: var(--accent);
-  --game-accent-good: var(--success); --game-row-me: var(--accent-soft);
-  --hp-high: var(--success); --hp-low: var(--danger); --hp-score: var(--accent); --hp-dist: var(--accent);
-  --hp-dmg-bad: var(--danger); --hp-dmg-good: var(--success);
-  --toast-bg: var(--bg-elevated); --toast-border: var(--line); --toast-text: var(--text); --toast-shadow: 0 10px 30px rgba(0,0,0,.4);
+  --bg-color: var(--bg-app);
+  --panel-bg: var(--bg-card);
+  --text-color: var(--text);
+  --border-color: var(--border);
+  --btn-primary: var(--accent);
+  --btn-secondary: var(--success);
+  --single-bg: var(--accent-soft);
+  --multi-bg: var(--accent-soft);
+  --win-color: var(--success);
+  --lose-color: var(--danger);
+  --radius: 12px;
+  --shadow: 0 14px 44px rgba(0,0,0,.42);
+  --game-panel-bg: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  --game-panel-border: var(--line);
+  --game-panel-text: var(--text);
+  --game-panel-text-sub: var(--text-muted);
+  --game-hud-bg: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  --game-hud-text: var(--text);
+  --game-hud-border: var(--line);
+  --game-accent-dist: var(--accent);
+  --game-accent-me: var(--text);
+  --game-accent-opp: var(--accent);
+  --game-accent-good: var(--success);
+  --game-row-me: var(--accent-soft);
+  --hp-high: var(--success);
+  --hp-low: var(--danger);
+  --hp-score: var(--accent);
+  --hp-dist: var(--accent);
+  --hp-dmg-bad: var(--danger);
+  --hp-dmg-good: var(--success);
 }
 body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg-app); color: var(--text); }
-button { font-family: inherit; font-weight: 600; border-radius: var(--r-sm); transition: background .14s, opacity .14s, transform .14s, border-color .14s; }
-button:active:not(:disabled) { transform: scale(.98); }
-select { background: var(--bg-input); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 500; }
-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-select:disabled { opacity: .6; }
 
-/* Кнопки: основная (акцент) и вторичная (поверхность), как в Mute */
-#lobbyStartBtn, #confirmBtn, .win-back-btn { background: var(--accent) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
-#lobbyStartBtn:hover:not(:disabled), #confirmBtn:hover:not(:disabled), .win-back-btn:hover { background: var(--accent-hover) !important; opacity: 1; }
-#confirmBtn:disabled { background: var(--bg-elevated) !important; color: var(--text-faint) !important; opacity: 1; }
-#lobbyLeaveBtn { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
-#lobbyLeaveBtn:hover { background: color-mix(in srgb, var(--danger) 20%, transparent) !important; color: var(--danger) !important; }
-
-/* Лобби */
+/* Лобби — как карточки Mute */
 #lobby { background: var(--bg-app); }
-.lobby-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.lobby-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
 .lobby-card h2 { color: var(--text); font-weight: 700; letter-spacing: -.01em; }
+.player-slot { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-weight: 600; }
 .city-box label { color: var(--text-muted); font-weight: 600; letter-spacing: .04em; }
+select {
+  background: var(--bg-input); color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; font-weight: 500;
+}
+select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:disabled { opacity: .6; cursor: default; }
+button { font-family: inherit; font-weight: 600; border-radius: 10px; transition: background .14s, opacity .14s, transform .14s; }
+button:active:not(:disabled) { transform: scale(.98); }
+#lobbyStartBtn, #confirmBtn, .win-back-btn {
+  background: var(--accent) !important; color: #fff !important; box-shadow: none !important;
+}
+#lobbyStartBtn:hover:not(:disabled), #confirmBtn:hover:not(:disabled), .win-back-btn:hover { background: var(--accent-hover) !important; opacity: 1; }
+#lobbyLeaveBtn {
+  background: var(--surface) !important; color: var(--text) !important;
+  border: 1px solid var(--line) !important; box-shadow: none !important;
+}
+#lobbyLeaveBtn:hover { background: color-mix(in srgb, var(--danger) 22%, transparent) !important; color: var(--danger) !important; }
 
-/* HUD: капсулы как карточки Mute */
-.hud-pill { background: var(--glass); border: 1px solid var(--line); color: var(--text); border-radius: var(--r-md); box-shadow: var(--game-hud-shadow); font-weight: 600; letter-spacing: 0; }
-.hud-pill { padding: 6px 12px; }
-.hud-pill.danger { background: color-mix(in srgb, var(--danger) 82%, #000); border-color: transparent; color: #fff; }
-.hud-pill.pano-done { background: color-mix(in srgb, #d98a1a 80%, #000); border-color: transparent; color: #fff; }
-.map-type-toggle { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: none; }
-.map-type-toggle:hover { background: var(--bg-elevated-hover); transform: none; box-shadow: none; }
-#hudCompassRose, #hudCompassLabel { background: var(--glass); border-color: var(--line); }
-
-/* Мини-карта и панель ответа */
-#map-container { border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
-#map-hint { background: color-mix(in srgb, var(--bg-app) 70%, transparent); color: var(--text-muted); border-radius: 999px; font-weight: 500; }
-.results-box { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: none; color: var(--text); }
-#confirmBtn { border-radius: var(--r-sm); font-weight: 600; letter-spacing: .01em; }
-#mpResultsTable td { border-bottom: 1px solid var(--line); color: var(--text); }
-#mpResultsTable .col-player img { border: 2px solid var(--line); }
-#mpResultsTable .col-time { color: var(--text-muted); }
-.pname-me { color: var(--text); }
-.pname-opp { color: var(--text-muted); }
-
-/* Наблюдение за другими игроками */
-#spectatorMapWrap { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
-#spectateWidget { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 8px 26px rgba(0,0,0,.4); }
-#spectateWidget .sw-title { color: var(--text-muted); letter-spacing: .06em; }
-.sw-player-btn { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--text); }
-.sw-player-btn:hover { background: var(--surface-hover); }
-.sw-player-btn.watching { background: var(--accent-soft); border-color: var(--accent); }
-.sw-player-btn img { border: 2px solid var(--line); }
-#panoBlind { background: color-mix(in srgb, var(--bg-app) 90%, transparent); color: var(--text); font-weight: 600; }
-
-/* Метки игроков на карте */
-.marker-label-name { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+/* HUD и таблица результатов */
+.hud-pill, .hud-player-pill {
+  background: var(--game-hud-bg); border: 1px solid var(--line); color: var(--text);
+  border-radius: 999px; font-weight: 600;
+}
+.results-box { background: var(--game-panel-bg); border: 1px solid var(--line); border-radius: 14px; }
+.map-type-toggle {
+  background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+}
+.map-type-toggle:hover { background: var(--bg-elevated-hover); border-color: var(--line); transform: none; box-shadow: none; }
 
 /* Экран победы и уведомления */
-#multiWinScreen { background: color-mix(in srgb, var(--bg-app) 78%, transparent); backdrop-filter: blur(10px); }
-.multi-win-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); color: var(--text); }
-.win-title { color: var(--text); font-weight: 700; }
-.win-subtitle { color: var(--text-muted); }
-.win-player-row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.multi-win-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.win-player-row { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .win-player-row.winner { background: var(--accent-soft); border-color: var(--accent); }
-.win-player-rank { color: var(--text-muted); font-weight: 700; }
-.win-player-name { color: var(--text); }
-.win-player-score { color: var(--text-muted); }
-.toast-item { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 10px 30px rgba(0,0,0,.4); font-weight: 500; }
-.toast-title { font-weight: 600; }
+.toast-item { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
 
-/* ===== Полоски ХП (как в дуэлях) ===== */
-#hudCompass { top: 64px; left: 16px; transform: none; }
-#hpPanel { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 51; display: flex; gap: 10px; align-items: stretch;
-  pointer-events: none; width: max-content; max-width: calc(100% - 380px); }
-.hp-card { position: relative; flex: 1 1 0; min-width: 0; width: 210px; display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 9px;
-  background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--game-hud-shadow);
-  backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); }
-#hpPanel[data-count="1"] .hp-card, #hpPanel[data-count="2"] .hp-card { width: 270px; }
-.hp-card.me { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
-.hp-card-avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; border: 3px solid var(--role-color); overflow: hidden; box-sizing: border-box; background: var(--bg-elevated); }
-.hp-card-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hp-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.hp-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.hp-card-name { font-size: 12px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hp-card-mult { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: var(--text-muted); background: var(--surface); border: 1px solid var(--line); }
-.hp-card-mult.hot { color: #fff; background: color-mix(in srgb, var(--danger) 80%, #000); border-color: transparent; }
-.hp-card-mult.up { animation: multPop .6s ease; }
-.hp-bar { position: relative; height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
-.hp-fill, .hp-trail { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; width: 100%; }
-.hp-fill { transition: width .5s cubic-bezier(.2,.7,.2,1), background-color .4s; z-index: 2; }
-.hp-trail { background: #fff; opacity: .85; transition: width .7s ease-out; z-index: 1; }
-.hp-fill.hp-high { background: linear-gradient(90deg, #16a34a, #4ade80); }
-.hp-fill.hp-mid { background: linear-gradient(90deg, #d97706, #fbbf24); }
-.hp-fill.hp-low { background: linear-gradient(90deg, #dc2626, #f87171); }
-.hp-card-num { font-size: 12px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1; }
-.hp-num-unit { color: var(--text-muted); font-weight: 600; }
-.hp-card.low .hp-fill { animation: hpLowPulse .9s ease-in-out infinite; }
-.hp-card.dead { opacity: .55; filter: grayscale(1); }
-.hp-card.hit { animation: hpShake .5s cubic-bezier(.36,.07,.19,.97); }
-.hp-card.hit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--danger); opacity: 0; animation: hpFlash .6s ease-out; pointer-events: none; }
-.hp-float { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 22px; font-weight: 800; color: #ff5a5a; text-shadow: 0 2px 8px rgba(0,0,0,.65), 0 0 2px #000;
-  pointer-events: none; animation: hpFloat 1.5s ease-out forwards; white-space: nowrap; z-index: 5; }
-@keyframes hpShake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-6px); } 40%, 60% { transform: translateX(6px); } }
-@keyframes hpFlash { 0% { opacity: .55; } 100% { opacity: 0; } }
-@keyframes hpFloat { 0% { opacity: 0; transform: translate(-50%, -6px) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 4px) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, 46px) scale(1); } }
-@keyframes hpLowPulse { 50% { filter: brightness(1.45); } }
-@keyframes multPop { 30% { transform: scale(1.35); } 100% { transform: scale(1); } }
-
-/* Плашка урона по центру после раунда */
-#dmgSplash { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; display: flex; justify-content: center; }
-#dmgSplash .ds-card { display: none; flex-direction: column; align-items: center; gap: 2px; padding: 12px 26px; border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--bg-app) 74%, transparent); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-#dmgSplash.show .ds-card { display: flex; animation: dsPop 3.2s ease forwards; }
-.ds-row { display: flex; flex-direction: column; align-items: center; }
-.ds-num { font-size: 46px; line-height: 1; font-weight: 800; color: #ff5a5a; text-shadow: 0 4px 18px rgba(255,60,60,.45); font-variant-numeric: tabular-nums; }
-.ds-sub { font-size: 13px; font-weight: 600; color: var(--text-muted); }
-.ds-title { font-size: 20px; font-weight: 700; color: var(--success); }
-@keyframes dsPop { 0% { opacity: 0; transform: scale(.6); } 10% { opacity: 1; transform: scale(1.12); } 18% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-
-/* Красная вспышка по краям экрана, когда урон получаю я */
-#hitFlash { position: absolute; inset: 0; z-index: 55; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(239,68,68,.75); }
-#hitFlash.on { animation: hitFlashAnim .8s ease-out; }
-@keyframes hitFlashAnim { 0% { opacity: 1; } 100% { opacity: 0; } }
+/* Лобби: крупнее карточка, сетка игроков по их числу, корона хоста */
+#lobby .lobby-card { max-width: 560px; padding: 30px 32px; border-radius: 20px; }
+#lobby .lobby-card h2 { font-size: 24px !important; margin-bottom: 14px; }
+#lobby .lobby-card #lobbyRoomCode { letter-spacing: 3px; }
+#lobby .lobby-card > div[style*="font-size: 20px"] { font-size: 24px !important; margin-bottom: 16px !important; }
+#lobby .lobby-card > div[style*="font-size:13px"] { font-size: 14px !important; margin-bottom: 16px !important; }
+#lobby .city-box { margin-bottom: 16px; }
+#lobby .city-box label { font-size: 12px; margin-bottom: 7px; }
+#lobby select { padding: 13px 14px; font-size: 15px; }
+#lobby .timer-settings-row { gap: 14px; }
+#lobbyPlayersContainer { display: grid; gap: 12px; margin: 8px 0 6px; grid-template-columns: repeat(2, 1fr); }
+#lobbyPlayersContainer[data-count="3"] { grid-template-columns: repeat(3, 1fr); }
+#lobbyPlayersContainer[data-count="4"] { grid-template-columns: repeat(2, 1fr); }
+#lobbyPlayersContainer .lobby-player-row {
+  flex-direction: column; justify-content: center; text-align: center;
+  margin: 0; padding: 18px 10px; min-height: 140px; gap: 10px; font-size: 14px; min-width: 0;
+}
+#lobbyPlayersContainer .lobby-player-avatar-wrap { width: 64px; height: 64px; }
+#lobbyPlayersContainer[data-count="4"] .lobby-player-row { min-height: 150px; }
+.lobby-name-line { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; word-break: break-word; }
+.lobby-name-line span { min-width: 0; }
+.host-crown { color: #f5b50a; flex-shrink: 0; }
+#lobby #lobbyStartBtn, #lobby #lobbyLeaveBtn { padding: 14px 16px; font-size: 15px; }
+@media (max-width: 480px) {
+  #lobby .lobby-card { padding: 22px 16px; }
+  #lobbyPlayersContainer { gap: 8px; }
+  #lobbyPlayersContainer[data-count="3"] .lobby-player-row { padding: 14px 6px; font-size: 12px; }
+  #lobbyPlayersContainer[data-count="3"] .lobby-player-avatar-wrap { width: 48px; height: 48px; }
+}
 </style>
 
 </head>
@@ -1110,7 +1222,7 @@ select:disabled { opacity: .6; }
         <option value="0">Нет</option>
         <option value="50" selected>50 м</option>
         <option value="100">100 м</option>
-        <option value="99999">Свободно</option>
+        <option value="99999">Своб.</option>
       </select>
     </div>
 
@@ -1140,27 +1252,26 @@ select:disabled { opacity: .6; }
       </div>
     </div>
 
-    <!-- Игроки: сетка подстраивается под число участников (1-4) -->
-    <div id="lobbyPlayersContainer" data-count="1">
-      <div class="lobby-slot" id="lobbySlot_host">
+    <!-- Слоты игроков (до 4) -->
+    <div id="lobbyPlayersContainer" data-count="2">
+      <div class="player-slot lobby-player-row" id="lobbySlot_host">
         <div class="lobby-player-avatar-wrap" id="lobbyAvatar_host"><img id="lobbyAvatarImg_host" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-slot-name"><svg class="crown-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18v2H3zM3 8l4.5 4L12 4l4.5 8L21 8l-2 9H5z"/></svg><span id="lobbyName_host"></span></div>
+        <div class="lobby-name-line"><svg class="host-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 7.5l4.6 4.1L12 4.5l4.4 7.1L21 7.5 19.2 19H4.8L3 7.5zm2.2 13.2h13.6v1.6H5.2v-1.6z"/></svg><span id="lobbyName_host">Хост: Инициализация...</span></div>
       </div>
-      <div class="lobby-slot" id="lobbySlot_p2" style="display:none;">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p2"><img id="lobbyAvatarImg_p2" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-slot-name"><span id="lobbyName_p2"></span></div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p2">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p2" style="display:none;"><img id="lobbyAvatarImg_p2" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <div class="lobby-name-line"><span id="lobbyName_p2">Ожидание игрока...</span></div>
       </div>
-      <div class="lobby-slot" id="lobbySlot_p3" style="display:none;">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p3"><img id="lobbyAvatarImg_p3" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-slot-name"><span id="lobbyName_p3"></span></div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p3" style="display:none;">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p3" style="display:none;"><img id="lobbyAvatarImg_p3" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <div class="lobby-name-line"><span id="lobbyName_p3">Ожидание игрока...</span></div>
       </div>
-      <div class="lobby-slot" id="lobbySlot_p4" style="display:none;">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p4"><img id="lobbyAvatarImg_p4" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-slot-name"><span id="lobbyName_p4"></span></div>
+      <div class="player-slot lobby-player-row pulse-text" id="lobbySlot_p4" style="display:none;">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_p4" style="display:none;"><img id="lobbyAvatarImg_p4" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <div class="lobby-name-line"><span id="lobbyName_p4">Ожидание игрока...</span></div>
       </div>
     </div>
-    <div id="lobbyWaitHint">Ждём приглашённых игроков...</div>
-
+    
     <button id="lobbyStartBtn" class="btn-wide">Запустить игру</button>
     <button id="lobbyLeaveBtn" class="btn-wide">Покинуть комнату</button>
   </div>
@@ -1173,7 +1284,7 @@ select:disabled { opacity: .6; }
     <div id="pano">
       <div class="pano-shield"></div>
       <div id="panoBlind">
-                Время осмотра истекло!<br>
+        Время осмотра истекло!<br>
         <span style="font-size:13px; font-weight:normal; opacity:0.65;">Поставьте метку на карте ниже</span>
       </div>
     </div>
@@ -1202,21 +1313,19 @@ select:disabled { opacity: .6; }
         </div>
         <div id="hudCompassLabel">С</div>
       </div>
-      <!-- Полоски ХП игроков (как в дуэлях): по центру сверху -->
-      <div id="hpPanel" data-count="0"></div>
       <div class="hud-left">
         <div class="hud-pill" id="hudRound">Раунд 1</div>
+        <!-- В мультиплеере заменяется на hud-player-pill с аватаркой -->
+        <div class="hud-pill" id="hudScore">0 очков</div>
+        <div id="hudOpponentsWrap" style="display:none;gap:5px;align-items:center;"></div>
         <div class="hud-pill" id="hudRoom" style="display:none; color:#ffcc88;">Комната: ---</div>
       </div>
       <div class="hud-right">
-        <div class="hud-pill" id="hudPanoTimer" style="display:none;">Пано --</div>
-        <div class="hud-pill" id="hudTimer" style="display:none;">Раунд --</div>
+        <div class="hud-pill" id="hudPanoTimer" style="display:none;">--</div>
+        <div class="hud-pill" id="hudTimer" style="display:none;">--</div>
               </div>
     </div>
 
-
-    <div id="dmgSplash"></div>
-    <div id="hitFlash"></div>
 
     <!-- Скрытые элементы для совместимости с JS-логикой -->
     <div id="panoTimerDisplay" style="display:none;"></div>
@@ -1226,7 +1335,7 @@ select:disabled { opacity: .6; }
     <div id="right">
       <div id="map-container" id="mapWrap">
         <div id="map"></div>
-        <div id="map-hint">Наведи, чтобы увеличить</div>
+        <div id="map-hint">Наведи чтобы увеличить</div>
       </div>
 
       <div id="ui">
@@ -1254,7 +1363,7 @@ select:disabled { opacity: .6; }
 
     <!-- Виджет наблюдения (снизу-слева) -->
     <div id="spectateWidget">
-      <div class="sw-title">Наблюдать за:</div>
+      <div class="sw-title">👁 Наблюдать за:</div>
       <div class="sw-list" id="spectateList"></div>
     </div>
 
@@ -1358,6 +1467,9 @@ let roundConfirmed = false;
 // Цвет каждого игрока (рамка аватара и линия на карте)
 const ROLE_COLORS = { host: "#6366f1", p2: "#22c55e", p3: "#e0a526", p4: "#ec4899" };
 
+
+
+
 // Helper: returns CSS variable name for HP colour based on pct
 function getHpColorVar(pct, isDead) {
   if (isDead || pct <= 0) return "var(--hp-dead)";
@@ -1365,6 +1477,7 @@ function getHpColorVar(pct, isDead) {
   if (pct > 0.3) return "var(--hp-mid)";
   return "var(--hp-low)";
 }
+
 
 class CustomHTMLOverlay extends google.maps.OverlayView {
   constructor(latlng, element, map) {
@@ -1396,6 +1509,30 @@ class CustomHTMLOverlay extends google.maps.OverlayView {
   }
 }
 
+
+
+
+
+
+
+// Settings modal
+
+
+
+
+
+
+
+
+
+
+
+// Dark map toggle
+
+
+// Language buttons (stub — EN will be added later)
+
+
 // Patch theme toggle to respect dark map setting
 const mapTypeToggle = document.getElementById("mapTypeToggle");
 mapTypeToggle.addEventListener("click", () => {
@@ -1410,6 +1547,41 @@ mapTypeToggle.addEventListener("click", () => {
     mapTypeToggle.innerText = "Спутник";
   }
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Инициализируем при загрузке
+
+
+// Динамически заполняем citySelect всеми городами из объекта cities
+
+
+
+
+
+
+
+
+// Лидерборд — открыть карту выбора города
+
+
+
+
+
+
+
+
 
 function openLobbyUI() {
   document.getElementById("lobby").style.display = "flex";
@@ -1469,8 +1641,9 @@ function openGameUI() {
   document.getElementById("roomDisplay").style.display = "block";
   document.getElementById("roomDisplay").innerText = `Рум: ${roomId}`;
   document.getElementById("opponentScore").style.display = "none";
+  document.getElementById("hudOpponentsWrap").style.display = "flex";
   document.getElementById("hudRoom").style.display = "block";
-  document.getElementById("hudRoom").innerText = `Комната ${roomId}`;
+  document.getElementById("hudRoom").innerText = `${roomId}`;
   const mpRow = document.getElementById("mpStatusRow");
   if (mpRow) mpRow.style.display = "flex";
   document.getElementById("hudTimer").style.display = "block";
@@ -1562,6 +1735,26 @@ function handleTimeOut() {
   // Если точка уже была поставлена игроком — засчитываем её как обычный ответ
   processConfirmation();
 }
+
+
+
+
+
+
+
+
+
+
+
+// ================= СОЛО РЕЖИМ =================
+
+
+
+
+// ================= МУЛЬТИПЛЕЕР =================
+
+
+
 
 document.getElementById("lobbyStartBtn").addEventListener("click", async () => {
   if (myRole !== "host" || !roomId) return;
@@ -1661,25 +1854,34 @@ function listenToRoom() {
 
     // Хост
     if (data.host) {
-      document.getElementById("lobbyName_host").innerText = data.host.name;
+      document.getElementById("lobbyName_host").innerText = `Хост: ${data.host.name}`;
       setLobbyPlayerAvatar("host", data.host.avatar || "");
     }
-
-    // Остальные игроки: показываем только занятые места, сетка подстраивается под их число
-    let _lobbyCount = 1;
-    for (const role of ["p2", "p3", "p4"]) {
+    
+    // p2/p3/p4 — универсальный обработчик слотов
+    const nonHostRoles = ["p2","p3","p4"];
+    for (const role of nonHostRoles) {
       const slotEl = document.getElementById(`lobbySlot_${role}`);
       const nameEl = document.getElementById(`lobbyName_${role}`);
+      const avatarWrapEl = document.getElementById(`lobbyAvatar_${role}`);
       if (!slotEl || !nameEl) continue;
+
       const pd = data[role];
       if (pd && pd.name) {
-        _lobbyCount++;
-        slotEl.style.display = "";
+        slotEl.classList.remove("pulse-text");
         nameEl.innerText = pd.name;
         setLobbyPlayerAvatar(role, pd.avatar || "");
+        if (avatarWrapEl) avatarWrapEl.style.display = "";
         if (myRole === "host" && role === "p2") lastGuestUid = pd.uid;
       } else {
-        slotEl.style.display = "none";
+        // Слот пустой
+        const neededIdx = nonHostRoles.indexOf(role); // 0,1,2
+        const needed = neededIdx + 2 <= maxPlayers;
+        if (needed) {
+          slotEl.classList.add("pulse-text");
+          nameEl.innerText = "Ожидание игрока...";
+          if (avatarWrapEl) avatarWrapEl.style.display = "none";
+        }
         // p2 покинул — уведомление хосту
         if (role === "p2" && myRole === "host" && lastGuestUid !== null && !_guestLeftToastPending) {
           lastGuestUid = null;
@@ -1690,8 +1892,8 @@ function listenToRoom() {
         }
       }
     }
-    document.getElementById("lobbyPlayersContainer").dataset.count = String(_lobbyCount);
-    document.getElementById("lobbyWaitHint").style.display = _lobbyCount === 1 ? "" : "none";
+    
+    updateLobbyGrid(data);
 
     // Показываем кнопку старта если хост и достаточно игроков зашло
     if (myRole === "host") {
@@ -1712,6 +1914,7 @@ function listenToRoom() {
       if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < panoSecondsLeft) {
         panoSecondsLeft = data.syncPanoSecondsLeft;
       }
+
 
       if (currentLocalRound !== round && data.locations && data.locations[round - 1]) {
         currentLocalRound = round;
@@ -1779,7 +1982,7 @@ function listenToRoom() {
         const fbScore = parseInt(myData.score);
         if (!isNaN(fbScore) && fbScore !== totalScore) {
           totalScore = fbScore;
-          updateHUD();
+          updateHUD(); // перерисовать hudScore сразу
         }
       }
 
@@ -1906,8 +2109,6 @@ async function notifyAbandon() {
 }
 
 function backToMenuUI() {
-  for (const k of Object.keys(_hpState)) delete _hpState[k];
-  const _hp = document.getElementById("hpPanel"); if (_hp) _hp.innerHTML = "";
   document.body.classList.remove("game-active");
   stopTimer();
   if (roomListenerRef) off(roomListenerRef);
@@ -1947,6 +2148,42 @@ function setLobbyPlayerAvatar(role, avatarUrl) {
   // Рамки в лобби не показываем — только чистый аватар
 }
 
+// Сетка слотов лобби: подстраивается под число игроков
+function updateLobbyGrid(data) {
+  const container = document.getElementById("lobbyPlayersContainer");
+  if (!container) return;
+  const roles = ["p2", "p3", "p4"];
+  const maxP = Math.max(2, Math.min(4, parseInt(maxPlayers) || 4));
+  const occupied = roles.filter(r => data && data[r] && data[r].name);
+  // хост + зашедшие + один свободный слот (пока не набран максимум)
+  const target = Math.min(maxP, occupied.length + 2);
+  let freeToShow = target - 1 - occupied.length;
+  roles.forEach(role => {
+    const slot = document.getElementById("lobbySlot_" + role);
+    const nameEl = document.getElementById("lobbyName_" + role);
+    const wrap = document.getElementById("lobbyAvatar_" + role);
+    if (!slot) return;
+    if (occupied.includes(role)) {
+      slot.style.display = "";
+      slot.classList.remove("pulse-text");
+    } else if (freeToShow > 0) {
+      freeToShow--;
+      slot.style.display = "";
+      slot.classList.add("pulse-text");
+      if (nameEl) nameEl.innerText = "Ожидание игрока...";
+      if (wrap) wrap.style.display = "none";
+    } else {
+      slot.style.display = "none";
+    }
+  });
+  container.dataset.count = String(target);
+}
+
+
+
+
+
+
 // ================= МАРКЕР ПРАВИЛЬНОГО МЕСТА =================
 function buildTargetMarkerElement() {
   const tc = "#ef4444";
@@ -1960,7 +2197,7 @@ function buildTargetMarkerElement() {
   ring.style.cssText = `position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid ${rgba(0.75)};animation:targetRing 1.4s ease-in-out infinite;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;`;
   const center = document.createElement("div");
   center.style.cssText = `width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,${tc},${tc}bb);border:2px solid #fff;box-shadow:0 1px 6px ${rgba(0.7)},0 0 0 2px ${rgba(0.3)};display:flex;align-items:center;justify-content:center;font-size:11px;z-index:1;position:relative;box-sizing:border-box;pointer-events:none;`;
-  const dot = document.createElement("div"); dot.style.cssText = "width:8px;height:8px;border-radius:50%;background:#fff;"; center.appendChild(dot);
+  center.innerHTML = '<div style="width:8px;height:8px;border-radius:50%;background:#fff;"></div>';
   outer.append(pulse, ring, center);
   return outer;
 }
@@ -1975,8 +2212,8 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
   const container = document.createElement("div");
   container.className = `custom-avatar-marker ${extraClass}`;
   const color = ROLE_COLORS[role] || ROLE_COLORS.host;
-  container.style.border = `3px solid ${color}`;
-  container.style.boxShadow = "0 2px 8px rgba(0,0,0,0.45)";
+  container.style.borderColor = color;
+  container.style.boxShadow = `0 0 0 2px ${color}55, 0 2px 8px rgba(0,0,0,0.5)`;
 
   const img = document.createElement("img");
   img.src = avatarUrl && avatarUrl.trim() !== "" ? avatarUrl : DEFAULT_AVATAR;
@@ -1994,6 +2231,28 @@ function buildAvatarElement(avatarUrl, extraClass, nameText, role) {
 }
 
 function initMapContainersOnly() { streetService = new google.maps.StreetViewService(); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Раньше здесь был только геофильтр по кругу (расстояние от центра).
+// Теперь, если для города уже загружен настоящий полигон границ из OSM
+// (см. _getCityBoundary), используется точный point-in-polygon тест по
+// реальной форме города — это и не даёт точке улететь за город (как
+// бывало с кругом для компактных городов типа Чернигова), и не отсекает
+// настоящие, но удалённые от точечного центра районы (как западная
+// часть Токио). Если полигон ещё не загружен/не найден — используется
+// прежний круг как безопасный фолбэк, чтобы игра не блокировалась.
+
 
 // ── Проверка города панорамы по адресу (Geocoding API) ───────────────────
 // Вместо локальных полигонов границ (CITY_BOUNDARIES) точность определения
@@ -2014,6 +2273,64 @@ function initMapContainersOnly() { streetService = new google.maps.StreetViewSer
 // независимо от страны. Это не меняет язык самой карты/интерфейса — language=en
 // используется только для этого служебного запроса.
 
+// Типы компонентов адреса, которые надёжно соответствуют именно населённому
+// пункту (городу), а НЕ району/области вокруг него.
+//
+// ВАЖНО: administrative_area_level_2/3 — это район/область (например,
+// "Chernihivskyi District", "Chernihiv Oblast"), и их название очень часто
+// совпадает (или включает) название самого города, хотя сам район намного
+// больше и включает соседние сёла. Если сравнивать с этими уровнями, то
+// панорама из села в том же районе будет ошибочно засчитана как находящаяся
+// в городе — именно это вызывало промахи "не в городе, а в соседнем селе".
+// Поэтому сравниваем только с типами, которые Google присваивает именно
+// конкретному населённому пункту точки, а не вмещающему его району/области.
+//
+// "locality"/"postal_town" покрывают подавляющее большинство стран, но не
+// все: для части городов (часто — там, где нет официального полигона в
+// OSM/Nominatim, например новые в этой игре города вроде Сеула, Маската,
+// Кигали, Ханоя) Google присваивает имя города компоненту другого типа —
+// "sublocality_level_1" (крупный город как часть мегаполиса) либо, в
+// отдельных странах без отдельного уровня "город", самому нижнему
+// административному уровню "administrative_area_level_2"/"_level_3".
+// Без этих типов в списке проверка по адресу всегда возвращала false для
+// таких городов, и панорамы там бракавались (и игра проваливалась в более
+// грубый круговой фолбэк значительно чаще, чем для городов с "locality").
+// Добавляем их КАК ДОПОЛНИТЕЛЬНЫЙ, а не основной критерий — основной поиск
+// всё так же сначала проверяет "locality"/"postal_town" (см. порядок ниже),
+// и только если ни один компонент адреса не дал явного locality/postal_town,
+// используется more permissive набор типов для финальной попытки сравнения.
+
+
+
+
+// Достаём ключ Google Maps API из уже подключённого <script> тега —
+// чтобы не дублировать ключ в коде вручную.
+
+
+// Превращает идентификатор города вида "NewYork" / "SaintPetersburg" в
+// читаемое английское название "New York" / "Saint Petersburg" — так как
+// сами ID городов в этой игре уже являются английскими названиями в CamelCase.
+
+
+// Нормализация строки для нестрогого сравнения названий городов:
+// убираем диакритику, регистр и небуквенные символы.
+
+
+// Возвращает список «ожидаемых» названий выбранного города для сравнения
+// с адресными компонентами от Google. Английское название (из ID города) —
+// основное, т.к. ответ Geocoding API всегда запрашивается на английском
+// (language=en), плюс русское название как доп. подстраховка.
+
+
+// Сверяет одно нормализованное название из адреса с ожидаемыми названиями города.
+
+
+// Обратное геокодирование точки и проверка, что в её адресе встречается
+// название выбранного города. Возвращает Promise<boolean>.
+// При ошибке запроса (нет сети/лимит/нет API-ключа) — не блокируем игру и
+// считаем точку допустимой, полагаясь на предварительный радиус-фильтр.
+
+
 // ── Реальная форма города (OpenStreetMap/Nominatim) ───────────────────
 // Один и тот же полигон используется и для подсветки границ на карте,
 // и для генерации точек игры — это гарантирует, что точка раунда не
@@ -2021,6 +2338,74 @@ function initMapContainersOnly() { streetService = new google.maps.StreetViewSer
 // фиксированного радиуса) и что она равномерно распределена по всей
 // реальной форме города, включая вытянутые/неправильные районы
 // (например, западная часть Токио).
+
+// Point-in-polygon (ray casting) для одного кольца координат GeoJSON
+// (массив [lng, lat]). Возвращает true, если точка внутри кольца.
+
+
+// Проверка точки внутри одного полигона GeoJSON (с учётом дырок —
+// первое кольцо — внешний контур, остальные — вырезы).
+
+
+// Проверка точки внутри GeoJSON геометрии типа Polygon или MultiPolygon.
+
+
+// Bounding box GeoJSON геометрии — {minLat, maxLat, minLng, maxLng}.
+
+
+
+
+// Из списка кандидатов Nominatim выбираем тот, что реальнее всего
+// соответствует именно контуру населённого пункта (а не области/района/
+// агломерации/улицы):
+//  1) обязателен реальный полигон (Polygon/MultiPolygon), не точка;
+//  2) addresstype/type из Nominatim — самое надёжное поле для уровня
+//     иерархии (Manchester возвращается с addresstype="city", тогда как
+//     область/район — addresstype="state"/"county"/"state_district").
+//     Берём ТОЛЬКО кандидатов с городским addresstype и явно отбрасываем
+//     административные единицы регионального уровня — иначе (как было
+//     раньше) более крупная область выигрывает у города просто по площади.
+//  3) среди оставшихся — Nominatim уже сортирует по релевантности
+//     (importance), поэтому берём первый, а не "самый большой по площади".
+
+
+// Nominatim присваивает place_rank по уровню адм. иерархии: страна ~4,
+// область/штат/регион ~8-12, город/городской округ ~16, район города ~17-20.
+// Это куда надёжнее, чем addresstype — то поле иногда приходит undefined
+// для relation с class=boundary/type=administrative (целые области), и
+// тогда фильтр "не регион" по addresstype пропускал их по ошибке, потому
+// что undefined не входит в список региональных типов.
+
+
+
+// centerHint — известные нам координаты центра города (cityData.center).
+// КРИТИЧЕСКАЯ ЗАЩИТА: кандидат принимается только если этот центр
+// реально лежит внутри его геометрии. Это отсекает случаи, когда OSM
+// relation для области/района построен как "регион МИНУС сам город"
+// (так в реальности устроена, например, Київська область — Київ в неё
+// административно не входит, и в OSM область хранится как полигон с
+// дыркой ровно в форме города). Без этой проверки такой полигон мог
+// пройти все остальные фильтры и подсветить "всё вокруг города, кроме
+// самого города" — именно тот случай, который нужно исправить.
+
+
+
+
+
+
+// Выполняет один поисковый запрос к Nominatim и возвращает массив кандидатов
+// (или [] при ошибке/нет сети — не бросает исключение наружу).
+
+
+
+
+// Единая точка доступа к границе города — используется и подсветкой на
+// карте, и генерацией точек игры, чтобы оба места видели одну и ту же
+// реальную форму города. Запрос выполняется один раз на город и кэшируется.
+
+
+
+
 
 function initGoogleMaps(centerPosition) {
   window.map = new google.maps.Map(document.getElementById("map"),{
@@ -2098,6 +2483,8 @@ function updateCompass(heading) {
   const dirs = ["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"];
   label.textContent = dirs[Math.round(((heading % 360) + 360) % 360 / 45) % 8];
 }
+
+
 
 // ===== /КОМПАС =====
 
@@ -2245,8 +2632,48 @@ function closeSpectatorMode() {
 
 function removeLiveOppMarkerOnMyMap() { /* маркер соперника до ответа скрыт */ }
 
+
+
+
+
+// ── Полосовое распределение точек раунда (центр / середина / окраина) ──
+// Чтобы раунды не "залипали" в центре города, точка каждого раунда
+// сначала тянется к одному из трёх поясов удалённости от центра
+// (ближний/средний/дальний), причём один и тот же пояс не повторяется
+// два раунда подряд для одного и того же города — так за несколько
+// раундов гарантированно бывают и центральные, и окраинные точки.
+
+
+
+
+
+// Случайная точка в кольце [minFrac*radius, maxFrac*radius] от центра,
+// с равномерной плотностью по площади кольца (а не по радиусу).
+
+
+// Версия _randomPointInCityShape с привязкой к конкретному поясу удалённости:
+// если есть настоящий полигон города — ищем точку нужного пояса внутри него;
+// если за разумное число попыток не нашли — отдаём обычную равномерную точку
+// по всему полигону/кругу (чтобы поиск панорамы точно не застрял).
+
+
 // Анкоры для городов удалены — точка для раунда теперь генерируется
 // случайно в радиусе (gameRadius) от географического центра города.
+
+// ── Умная система генерации панорам ───────────────────────────────────
+// История последних панорам для антиповтора
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ── Генерация точки игры ──────────────────────────────────────────────
 // Система якорей (CITY_ANCHORS, сетка покрытия, ручные точки) удалена.
@@ -2255,6 +2682,25 @@ function removeLiveOppMarkerOnMyMap() { /* маркер соперника до 
 // географического центра города (cityData.center). Чем больше город,
 // тем больше радиус поиска панорамы у Street View — радиус подгоняется
 // под конкретный город через его собственный gameRadius/radius.
+
+// Запрашивает у Street View реальную ближайшую панораму к точке candidate
+// и проверяет её адрес (для конкретных городов) — используется и в
+// основном цикле поиска, и в запасном варианте.
+
+
+// Запасной вариант после исчерпания maxAttempts: пробуем несколько
+// случайных точек в радиусе/полигоне города, затем — сам центр со
+// постепенно расширяющимся радиусом поиска панорамы, и только в крайнем
+// случае отдаём координаты центра без подтверждённой панорамы.
+
+
+// Случайная точка внутри настоящей формы города: если полигон границ
+// (geojson) загружен — берём случайную точку в его bounding box и
+// проверяем point-in-polygon (несколько попыток подряд, без сети — это
+// быстро); если за разумное число попыток не попали в полигон, либо
+// полигон не загружен/не найден — используем старый честный круг от
+// географического центра радиусом gameRadius/radius как надёжный фолбэк.
+
 
 // Хабы по всему миру, где есть покрытие Street View: случайная точка берётся в радиусе 700 км от хаба.
 const WORLD_HUBS = [
@@ -2295,6 +2741,9 @@ async function randomPanoramaPoint() {
     tryPoint();
   });
 }
+
+
+
 
 document.getElementById("confirmBtn").addEventListener("click", () => {
   if(roundConfirmed) return;
@@ -2461,7 +2910,6 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   }
 
   updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap);
-  showDamageSplash(res, roomData);
 
   if (earlyEnd) {
     document.getElementById("mpStatus").innerText = "Игра завершена!";
@@ -2509,6 +2957,8 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
   }
 }
 
+
+
 // ---- Кастомный экран победы мультиплеера ----
 function showMultiWinScreen() {
   // Собираем данных всех игроков из Firebase (из текущего состояния комнаты)
@@ -2526,7 +2976,7 @@ function showMultiWinScreen() {
     // Сортировка по убыванию очков
     players.sort((a, b) => b.score - a.score);
 
-    const medals = ["1", "2", "3", "4"];
+    const medals = ["", "", "", ""];
     const listEl = document.getElementById("winPlayersList");
     listEl.innerHTML = "";
 
@@ -2595,6 +3045,7 @@ document.getElementById("winBackBtn")?.addEventListener("click", async () => {
   openLobbyUI();
 });
 
+
 function clearGameLayout() {
   // Сброс кнопки подтверждения (для выбывших на след. раунд)
   // НЕ сбрасываем _isEliminated здесь — это делается только при возврате в лобби
@@ -2622,39 +3073,240 @@ function clearGameLayout() {
   if (mpStatus) mpStatus.style.display = "none";
 }
 
+
+
+
+
 // ================= СИСТЕМА СКИНОВ =================
 
+// Промокоды удалены
+
+
+
+
+
+// ── ПРОФИЛЬ В FIREBASE (скины, монеты, статистика) ──────────────────────────
+// Данные хранятся в Realtime DB: users/{uid}/profile
+// Локальный кеш обновляется сразу, Firebase — асинхронно.
+ // локальный кеш профиля
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Безопасный ключ для цвета (Firebase не допускает # в ключах)
+
+
+// Check if a specific color is unlocked (shared between borders and lines)
+
+
+
+// =============== ГАЧА СИСТЕМА ===============
+// Используем тот же пул цветов что и палитра кастомизации
+
+
+
+
+
+
+// Таблица монеток для гачи 1 (крутка 100)
 // coinChance растёт по мере того как скины кончаются
 // Возможные выпадения монет: 10, 50, 100, 200, 300
 
+// Веса для монет (редкость): 10=50%, 50=28%, 100=14%, 200=6%, 300=2%
+
+
+
+
+
+
+// =============== ГАЧА 2: МИГАЮЩИЕ СКИНЫ ===============
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// =============== ГАЧА 3: ЦВЕТ МАРКЕРА ЦЕЛИ ===============
+// Используем тот же пул цветов что и гача 1, но ключ "targetColor_"
+
+
+
+
+
+// Гача 3 монеты (те же веса что гача 1)
+
+
+
+
+
+
+// =============== ГАЧА 4: ФЛАГИ СТРАН ===============
+// Список флагов = все страны из COUNTRIES
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// =============== ВКЛ. КАСТОМИЗАЦИИ: МАРКЕР ПРАВИЛЬНОГО ОТВЕТА ===============
+
+
+
+
+
+
+
+// Монеты гачи 4 (точно как у шайни-гачи: те же суммы и веса)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Таблица монеток для гачи 2 (крутка 250)
 // Возможные выпадения: 50, 100, 250, 500, 1000
+
+// Веса: 50=50%, 100=27%, 250=14%, 500=7%, 1000=2%
+
+
+
+
+
+
+
+
+
+
+// Применить рамку к элементу аватара
+
+
+// Цвет линии по скину — все скины линий отключены, используется единый цвет
+
+
+
+
+// Рендер превью скина
+// ===== МИНИ-КАРТА ПРЕВЬЮ СКИНОВ =====
+
+
+
+
+
+
+
+// Две фиксированные точки: игрок и "цель"
+ // Париж
+ // Лувр
+
+
+
+
+
+// Рендер сетки скинов
+
+
+// Обновить аватарку в хедере
+
+
+
+
+
+
+// Открыть/закрыть окно скинов
+
+
+
+// Проверка разблокировки по попаданиям/промахам — тосты удалены
+
 
 // ================= УВЕДОМЛЕНИЯ О РАЗБЛОКИРОВКЕ =================
 function showGameConfirm(title, subtitle, onConfirm) {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const bg      = isDark ? "#23232d" : "#ffffff";
+  const border  = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.10)";
+  const titleC  = isDark ? "#f0f0f0" : "#1a1a2e";
+  const subC    = isDark ? "#999" : "#666";
+  const cancelBg   = isDark ? "rgba(255,255,255,0.07)" : "#f2f2f2";
+  const cancelC    = isDark ? "#ccc" : "#444";
+  const cancelBor  = isDark ? "rgba(255,255,255,0.12)" : "#ddd";
+
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1000000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);";
-  const box = document.createElement("div");
-  box.style.cssText = "background:var(--bg-card);border:1px solid var(--line);border-radius:16px;padding:26px 28px 22px;box-shadow:var(--shadow);text-align:center;max-width:320px;width:90%;color:var(--text);";
-  const t = document.createElement("div");
-  t.style.cssText = "font-size:17px;font-weight:700;margin-bottom:6px;";
-  t.textContent = title;
-  const sub = document.createElement("div");
-  sub.style.cssText = "font-size:13px;color:var(--text-muted);margin-bottom:22px;line-height:1.5;";
-  sub.textContent = subtitle;
-  const row = document.createElement("div");
-  row.style.cssText = "display:flex;gap:10px;";
-  const cancel = document.createElement("button");
-  cancel.textContent = "Отмена";
-  cancel.style.cssText = "flex:1;padding:10px 0;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;";
-  const ok = document.createElement("button");
-  ok.textContent = "Выйти";
-  ok.style.cssText = "flex:1;padding:10px 0;border-radius:10px;border:none;background:var(--danger);color:#fff;font-size:14px;font-weight:700;cursor:pointer;";
-  row.append(cancel, ok);
-  box.append(t, sub, row);
-  overlay.appendChild(box);
+  overlay.innerHTML = `
+    <div style="
+      background:${bg};
+      border-radius:22px;
+      padding:32px 36px 28px;
+      box-shadow:0 12px 48px rgba(0,0,0,0.35);
+      border:1px solid ${border};
+      text-align:center;
+      max-width:300px;
+      width:90%;
+    ">
+      <div style="font-size:36px;margin-bottom:10px;line-height:1;">${title.split(" ")[0]}</div>
+      <div style="font-size:17px;font-weight:700;color:${titleC};margin-bottom:6px;">${title.slice(title.indexOf(" ")+1)}</div>
+      <div style="font-size:13px;color:${subC};margin-bottom:26px;line-height:1.5;">${subtitle}</div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button id="_gcCancel" style="
+          flex:1;padding:11px 0;border-radius:13px;
+          border:1px solid ${cancelBor};
+          background:${cancelBg};color:${cancelC};
+          font-size:14px;font-weight:600;cursor:pointer;
+          transition:opacity .15s;
+        ">Отмена</button>
+        <button id="_gcConfirm" style="
+          flex:1;padding:11px 0;border-radius:13px;border:none;
+          background:linear-gradient(135deg,#c0392b,#e74c3c);
+          color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+          box-shadow:0 3px 12px rgba(231,76,60,0.35);
+          transition:opacity .15s;
+        ">Выйти</button>
+      </div>
+    </div>`;
   document.body.appendChild(overlay);
-  cancel.onclick = () => overlay.remove();
-  ok.onclick = () => { overlay.remove(); onConfirm(); };
+  overlay.querySelector("#_gcCancel").onmouseenter  = e => e.target.style.opacity = "0.75";
+  overlay.querySelector("#_gcCancel").onmouseleave  = e => e.target.style.opacity = "1";
+  overlay.querySelector("#_gcConfirm").onmouseenter = e => e.target.style.opacity = "0.85";
+  overlay.querySelector("#_gcConfirm").onmouseleave = e => e.target.style.opacity = "1";
+  overlay.querySelector("#_gcCancel").onclick  = () => overlay.remove();
+  overlay.querySelector("#_gcConfirm").onclick = () => { overlay.remove(); onConfirm(); };
   overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
 }
 
@@ -2686,6 +3338,131 @@ function showProfileToast(icon, title, subtitle, color) {
   item.addEventListener("click", () => { clearTimeout(timer); hide(); });
 }
 
+
+
+// Секретная кнопка клоуна
+
+
+
+
+
+
+// Вкладки
+
+
+// Промокод
+
+
+// ================= НАСТРОЙКА И ИЗМЕНЕНИЕ ПРОФИЛЯ =================
+
+
+
+// 1. Отслеживание входа пользователя
+
+
+// 2. Открытие окна редактирования
+
+
+// Живое превью авы при вводе ссылки
+
+
+// 3. Закрытие окна
+
+
+
+
+// 4. Сохранение изменений
+
+
+// ================= МОНЕТКИ =================
+// coins хранятся в Firebase, значение инициализируется из localStorage как фоллбек
+// и перезаписывается после loadUserProfile().
+
+
+// Daily login bonus — привязан к Firebase профилю, запускается после loadUserProfile
+
+
+
+// Update on page load
+
+
+
+
+
+
+
+
+
+
+// Начисление монеток при подтверждении результата
+// Монетки только за: идеальное попадание (<=20м) = 50, попадание в радиус 1 (<=1км) = 50
+
+
+// ================= КВЕСТЫ =================
+ // обновление в 12:00
+
+
+// Пул ежедневных квестов. У каждого шаблона есть варианты сложности (target меняется),
+// итоговая награда подбирается алгоритмом так, чтобы сумма 4 квестов была 250-350 монет.
+
+
+// Пул недельных квестов. Сложность влияет на размер цели и на итоговую награду (1500-3500).
+
+
+
+
+
+
+
+
+
+// Простой детерминированный PRNG на основе строкового сида (чтобы у всех в один день/неделю были одни квесты)
+
+
+
+
+// Генерирует набор квестов на период, балансируя суммарную награду в заданном диапазоне
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Добавляет прогресс по указанному типу метрики к активным квестам (дневным и недельным)
+
+
+
+
+// Помечает все текущие выполненные квесты как просмотренные (вызывается при открытии окна квестов)
+
+
+
+
+
+
+
+
+
+// Проверяем сброс квестов каждую минуту — если вкладка открыта через 14:00, квесты обновятся автоматически
+
+
+
+
+
+
+
+
+
+
+
 // ================= HUD =================
 function updateHUD() {
   const roundEl = document.getElementById("hudRound");
@@ -2693,17 +3470,19 @@ function updateHUD() {
     const roundText = document.getElementById("round")?.innerText || "";
     roundEl.innerText = roundText || `Раунд ${round}`;
   }
+  const scoreEl = document.getElementById("hudScore");
+  if (scoreEl) scoreEl.style.display = "none";
 
   const hudPano = document.getElementById("hudPanoTimer");
   if (hudPano) {
     if (panoSecondsLeft <= 0) {
-      hudPano.innerText = "Пано ✗";
+      hudPano.innerText = "✗";
       hudPano.className = "hud-pill pano-done";
     } else if (roundConfirmed) {
-      hudPano.innerText = panoSecondsLeft >= 99999 ? "Пано ✓ ∞" : `Пано ✓ ${panoSecondsLeft}с`;
+      hudPano.innerText = panoSecondsLeft >= 99999 ? "✓" : `✓ ${panoSecondsLeft}с`;
       hudPano.className = "hud-pill" + (panoSecondsLeft <= 5 ? " danger" : "");
     } else {
-      hudPano.innerText = panoSecondsLeft >= 99999 ? "Пано ∞" : `Пано ${panoSecondsLeft}с`;
+      hudPano.innerText = panoSecondsLeft >= 99999 ? "∞" : `${panoSecondsLeft}с`;
       hudPano.className = "hud-pill" + (panoSecondsLeft <= 5 ? " danger" : "");
     }
   }
@@ -2711,158 +3490,73 @@ function updateHUD() {
   const hudTimer = document.getElementById("hudTimer");
   if (hudTimer) {
     if (roundConfirmed) {
-      hudTimer.innerText = secondsLeft >= 99999 ? "Раунд ✓ ∞" : `Раунд ✓ ${secondsLeft}с`;
+      hudTimer.innerText = secondsLeft >= 99999 ? "✓" : `✓ ${secondsLeft}с`;
     } else {
-      hudTimer.innerText = secondsLeft >= 99999 ? "Раунд ∞" : `Раунд ${secondsLeft}с`;
+      hudTimer.innerText = secondsLeft >= 99999 ? "∞" : `${secondsLeft}с`;
     }
     hudTimer.className = "hud-pill" + (secondsLeft <= 10 && secondsLeft > 0 ? " danger" : "");
   }
 }
 
-// ================= ПОЛОСКИ ХП И АНИМАЦИИ УРОНА =================
-const HP_MAX = 5000;
-const _hpState = {}; // role -> { hp, mult }
-
-function _hpTier(pct) { return pct > 0.6 ? "hp-high" : pct > 0.3 ? "hp-mid" : "hp-low"; }
-
-// Плавный счёт числа HP от старого значения к новому
-function _countTo(el, from, to, ms) {
-  const t0 = performance.now();
-  const step = (now) => {
-    const k = Math.min(1, (now - t0) / ms);
-    const eased = 1 - Math.pow(1 - k, 3);
-    el.textContent = String(Math.round(from + (to - from) * eased));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-function _buildHpCard(role) {
-  const card = document.createElement("div");
-  card.className = "hp-card";
-  card.dataset.role = role;
-  card.style.setProperty("--role-color", ROLE_COLORS[role] || ROLE_COLORS.host);
-  card.innerHTML = `
-    <div class="hp-card-avatar"><img alt=""></div>
-    <div class="hp-card-main">
-      <div class="hp-card-top">
-        <span class="hp-card-name"></span>
-        <span class="hp-card-mult" title="Множитель урона"></span>
-      </div>
-      <div class="hp-bar"><div class="hp-trail"></div><div class="hp-fill"></div></div>
-      <div class="hp-card-num"><span class="hp-num-val"></span><span class="hp-num-unit"> HP</span></div>
-    </div>`;
-  return card;
-}
-
 function updateOpponentHudPills(roomData, allRoles) {
-  const panel = document.getElementById("hpPanel");
-  if (!panel) return;
-  const roles = allRoles.filter(r => roomData[r] && roomData[r].name);
-  panel.dataset.count = String(roles.length);
+  const wrap = document.getElementById("hudOpponentsWrap");
+  if (!wrap) return;
 
-  panel.querySelectorAll(".hp-card").forEach(el => {
-    if (!roles.includes(el.dataset.role)) { delete _hpState[el.dataset.role]; el.remove(); }
-  });
+  // В мультиплеере перерисовываем весь hud-left: свой пилл + соперники
+  const hudLeft = document.querySelector(".hud-left");
+  // Очищаем старые avatar pills (не трогаем hudRound, hudScore, hudOpponentsWrap, hudRoom)
+  hudLeft.querySelectorAll(".hud-player-pill").forEach(el => el.remove());
 
-  roles.forEach((role, idx) => {
-    const pd = roomData[role];
-    const hp = Math.max(0, Math.min(HP_MAX, pd.score !== undefined ? pd.score : HP_MAX));
-    const mult = pd.dmgMult !== undefined ? parseFloat(pd.dmgMult) : 1;
+  // Скрываем обычный hudScore — вместо него показываем avatar pill
+  const plainScore = document.getElementById("hudScore");
+  if (plainScore) plainScore.style.display = "none";
+  wrap.style.display = "none"; // старый wrap не нужен
+
+  const defaultScore = (currentMode === "hp") ? 5000 : 0;
+  const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
+
+  // Вставляем после hudRound
+  const roundEl = document.getElementById("hudRound");
+
+  for (const role of allRoles) {
     const isMe = role === myRole;
-    const isDead = hp <= 0;
-    const pct = hp / HP_MAX;
+    const pd = roomData[role];
+    if (!pd || !pd.name) continue;
+    const score = pd.score !== undefined ? pd.score : defaultScore;
+    const isDead = currentMode === "hp" && score <= 0;
+    const avatar = pd.avatar || defaultAvatar;
 
-    let card = panel.querySelector(`.hp-card[data-role="${role}"]`);
-    const fresh = !card;
-    if (fresh) { card = _buildHpCard(role); panel.appendChild(card); }
-    card.style.order = isMe ? 0 : idx + 1; // свой — слева, как в дуэлях
-    card.classList.toggle("me", isMe);
-    card.classList.toggle("dead", isDead);
-
-    const img = card.querySelector(".hp-card-avatar img");
-    const avatar = pd.avatar || DEFAULT_AVATAR;
-    if (img.getAttribute("src") !== avatar) { img.src = avatar; img.onerror = () => { img.src = DEFAULT_AVATAR; }; }
-    card.querySelector(".hp-card-name").textContent = pd.name;
-
-    const fill = card.querySelector(".hp-fill"), trail = card.querySelector(".hp-trail");
-    const val = card.querySelector(".hp-num-val"), unit = card.querySelector(".hp-num-unit");
-    const multEl = card.querySelector(".hp-card-mult");
-    const prev = _hpState[role];
-
-    fill.className = "hp-fill " + _hpTier(pct);
-    card.classList.toggle("low", pct > 0 && pct <= 0.25);
-
-    if (!prev) {
-      // первое появление — без анимации
-      fill.style.transition = trail.style.transition = "none";
-      fill.style.width = trail.style.width = (pct * 100) + "%";
-      void fill.offsetWidth;
-      fill.style.transition = trail.style.transition = "";
-      val.textContent = isDead ? "выбыл" : String(hp);
-      unit.style.display = isDead ? "none" : "";
-    } else if (hp < prev.hp) {
-      // УРОН: красная полоска-«шлейф» остаётся и догоняет с задержкой, число считается вниз, всплывает «-N»
-      const dmg = prev.hp - hp;
-      fill.style.width = (pct * 100) + "%";
-      setTimeout(() => { trail.style.width = (pct * 100) + "%"; }, 550);
-      _countTo(val, prev.hp, hp, 900);
-      if (isDead) setTimeout(() => { val.textContent = "выбыл"; unit.style.display = "none"; }, 950);
-      card.classList.remove("hit"); void card.offsetWidth; card.classList.add("hit");
-      setTimeout(() => card.classList.remove("hit"), 700);
-      const fl = document.createElement("div");
-      fl.className = "hp-float";
-      fl.textContent = "-" + dmg;
-      card.appendChild(fl);
-      setTimeout(() => fl.remove(), 1600);
-      if (isMe) _flashScreen();
-    } else if (hp > prev.hp) {
-      fill.style.width = trail.style.width = (pct * 100) + "%";
-      _countTo(val, prev.hp, hp, 600);
+    let scoreText, color;
+    if (currentMode === "hp") {
+      const pct = score / 5000;
+      color = getHpColorVar(pct, isDead);
+      scoreText = isDead ? "" : `${score}`;
+    } else {
+      color = isMe ? "#fff" : "#88c4ff";
+      scoreText = `${score}`;
     }
 
-    if (prev && mult > prev.mult) {
-      multEl.classList.remove("up"); void multEl.offsetWidth; multEl.classList.add("up");
-    }
-    multEl.textContent = "×" + mult.toFixed(2).replace(/\.?0+$/, "");
-    multEl.classList.toggle("hot", mult >= 1.5);
-    _hpState[role] = { hp, mult };
-  });
-}
-
-function _flashScreen() {
-  const f = document.getElementById("hitFlash");
-  if (!f) return;
-  f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
-}
-
-// Большая плашка урона по центру после раунда: кто получил урон и с каким множителем
-let _splashTimer = null;
-function showDamageSplash(res, roomData) {
-  const box = document.getElementById("dmgSplash");
-  if (!box || !res) return;
-  const victims = (res.victims || []).filter(r => (res.dmg && res.dmg[r] > 0));
-  box.innerHTML = "";
-  const card = document.createElement("div");
-  card.className = "ds-card" + (victims.length ? "" : " none");
-  if (!victims.length) {
-    card.innerHTML = `<div class="ds-title">Без урона</div><div class="ds-sub">Метки на одинаковом расстоянии</div>`;
-  } else {
-    for (const r of victims) {
-      const pd = roomData[r] || {};
-      const row = document.createElement("div");
-      row.className = "ds-row";
-      const m0 = res.mult[r], m1 = res.newMult[r];
-      row.innerHTML = `<div class="ds-num">-${res.dmg[r]}</div><div class="ds-sub"></div>`;
-      row.querySelector(".ds-sub").textContent = `${pd.name || ""} · ×${m0} → ×${m1}`;
-      card.appendChild(row);
-    }
+    const pill = document.createElement("div");
+    pill.className = "hud-player-pill" + (isMe ? " hud-me-pill" : "") + (isDead ? " dead" : "");
+    pill.dataset.role = role;
+    pill.style.color = color;
+    pill.innerHTML = `
+      <div class="hp-avatar-wrap">
+        <img class="hp-avatar" src="${avatar}" onerror="this.src='${defaultAvatar}'">
+        <span class="hp-skull">✕</span>
+      </div>
+      <span class="hp-text">${scoreText}${currentMode === "hp" && !isDead ? " HP" : ""}${currentMode === "hp" && !isDead && pd.dmgMult && pd.dmgMult > 1 ? ` ×${pd.dmgMult}` : ""}</span>
+    `;
+    roundEl.insertAdjacentElement("afterend", pill);
   }
-  box.appendChild(card);
-  box.classList.remove("show"); void box.offsetWidth; box.classList.add("show");
-  clearTimeout(_splashTimer);
-  _splashTimer = setTimeout(() => box.classList.remove("show"), 3200);
 }
+
+// Обновить только skull/dead-статус конкретного игрока в HUD (не перерисовывая всё)
+
+
+// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ МУЛЬТИПЛЕЕРА =====
+// ===== ТАБЛИЦА РЕЗУЛЬТАТОВ СОЛО =====
+
 
 function updateMpResultsTable(allRolesInGame, roomData, newScores, dmgMap) {
   const table = document.getElementById("mpResultsTable");
@@ -2966,7 +3660,7 @@ function updateSpectateWidget(allRolesInGame, roomData) {
     btn.dataset.role = role;
 
     const answeredMark = hasAnswered ? `<span class="sw-answered">✓</span>` : "";
-    const deadMark = isDead ? `<span style="font-size:11px;opacity:.7;">выбыл</span>` : "";
+    const deadMark = "";
     btn.innerHTML = `
       <img src="${pd.avatar || defaultAvatar}" onerror="this.src='${defaultAvatar}'" style="${isDead ? 'filter:grayscale(1);opacity:0.5' : ''}">
       <span class="sw-name">${pd.name}</span>
@@ -2982,6 +3676,10 @@ function updateSpectateWidget(allRolesInGame, roomData) {
     list.appendChild(btn);
   }
 }
+
+// Map expand helpers
+
+
 
 // Hovering the UI panel also expands the map
 (() => {
@@ -3019,9 +3717,158 @@ let _mapHoverShrinkTimer = null;
   });
 })();
 
+// ================= АНИМАЦИЯ ЛИНИЙ =================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // ================= ОТРИСОВКА МАРКЕРОВ И ЛИНИЙ НА КАРТЕ =================
 
+// ---- Segmented fade-glow line ----
+// Splits the path into SEGS segments; each segment gets an opacity based
+// on a gaussian centered at the midpoint — bright in the middle, transparent at ends.
+// Three layers per segment: core / mid-glow / outer-glow, all pulsing.
+
+
+
+
+
+
+
+// ─── Хелперы для цветовых интерполяций (общие для всех аним линий) ───────────
+
+
+
+// Период каждого скина (мс) — точно как duration в anim-строке BLINK_SKINS
+
+
+// Пары тёмный/светлый цвет — точно из @keyframes рамок
+
+
+// pulse [0..1] на основе реального времени — единая фаза для рамки и линии
+
+
+// ── Реестр JS-анимаций рамок (чтобы останавливать их при смене скина) ─────────
+
+
+
+// box-shadow строки для каждого скина — dark и light, как в @keyframes
+
+
+// Интерполяция двух box-shadow строк: px-числа и hex-цвета интерполируются раздельно
+
+
+// Анимировать рамку blink-скина через JS — синхронно с линией.
+// Интервал хранится на самом элементе (el._blinkBorderInterval),
+// поэтому каждый элемент независим и не мешает другим.
+
+
+// Анимация мигающей линии (шайни-скин)
+
+
+
+
+// ============================================================
+// CITY PICKER — карта мира на OpenLayers + TopoJSON
+// ============================================================
+
+
+
+
+
+
+// Границы регионов для зума (minLon minLat maxLon maxLat)
+
+
+// ---- OPEN / CLOSE ----
+
+
+
+
+
+// Bind buttons after DOM ready
+
+
 // ---- MAP INIT (OpenLayers) ----
+
+// OL instance references
+
+
+
+
+
+
+
+
+
+
+
+// Numeric ISO → alpha3 mapping (world-atlas uses numeric codes)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ========== ЭКРАН КОНЦА СОЛО-ИГРЫ ==========
+
+
+// ========== ПУЗЫРИ ИГРОКОВ В HUD (мультиплеер) ==========
+
+
+// ★ Экспорт всех функций в глобальный window (type="module" изолирует их иначе)
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ================= ИНТЕГРАЦИЯ С MUTE =================
+// Mute просит выйти из комнаты перед закрытием окна игры и может сразу создать комнату / зайти по коду
+// (ссылка вида geo.html?mode=create или ?mode=join&code=1234).
+
+
+
 
 // ================= КОМНАТА: СОЗДАНИЕ И ВХОД =================
 function newPlayerData() {
@@ -3041,7 +3888,7 @@ async function createRoom() {
 
   openLobbyUI();
   initMapContainersOnly();
-  document.getElementById("lobbyName_host").innerText = user.displayName || "Игрок 1";
+  document.getElementById("lobbyName_host").innerText = `Хост: ${user.displayName || "Игрок 1"}`;
   setLobbyPlayerAvatar("host", user.photoURL || "");
 
   try {
@@ -3127,7 +3974,7 @@ onAuthStateChanged(auth, u => {
 <!-- Кастомный экран победы мультиплеера -->
 <div id="multiWinScreen">
   <div class="multi-win-card">
-    <div class="win-title" id="winScreenTitle">Матч завершён</div>
+    <div class="win-title" id="winScreenTitle">Матч завершён!</div>
     <div class="win-subtitle" id="winScreenSubtitle">Итоговые результаты</div>
     <div class="win-players-list" id="winPlayersList"></div>
     <button class="win-back-btn" id="winBackBtn">Вернуться в лобби</button>

@@ -77,7 +77,7 @@ function saveUserSoon(uid) {
             else await pool.query(
                 `INSERT INTO game_store (kind, key, value) VALUES ('user', $1, $2)
                  ON CONFLICT (kind, key) DO UPDATE SET value = EXCLUDED.value`, [uid, JSON.stringify(data)]);
-        } catch (e) { console.error('❌ [game] не удалось сохранить профиль игрока:', e.message); }
+        } catch (e) { console.error('[game] не удалось сохранить профиль игрока:', e.message); }
     }, 800));
 }
 
@@ -88,7 +88,7 @@ function ensureUser(uid) {
             try {
                 const r = await pool.query(`SELECT value FROM game_store WHERE kind = 'user' AND key = $1`, [uid]);
                 if (r.rows[0] && getAt(['users', uid]) === null) setAt(['users', uid], r.rows[0].value);
-            } catch (e) { console.error('❌ [game] не удалось загрузить профиль игрока:', e.message); }
+            } catch (e) { console.error('[game] не удалось загрузить профиль игрока:', e.message); }
         })());
     }
     return loadedUsers.get(uid);
@@ -221,7 +221,7 @@ function attachSocket(io, socket, ctx) {
 
             reply({ error: 'unknown_request' });
         } catch (e) {
-            console.error('❌ [game] ошибка запроса:', e);
+            console.error('[game] ошибка запроса:', e);
             reply({ error: 'server_error' });
         }
     });

@@ -97,23 +97,23 @@ app.get('/api/ice-servers', async (req, res) => {
     try {
         const iceServers = await fetchMeteredIceServers();
         if (!iceServers) {
-            console.warn('⚠️ /api/ice-servers: METERED_APP_NAME / METERED_API_KEY не заданы', envState);
+            console.warn('/api/ice-servers: METERED_APP_NAME / METERED_API_KEY не заданы', envState);
             return res.json({ configured: false, reason: 'env-missing', env: envState, iceServers: [] });
         }
         if (!Array.isArray(iceServers) || !iceServers.length) {
-            console.error('❌ Metered вернул неожиданный ответ:', JSON.stringify(iceServers).slice(0, 300));
+            console.error('Metered вернул неожиданный ответ:', JSON.stringify(iceServers).slice(0, 300));
             return res.json({ configured: false, reason: 'metered-bad-response', env: envState, iceServers: [] });
         }
         res.json({ configured: true, iceServers });
     } catch (err) {
-        console.error('❌ Ошибка получения ICE-серверов от Metered:', err.message);
+        console.error('Ошибка получения ICE-серверов от Metered:', err.message);
         res.json({ configured: false, reason: `metered-error: ${err.message}`, env: envState, iceServers: [] });
     }
 });
 
 // ---------- База данных: Postgres (Neon) — общий чат хранится тут, не на диске сервера ----------
 if (!process.env.DATABASE_URL) {
-    console.error('❌ Не задан DATABASE_URL (строка подключения к Neon Postgres). Смотрите .env.example');
+    console.error('Не задан DATABASE_URL (строка подключения к Neon Postgres). Смотрите .env.example');
     process.exit(1);
 }
 
@@ -267,7 +267,7 @@ function refillMessageIds() {
 // Возвращает заранее зарезервированный id или null (тогда сообщение пишется по-старому).
 async function takeMessageId() {
     if (messageIdPool.length <= 8) {
-        const p = refillMessageIds().catch(err => console.error('❌ Не удалось зарезервировать id сообщений:', err.message));
+        const p = refillMessageIds().catch(err => console.error('Не удалось зарезервировать id сообщений:', err.message));
         if (!messageIdPool.length) await p;
     }
     return messageIdPool.length ? messageIdPool.shift() : null;
@@ -332,7 +332,7 @@ async function deleteOwnMessage(id, username) {
     if (result.rows[0]) {
         // Реакции удалённого сообщения больше не нужны.
         pool.query(`DELETE FROM chat_reactions WHERE message_id = $1`, [id])
-            .catch(err => console.error('❌ Ошибка удаления реакций:', err));
+            .catch(err => console.error('Ошибка удаления реакций:', err));
     }
     return result.rows[0] || null;
 }
@@ -367,7 +367,7 @@ async function getReactionsByRoom(room, limit) {
             (bucket[r.emoji] || (bucket[r.emoji] = [])).push(r.username);
         }
     } catch (err) {
-        console.error('❌ Ошибка чтения реакций:', err);
+        console.error('Ошибка чтения реакций:', err);
     }
     return out;
 }
@@ -388,7 +388,7 @@ async function getReactionsByMessageIds(ids) {
             (bucket[r.emoji] || (bucket[r.emoji] = [])).push(r.username);
         }
     } catch (err) {
-        console.error('❌ Ошибка чтения реакций:', err);
+        console.error('Ошибка чтения реакций:', err);
     }
     return out;
 }
@@ -492,7 +492,7 @@ async function getRecentMessages(room, limit = 100, viewerName = '') {
 
 // ---------- Загрузка фото в чат: Cloudinary (не диск сервера — тот эфемерный на бесплатном хостинге) ----------
 if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
-    console.error('❌ Не заданы переменные CLOUDINARY_*. Смотрите .env.example');
+    console.error('Не заданы переменные CLOUDINARY_*. Смотрите .env.example');
     process.exit(1);
 }
 
@@ -609,7 +609,7 @@ app.post('/upload', (req, res) => {
             const result = await uploadBufferToCloudinary(req.file.buffer);
             res.json({ url: result.secure_url });
         } catch (uploadErr) {
-            console.error('❌ Ошибка загрузки в Cloudinary:', uploadErr);
+            console.error('Ошибка загрузки в Cloudinary:', uploadErr);
             res.status(500).json({ error: `Не удалось загрузить изображение: ${cloudErrorText(uploadErr)}` });
         }
     });
@@ -674,7 +674,7 @@ app.post('/upload-file', (req, res) => {
             const result = await uploadRawToCloudinary(req.file.buffer, cloudinaryFileId(name));
             res.json({ url: result.secure_url, name, size: req.file.size });
         } catch (uploadErr) {
-            console.error('❌ Ошибка загрузки файла в Cloudinary:', uploadErr);
+            console.error('Ошибка загрузки файла в Cloudinary:', uploadErr);
             res.status(500).json({ error: `Не удалось загрузить файл: ${cloudErrorText(uploadErr)}` });
         }
     });
@@ -700,7 +700,7 @@ app.get('/download', async (req, res) => {
         res.setHeader('Content-Length', String(buf.length));
         res.end(buf);
     } catch (err) {
-        console.error('❌ Ошибка скачивания файла:', err);
+        console.error('Ошибка скачивания файла:', err);
         res.status(502).send('Не удалось скачать файл');
     }
 });
@@ -733,7 +733,7 @@ function deriveStableSecret() {
 }
 const JWT_SECRET = process.env.JWT_SECRET || deriveStableSecret();
 if (!process.env.JWT_SECRET) {
-    console.warn('⚠️  JWT_SECRET не задан — используется запасной секрет, выведенный из DATABASE_URL ' +
+    console.warn(' JWT_SECRET не задан — используется запасной секрет, выведенный из DATABASE_URL ' +
         '(вход переживает перезапуски). Для надёжности задайте свой JWT_SECRET в .env.');
 }
 
@@ -860,7 +860,7 @@ app.post('/auth/register', async (req, res) => {
 
         res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка регистрации:', err);
+        console.error('Ошибка регистрации:', err);
         res.status(500).json({ error: 'Не удалось зарегистрироваться' });
     }
 });
@@ -889,7 +889,7 @@ app.post('/auth/login', async (req, res) => {
 
         res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка входа:', err);
+        console.error('Ошибка входа:', err);
         res.status(500).json({ error: 'Не удалось войти' });
     }
 });
@@ -904,7 +904,7 @@ app.get('/api/profile/:username', async (req, res) => {
         res.set('Cache-Control', 'no-store');
         res.json({ username: user.username, avatar: user.avatar || '', ...profileFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка чтения профиля:', err);
+        console.error('Ошибка чтения профиля:', err);
         res.status(500).json({ error: 'Не удалось получить профиль' });
     }
 });
@@ -951,7 +951,7 @@ app.put('/auth/password', async (req, res) => {
         await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]);
         res.json({ ok: true, token: signToken(user) });
     } catch (err) {
-        console.error('❌ Ошибка смены пароля:', err);
+        console.error('Ошибка смены пароля:', err);
         res.status(500).json({ error: 'Не удалось сменить пароль' });
     }
 });
@@ -1154,7 +1154,7 @@ app.post('/api/gif-from-url', async (req, res) => {
     } catch (err) {
         const code = (err && err.code) || '';
         const known = ['too_big', 'not_gif', 'timeout', 'blocked', 'bad_url', 'too_many_redirects'].includes(code) || /^http_\d+$/.test(code);
-        if (!known) console.error('❌ Ошибка добавления GIF по ссылке:', err && err.message);
+        if (!known) console.error('Ошибка добавления GIF по ссылке:', err && err.message);
         res.status(known ? 422 : 502).json({ error: known ? gifImportErrorText(code) : `Не удалось сохранить GIF: ${typeof cloudErrorText === 'function' ? cloudErrorText(err) : 'ошибка загрузки'}` });
     }
 });
@@ -1197,7 +1197,7 @@ app.get('/auth/gifs', async (req, res) => {
         if (!user) return res.status(404).json({ error: 'Аккаунт не найден' });
         res.json({ gifs: parseSavedGifs(user.saved_gifs) });
     } catch (err) {
-        console.error('❌ Ошибка чтения GIF:', err);
+        console.error('Ошибка чтения GIF:', err);
         res.status(500).json({ error: 'Не удалось получить GIF' });
     }
 });
@@ -1215,7 +1215,7 @@ app.put('/auth/gifs', async (req, res) => {
         if (!result.rows[0]) return res.status(404).json({ error: 'Аккаунт не найден' });
         res.json({ gifs });
     } catch (err) {
-        console.error('❌ Ошибка сохранения GIF:', err);
+        console.error('Ошибка сохранения GIF:', err);
         res.status(500).json({ error: 'Не удалось сохранить GIF' });
     }
 });
@@ -1244,7 +1244,7 @@ app.post('/auth/refresh', async (req, res) => {
         if (!user) return res.status(401).json({ error: 'Аккаунт не найден' });
         res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка продления сессии:', err);
+        console.error('Ошибка продления сессии:', err);
         res.status(500).json({ error: 'Не удалось продлить сессию' });
     }
 });
@@ -1293,7 +1293,7 @@ app.put('/auth/profile', async (req, res) => {
         // Ник мог измениться — перевыпускаем токен с актуальным username.
         res.json({ token: signToken(user), username: user.username, avatar: user.avatar, ...profileFromUserRow(user), theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка обновления профиля:', err);
+        console.error('Ошибка обновления профиля:', err);
         res.status(500).json({ error: 'Не удалось сохранить профиль' });
     }
 });
@@ -1312,7 +1312,7 @@ app.get('/auth/theme', async (req, res) => {
         if (!user) return res.status(404).json({ error: 'Аккаунт не найден' });
         res.json({ theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка получения темы:', err);
+        console.error('Ошибка получения темы:', err);
         res.status(500).json({ error: 'Не удалось загрузить тему' });
     }
 });
@@ -1347,7 +1347,7 @@ app.put('/auth/theme', async (req, res) => {
         if (!user) return res.status(404).json({ error: 'Аккаунт не найден' });
         res.json({ theme: themeFromUserRow(user) });
     } catch (err) {
-        console.error('❌ Ошибка сохранения темы:', err);
+        console.error('Ошибка сохранения темы:', err);
         res.status(500).json({ error: 'Не удалось сохранить тему' });
     }
 });
@@ -1412,7 +1412,7 @@ async function loadCustomRooms() {
             createdAt: Number(row.created_at)
         };
     }
-    console.log(`📦 Загружено пользовательских серверов из Neon: ${result.rows.length}`);
+    console.log(`Загружено пользовательских серверов из Neon: ${result.rows.length}`);
 }
 
 // ---------- Роли участников сервера: владелец / модератор ("повышенный") / обычный ----------
@@ -1443,7 +1443,7 @@ async function addRoomMember(code, username, avatar) {
             [code, username, avatar || null, Date.now()]
         );
     } catch (err) {
-        console.error('❌ Ошибка сохранения участника сервера:', err);
+        console.error('Ошибка сохранения участника сервера:', err);
     }
 }
 
@@ -1455,7 +1455,7 @@ async function removeRoomMember(code, username) {
             [code, username]
         );
     } catch (err) {
-        console.error('❌ Ошибка удаления участника сервера:', err);
+        console.error('Ошибка удаления участника сервера:', err);
     }
 }
 
@@ -1584,7 +1584,7 @@ async function getServerMembers(code) {
         );
         rows = result.rows;
     } catch (err) {
-        console.error('❌ Ошибка чтения участников сервера:', err);
+        console.error('Ошибка чтения участников сервера:', err);
     }
 
     const known = new Map(rows.map(r => [r.username.toLowerCase(), { username: r.username, avatar: r.avatar || '' }]));
@@ -1619,7 +1619,7 @@ async function getServerMembers(code) {
             pr.rows.forEach(r => accountProfiles.set(r.lower, { displayName: r.display_name || '', banner: r.banner || '' }));
         }
     } catch (err) {
-        console.error('❌ Ошибка чтения профилей участников:', err);
+        console.error('Ошибка чтения профилей участников:', err);
     }
 
     return [...known.entries()]
@@ -1657,7 +1657,7 @@ function scheduleBroadcastServerMembers(code, delay = 250) {
     if (memberBroadcastTimers.has(code)) return;
     memberBroadcastTimers.set(code, setTimeout(() => {
         memberBroadcastTimers.delete(code);
-        broadcastServerMembers(code).catch(err => console.error('❌ Ошибка рассылки участников:', err));
+        broadcastServerMembers(code).catch(err => console.error('Ошибка рассылки участников:', err));
     }, delay));
 }
 
@@ -1679,7 +1679,7 @@ async function notifyPresenceChange(username) {
         }
         codes.forEach(code => scheduleBroadcastServerMembers(code));
     } catch (err) {
-        console.error('❌ Ошибка обновления статуса «в сети»:', err);
+        console.error('Ошибка обновления статуса «в сети»:', err);
     }
 }
 
@@ -1714,7 +1714,7 @@ async function notifyMembersOutsideChat(room, outgoing, whisperTo) {
         );
         members = new Set(result.rows.map(r => String(r.username).toLowerCase()));
     } catch (err) {
-        console.error('❌ Ошибка чтения участников для уведомлений:', err);
+        console.error('Ошибка чтения участников для уведомлений:', err);
     }
 
     const whisperSet = whisperTo ? new Set(whisperTo.map(n => n.toLowerCase())) : null;
@@ -1749,7 +1749,7 @@ async function notifyCallStarted(room, starterSocketId) {
         );
         members = new Set(result.rows.map(r => String(r.username).toLowerCase()));
     } catch (err) {
-        console.error('❌ Ошибка чтения участников для уведомления о звонке:', err);
+        console.error('Ошибка чтения участников для уведомления о звонке:', err);
     }
 
     const starter = io.sockets.sockets.get(starterSocketId);
@@ -1827,7 +1827,7 @@ io.on('connection', (socket) => {
                         );
                         isMember = memberCheck.rowCount > 0;
                     } catch (err) {
-                        console.error('❌ Ошибка проверки членства в сервере (не кикаем, просто не пускаем в этот раз):', err);
+                        console.error('Ошибка проверки членства в сервере (не кикаем, просто не пускаем в этот раз):', err);
                         // Проверка не удалась технически — не кикаем и не пускаем в чат
                         // сейчас, но и не выносим вердикт "не член". Клиент попробует
                         // снова при следующем 'select chat room' (например, после
@@ -1855,7 +1855,7 @@ io.on('connection', (socket) => {
             const history = await historyPromise;
             socket.emit('chat history', { room: cleanRoom, messages: history });
         } catch (err) {
-            console.error('❌ Ошибка чтения истории чата:', err);
+            console.error('Ошибка чтения истории чата:', err);
         }
 
         // Список участников сервера зависит от того, кто реально сейчас его открыл —
@@ -1889,7 +1889,7 @@ io.on('connection', (socket) => {
                 );
                 result.rows.forEach(r => wanted.add(r.code));
             } catch (err) {
-                console.error('❌ Ошибка чтения списка серверов пользователя:', err);
+                console.error('Ошибка чтения списка серверов пользователя:', err);
             }
             for (const code of Object.keys(customRooms)) {
                 if (isRoomOwner(customRooms[code], username)) wanted.add(code);
@@ -2018,7 +2018,7 @@ io.on('connection', (socket) => {
             socket.emit('custom room created', customRoomInfoFor(room, socket));
             syncRoomsToAccount().catch(() => {});
         } catch (err) {
-            console.error('❌ Ошибка создания пользовательского сервера:', err);
+            console.error('Ошибка создания пользовательского сервера:', err);
             socket.emit('custom room error', 'Не удалось создать сервер.');
         }
     });
@@ -2048,7 +2048,7 @@ io.on('connection', (socket) => {
             socket.emit('custom room joined', customRoomInfoFor(custom, socket));
             syncRoomsToAccount().catch(() => {});
         } catch (err) {
-            console.error('❌ Ошибка входа в пользовательский сервер:', err);
+            console.error('Ошибка входа в пользовательский сервер:', err);
             socket.emit('custom room error', 'Не удалось войти на сервер.');
         }
     });
@@ -2113,7 +2113,7 @@ io.on('connection', (socket) => {
             io.emit('custom room updated', publicCustomRoom(updated));
             socket.emit('custom room info', customRoomInfoFor(updated, socket));
         } catch (err) {
-            console.error('❌ Ошибка обновления пользовательского сервера:', err);
+            console.error('Ошибка обновления пользовательского сервера:', err);
             socket.emit('custom room error', 'Не удалось сохранить изменения.');
         }
     });
@@ -2136,7 +2136,7 @@ io.on('connection', (socket) => {
             delete customRooms[cleanCode];
             io.emit('custom room deleted', { code: cleanCode });
         } catch (err) {
-            console.error('❌ Ошибка удаления пользовательского сервера:', err);
+            console.error('Ошибка удаления пользовательского сервера:', err);
             socket.emit('custom room error', 'Не удалось удалить сервер.');
         }
     });
@@ -2255,7 +2255,7 @@ io.on('connection', (socket) => {
             await removeUserFromServer(cleanCode, custom, targetUsername);
             socket.emit('server bans list', { code: cleanCode, bans: await getRoomBans(cleanCode) });
         } catch (e) {
-            console.error('❌ Ошибка добавления в чёрный список:', e);
+            console.error('Ошибка добавления в чёрный список:', e);
             socket.emit('custom room error', 'Не удалось добавить в чёрный список.');
         }
     });
@@ -2276,7 +2276,7 @@ io.on('connection', (socket) => {
             );
             socket.emit('server bans list', { code: cleanCode, bans: await getRoomBans(cleanCode) });
         } catch (e) {
-            console.error('❌ Ошибка снятия из чёрного списка:', e);
+            console.error('Ошибка снятия из чёрного списка:', e);
             socket.emit('custom room error', 'Не удалось убрать из чёрного списка.');
         }
     });
@@ -2287,7 +2287,7 @@ io.on('connection', (socket) => {
         if (!custom || !canModerateRoom(custom, socket.data && socket.data.username)) return;
         try {
             socket.emit('server bans list', { code: cleanCode, bans: await getRoomBans(cleanCode) });
-        } catch (e) { console.error('❌ Ошибка чтения чёрного списка:', e); }
+        } catch (e) { console.error('Ошибка чтения чёрного списка:', e); }
     });
 
     // Повышение до модератора — доступно владельцу и уже назначенным модераторам.
@@ -2321,7 +2321,7 @@ io.on('connection', (socket) => {
         custom.adminUsernames = next; // обновляем кэш сразу, не дожидаясь ответа БД
 
         pool.query(`UPDATE custom_rooms SET admin_usernames = $1 WHERE code = $2`, [next, cleanCode])
-            .catch(err => console.error('❌ Ошибка сохранения списка модераторов сервера:', err));
+            .catch(err => console.error('Ошибка сохранения списка модераторов сервера:', err));
 
         await broadcastServerMembers(cleanCode);
         // Сам человек узнаёт о новой роли сразу, где бы он ни находился
@@ -2391,7 +2391,7 @@ io.on('connection', (socket) => {
                 }
             }
         } catch (err) {
-            console.error('❌ Ошибка проверки ника при регистрации сокета:', err);
+            console.error('Ошибка проверки ника при регистрации сокета:', err);
         }
 
         // Ник и баннер: для аккаунта берём из БД (источник истины), для гостей — из того, что прислал клиент.
@@ -2401,7 +2401,7 @@ io.on('connection', (socket) => {
             try {
                 const pr = await pool.query('SELECT display_name, banner FROM users WHERE id = $1', [verifiedUid]);
                 if (pr.rows[0]) { displayName = pr.rows[0].display_name || ''; banner = pr.rows[0].banner || ''; }
-            } catch (err) { console.error('❌ Ошибка чтения профиля при регистрации сокета:', err); }
+            } catch (err) { console.error('Ошибка чтения профиля при регистрации сокета:', err); }
         }
         const activity = cleanActivity(userData && userData.activity);
 
@@ -2411,7 +2411,7 @@ io.on('connection', (socket) => {
         if (pendingChatRoomSelect) {
             const queuedRoom = pendingChatRoomSelect;
             pendingChatRoomSelect = null;
-            handleSelectChatRoom({ room: queuedRoom }).catch(err => console.error('❌ Ошибка отложенного входа в чат:', err));
+            handleSelectChatRoom({ room: queuedRoom }).catch(err => console.error('Ошибка отложенного входа в чат:', err));
         }
 
         // Клиент при переподключении ждёт подтверждения, прежде чем заново входить в канал —
@@ -2455,7 +2455,7 @@ io.on('connection', (socket) => {
                     }
                 }
             } catch (err) {
-                console.error('❌ Ошибка проверки ника при обновлении профиля:', err);
+                console.error('Ошибка проверки ника при обновлении профиля:', err);
             }
 
             socket.data.username = finalUsername;
@@ -2723,7 +2723,7 @@ io.on('connection', (socket) => {
             // Раньше сообщение с отклонёнными вложениями молча пропадало: файл загружался, а в чате ничего не появлялось.
             const sentSomething = (payload && typeof payload === 'object') && ((Array.isArray(payload.attachments) && payload.attachments.length) || payload.imageUrl || payload.file);
             if (sentSomething) {
-                console.warn('⚠️ Вложение отклонено: ссылка не прошла проверку isTrustedUploadUrl (проверьте CLOUDINARY_CLOUD_NAME).');
+                console.warn('Вложение отклонено: ссылка не прошла проверку isTrustedUploadUrl (проверьте CLOUDINARY_CLOUD_NAME).');
                 socket.emit('chat notice', 'Вложение не отправлено: сервер не принял ссылку на файл. Проверьте настройку Cloudinary (/api/upload-status).');
             }
             return;
@@ -2848,7 +2848,7 @@ io.on('connection', (socket) => {
                 const write = insertMessage({ ...record, id })
                     .then(() => { invalidateRecentMessagesCache(room); })
                     .catch(err => {
-                        console.error('❌ Ошибка сохранения сообщения:', err);
+                        console.error('Ошибка сохранения сообщения:', err);
                         io.to(`chat:${room}`).emit('delete message', { id, room });
                         socket.emit('chat notice', 'Не удалось сохранить сообщение — оно не отправлено.');
                     })
@@ -2859,9 +2859,9 @@ io.on('connection', (socket) => {
             // Остальным участникам сервера (у кого открыт другой чат) — чтобы сработали
             // кружок непрочитанных и звук. Ошибка здесь не должна ломать отправку.
             notifyMembersOutsideChat(room, outgoing, whisperTo)
-                .catch(err => console.error('❌ Ошибка рассылки уведомлений:', err));
+                .catch(err => console.error('Ошибка рассылки уведомлений:', err));
         } catch (err) {
-            console.error('❌ Ошибка сохранения сообщения:', err);
+            console.error('Ошибка сохранения сообщения:', err);
         }
     });
 
@@ -2922,7 +2922,7 @@ io.on('connection', (socket) => {
             }
             io.to(`chat:${row.room}`).emit('message reactions', { id, room: row.room, reactions });
         } catch (err) {
-            console.error('❌ Ошибка реакции:', err);
+            console.error('Ошибка реакции:', err);
         }
     });
 
@@ -2948,7 +2948,7 @@ io.on('connection', (socket) => {
                 io.to(`chat:${deleted.room}`).emit('delete message', { id, room: deleted.room });
             }
         } catch (err) {
-            console.error('❌ Ошибка удаления сообщения:', err);
+            console.error('Ошибка удаления сообщения:', err);
         }
     });
 
@@ -3024,10 +3024,10 @@ initDb()
         });
     })
     .catch(err => {
-        console.error('❌ Не удалось инициализировать базу данных:', err.message);
+        console.error('Не удалось инициализировать базу данных:', err.message);
         if (err.code === 'ERR_INVALID_URL') {
             console.error(
-                '👉 DATABASE_URL не распознаётся как корректный URL. Скопируйте свежую строку целиком ' +
+                'DATABASE_URL не распознаётся как корректный URL. Скопируйте свежую строку целиком ' +
                 'из Neon (кнопка "Connect" -> иконка копирования), не набирайте и не редактируйте вручную — ' +
                 'в пароле могут быть спецсимволы, которые нужно правильно экранировать.'
             );

@@ -2720,7 +2720,7 @@ function flashTaskbar() {
     }
     if (!titleFlashOn) {
         titleFlashOn = true;
-        document.title = `🔴 ${BASE_PAGE_TITLE}`;
+        document.title = `(!) ${BASE_PAGE_TITLE}`;
     }
 }
 function clearTitleFlash() {
@@ -3841,7 +3841,7 @@ function showListenInviteBanner(peerId, username) {
     banner.id = 'listen-invite-banner';
     banner.className = 'fade-in';
     banner.innerHTML = `
-        <div class="listen-invite-text">🎧 <b style="color:${getUserColor(username)}">${escapeHtml(username)}</b> предлагает послушать музыку вместе</div>
+        <div class="listen-invite-text"><b style="color:${getUserColor(username)}">${escapeHtml(username)}</b> предлагает послушать музыку вместе</div>
         <div class="listen-invite-actions">
             <button class="listen-invite-decline" type="button">Отклонить</button>
             <button class="listen-invite-accept" type="button">Принять</button>
@@ -5254,7 +5254,7 @@ function selectRoomButton(btn) {
             // См. комментарий у socket.on('chat history') — один и тот же защитный
             // try/catch на сообщение нужен и здесь, иначе быстрый локальный рендер
             // из кэша мог так же обрываться после первого сообщения.
-            renderChatBatch(cachedHistory, '❌ Не удалось отрисовать сообщение из кэша:');
+            renderChatBatch(cachedHistory, 'Не удалось отрисовать сообщение из кэша:');
             chatRenderedRoom = roomName;
             markUnreadMessagesInChat(roomName);
             // Нет новых сообщений — встаём на последнее прочитанное в этом канале.
@@ -5464,7 +5464,7 @@ function addCustomServerButton(data) {
     if (data.hasPassword) {
         const lock = document.createElement('span');
         lock.className = 'lock-dot';
-        lock.innerText = '🔒';
+        lock.innerHTML = '<svg viewBox="0 0 24 24" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
         btn.appendChild(lock);
     }
     btn.addEventListener('click', () => {
@@ -6321,7 +6321,7 @@ const DEAFEN_OFF_ICON_SVG = `<svg viewBox="0 0 24 24" width="9" height="9" fill=
     <line x1="3" y1="3" x2="21" y2="21"></line>
 </svg>`;
 
-// Иконки для индикатора "в каком канале мы сейчас находимся" (замена эмодзи 🔊)
+// Иконки для индикатора "в каком канале мы сейчас находимся" (замена эмодзи)
 const ROOM_IN_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
 const ROOM_OUT_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
 
@@ -6354,7 +6354,7 @@ function buildOffCallRows(users) {
                 <span class="presence-dot${m.online ? ' online' : ''}" title="${m.online ? 'В сети' : 'Не в сети'}"></span>
             </div>
             <span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>
-            <span class="offcall-sub">${(() => { const a = m.online ? getProfileData(m.username).activity : null; return a ? '🎮 ' + escapeHtml(a.name) : (m.online ? 'в сети' : 'не в сети'); })()}</span>
+            <span class="offcall-sub">${(() => { const a = m.online ? getProfileData(m.username).activity : null; return a ? '' + escapeHtml(a.name) : (m.online ? 'в сети' : 'не в сети'); })()}</span>
         `;
         row.classList.add('clickable');
         row.title = 'Открыть профиль';
@@ -6381,7 +6381,7 @@ function buildVoiceUserRow(id, user, interactive = true) {
     const nameHtml = `<span class="voice-user-name" title="@${escapeHtml(user.username || 'Участник')}" style="color:${getUserColor(user.username)}">${escapeHtml(user.username ? shownName(user.username) : 'Участник')}</span>`;
     const act = user.username ? getProfileData(user.username).activity : null;
     const mainNameHtml = act
-        ? `<div class="voice-user-main">${nameHtml}<span class="voice-user-activity" title="Играет в ${escapeHtml(act.name)}">🎮 ${escapeHtml(act.name)}</span></div>`
+        ? `<div class="voice-user-main">${nameHtml}<span class="voice-user-activity" title="Играет в ${escapeHtml(act.name)}">${escapeHtml(act.name)}</span></div>`
         : nameHtml;
     row.innerHTML = `
         <div class="user-avatar-wrap">
@@ -8784,8 +8784,8 @@ if (gifBtn) {
 function messagePreviewText(m) {
     const t = String((m && m.text) || '').replace(/\s+/g, ' ').trim();
     if (t) return t.length > 120 ? t.slice(0, 120) + '…' : t;
-    if (m && m.hasImage) return '📷 Фото';
-    if (m && m.fileName) return `📎 ${m.fileName}`;
+    if (m && m.hasImage) return 'Фото';
+    if (m && m.fileName) return `${m.fileName}`;
     return '';
 }
 
@@ -9670,7 +9670,7 @@ socket.on('chat history', (data) => {
     // непрочитанного) тоже не выполнялся. Изоляция ошибки на уровне одного
     // сообщения гарантирует, что вся остальная история и кружок непрочитанных
     // отрисуются, даже если какое-то одно сообщение не смогло отрендериться.
-    renderChatBatch(history, '❌ Не удалось отрисовать сообщение истории:');
+    renderChatBatch(history, 'Не удалось отрисовать сообщение истории:');
     chatRenderedRoom = targetRoom;
     markUnreadMessagesInChat(targetRoom);
     unreadSnapshotByRoom.delete(String(targetRoom || ''));
@@ -9772,7 +9772,7 @@ socket.on('chat message', (payload) => {
         renderChatMessage(payload);
     } catch (err) {
         // Сбой отрисовки одного сообщения не должен отключать звук уведомления.
-        console.error('❌ Не удалось отрисовать новое сообщение:', err, payload);
+        console.error('Не удалось отрисовать новое сообщение:', err, payload);
     }
 
     // Звук — только для чужих сообщений, свои же мы и так видим, что отправили.
@@ -9936,7 +9936,7 @@ messageInput.addEventListener('keydown', (e) => {
         // Шёпот (wh@) сервер может отклонить — его мгновенно не рисуем, ждём ответ сервера.
         if (!/wh@/i.test(text) && !/^\/(geo|гео)(\s|$)/i.test(text)) {
             try { renderPendingMessage({ cid, text, replyTarget: rt }); }
-            catch (err) { console.error('❌ Не удалось показать сообщение сразу:', err); }
+            catch (err) { console.error('Не удалось показать сообщение сразу:', err); }
         }
         messageInput.value = '';
         autosizeMessageInput();
@@ -11086,7 +11086,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.muteOverlayMessage = (payload, kind, senderName) => {
         if (!enabled || !payload || !blockVisible('messages')) return;
         let text = String(payload.text || '').trim();
-        if (!text) text = (payload.image_url || payload.file_url || (payload.attachments && payload.attachments.length)) ? '📎 вложение' : '';
+        if (!text) text = (payload.image_url || payload.file_url || (payload.attachments && payload.attachments.length)) ? 'вложение' : '';
         if (!text) return;
         t.event.emit('overlay-message', {
             id: String(payload.id || '') + ':' + Date.now(),
@@ -12215,20 +12215,16 @@ async function syncMyGifsFromServer() {
     #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0f1117)}
     #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(20,22,28,.88);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
     #game-overlay-close:hover{background:#c0392b;border-color:#c0392b}
-    #game-server-icon{flex-shrink:0;user-select:none;display:flex;align-items:center;justify-content:center}
-    /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала, плеер и кнопки
-       «Демонстрация / Вебка» сверху скрыты, а кнопки микрофона/звука/саундпада/настроек стоят вертикальным столбиком.
-       Название канала в шапке остаётся как обычно. */
+    #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
+    /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
+       а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
     body.game-open .left-col{width:72px !important}
     body.game-open .left-top > .sidebar,
     body.game-open #sidebar-resizer{display:none !important}
     body.game-open .bottom-actions .playlist-widget,
     body.game-open .bottom-actions .listen-session-bar{display:none !important}
-    body.game-open .left-col > .bottom-actions{margin:0 4px 10px;min-width:calc(100% - 8px);padding:10px 6px;border-radius:16px}
-    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:10px}
-    body.game-open .bottom-actions .icon-btn{width:100%;height:52px;min-height:52px;border-radius:14px}
-    body.game-open .bottom-actions .icon-btn svg{width:26px;height:26px}
-    body.game-open .top-bar .channel-action-panel{display:none !important}
+    body.game-open .left-col > .bottom-actions{margin:0 6px 8px;min-width:calc(100% - 12px);padding:6px 4px}
+    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:6px}
     #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
     .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
     .game-invite b{color:#7dd3fc}
@@ -12289,7 +12285,7 @@ async function syncMyGifsFromServer() {
         icon.id = 'game-server-icon';
         icon.className = 'server-icon';
         icon.title = 'GeoGame';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg>';
+        icon.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>';
         icon.onclick = () => setGameVisible(el.style.display === 'none');
         rail.appendChild(icon);
 
@@ -12329,12 +12325,7 @@ async function syncMyGifsFromServer() {
     if (railEl) {
         railEl.addEventListener('click', (e) => {
             const icon = e.target.closest && e.target.closest('.server-icon');
-            if (!icon || icon.id === 'game-server-icon' || !gameOverlay) return;
-            if (gameOverlay.el.style.display !== 'none') {
-                setGameVisible(false);
-                // Сервер уже выбран — открываем сам канал, а не настройки сервера
-                if (icon.dataset.room && icon.dataset.room === selectedRoom) e.stopPropagation();
-            }
+            if (icon && icon.id !== 'game-server-icon' && gameOverlay) setGameVisible(false);
         }, true);
     }
 
