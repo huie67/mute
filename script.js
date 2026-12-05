@@ -12216,9 +12216,19 @@ async function syncMyGifsFromServer() {
     #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(20,22,28,.88);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
     #game-overlay-close:hover{background:#c0392b;border-color:#c0392b}
     #game-server-icon{flex-shrink:0;user-select:none;display:flex;align-items:center;justify-content:center}
-    /* Пока игра открыта, блок кнопок внизу слева (микрофон, звук и т.д.) чуть выше обычного */
-    body.game-open .bottom-actions .icon-btn{height:calc(var(--dock-btn, 36px) + 12px)}
-    body.game-open .left-col > .bottom-actions{padding-top:10px;padding-bottom:10px}
+    /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала, плеер и кнопки
+       «Демонстрация / Вебка» сверху скрыты, а кнопки микрофона/звука/саундпада/настроек стоят вертикальным столбиком.
+       Название канала в шапке остаётся как обычно. */
+    body.game-open .left-col{width:72px !important}
+    body.game-open .left-top > .sidebar,
+    body.game-open #sidebar-resizer{display:none !important}
+    body.game-open .bottom-actions .playlist-widget,
+    body.game-open .bottom-actions .listen-session-bar{display:none !important}
+    body.game-open .left-col > .bottom-actions{margin:0 4px 10px;min-width:calc(100% - 8px);padding:10px 6px;border-radius:16px}
+    body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:10px}
+    body.game-open .bottom-actions .icon-btn{width:100%;height:52px;min-height:52px;border-radius:14px}
+    body.game-open .bottom-actions .icon-btn svg{width:26px;height:26px}
+    body.game-open .top-bar .channel-action-panel{display:none !important}
     #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
     .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
     .game-invite b{color:#7dd3fc}
