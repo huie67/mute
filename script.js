@@ -9314,7 +9314,7 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
     // Ответ: цитата над сообщением (в объединённом блоке — у каждого сообщения своя).
     let html = buildReplyQuoteHtml(reply, reply_to);
     if (!joinGroup) {
-        html += `<strong class="msg-sender" data-user="${escapeHtml(name)}" title="@${escapeHtml(name)}" style="color:${getUserColor(name)}">${escapeHtml(shownName(name))}:</strong> `;
+        html += `<strong class="msg-sender" data-user="${escapeHtml(name)}" title="@${escapeHtml(name)}" style="color:${getUserColor(name)}">${escapeHtml(shownName(name))}</strong> `;
         if (isWhisper) {
             const meLowerW = (currentUser.username || '').toLowerCase();
             const iAmSender = name.toLowerCase() === meLowerW;
