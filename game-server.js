@@ -251,6 +251,29 @@ function attachSocket(io, socket, ctx) {
     socket.on('disconnect', () => {
         for (const l of [...rtdbListeners]) if (l.socket === socket) rtdbListeners.delete(l);
         for (const s of [...sessions.values()]) if (s.hostSocketId === socket.id) cancelSession(io, s, 'Хост отключился');
+
+        // Игрок пропал (закрыл вкладку, обрыв связи): через паузу убираем его из комнат,
+        // чтобы раунд не ждал его вечно. Если он успел переподключиться — не трогаем.
+        const name = username();
+        if (!name) return;
+        const myUid = uid();
+        const timer = setTimeout(() => {
+            for (const [, sk] of io.sockets.sockets) {
+                const u = sk.data && sk.data.username;
+                if (u && u.toLowerCase() === name.toLowerCase()) return;
+            }
+            const rooms = getAt(['rooms']) || {};
+            for (const [code, room] of Object.entries(rooms)) {
+                if (!room || typeof room !== 'object') continue;
+                for (const role of Object.keys(room)) {
+                    const p = room[role];
+                    if (!p || typeof p !== 'object' || p.uid !== myUid) continue;
+                    if (role === 'host') { setAt(['rooms', code], null); notifyRtdb([['rooms', code]]); }
+                    else { setAt(['rooms', code, role], null); notifyRtdb([['rooms', code, role]]); }
+                }
+            }
+        }, 15000);
+        if (timer.unref) timer.unref();
     });
 
     return { handleChatCommand };

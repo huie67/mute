@@ -1238,6 +1238,15 @@ button:active:not(:disabled) { transform: scale(.98); }
 .dmg-toast img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--nick); flex-shrink: 0; box-sizing: border-box; }
 .dmg-toast-body { min-width: 0; }
 .dmg-toast-name { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmg-row { display: flex; align-items: center; gap: 8px; margin: 1px 0; }
+.dmg-num { font-size: 24px; font-weight: 800; color: #ff5a4d; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; transition: transform .25s; }
+.dmg-num.boost { animation: dmgBoost .65s ease-out; }
+@keyframes dmgBoost { 0% { transform: scale(1); } 40% { transform: scale(1.5); color: #ffb020; } 100% { transform: scale(1.1); } }
+.dmg-mult { font-size: 14px; font-weight: 800; color: #ffb020; background: rgba(255,176,32,.16); border: 1px solid rgba(255,176,32,.5); padding: 1px 8px; border-radius: 99px; opacity: 0; transform: scale(.3); transition: opacity .25s, transform .45s cubic-bezier(.2,1.6,.4,1); }
+.dmg-mult.show { opacity: 1; transform: scale(1); }
+.dmg-mult.used { opacity: .45; transform: scale(.85); }
+.dmg-toast.done { opacity: .75; }
+.dmg-fly { position: fixed; z-index: 100001; pointer-events: none; font-size: 24px; font-weight: 800; color: #ff5a4d; text-shadow: 0 2px 8px rgba(0,0,0,.6), 0 0 14px rgba(255,90,77,.7); font-variant-numeric: tabular-nums; transform-origin: left center; will-change: transform; }
 .dmg-toast-main { font-size: 20px; font-weight: 800; color: #ff5a4d; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .dmg-toast.none .dmg-toast-main { font-size: 14px; color: var(--text-muted); font-weight: 600; }
 .dmg-toast-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
@@ -1701,6 +1710,7 @@ mapTypeToggle.addEventListener("click", () => {
 
 
 function openLobbyUI() {
+  window._soloEnd = false;
   document.getElementById("lobby").style.display = "flex";
   document.getElementById("game").style.display = "none";
   document.getElementById("lobbyInviteBox").style.display = myRole === "host" ? "flex" : "none";
@@ -2003,12 +2013,27 @@ function listenToRoom() {
           lastGuestUid = null;
           _guestLeftToastPending = true;
           setTimeout(() => { _guestLeftToastPending = false; }, 2000);
-          showProfileToast("", "Соперник вышел", "Покинул комнату", "#e67e22");
-          await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" });
+          if (data.status !== "playing" && !NON_HOST_ROLES.some(r2 => data[r2] && data[r2].name)) {
+            await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" });
+          }
         }
       }
     }
     
+    // Уведомление, когда кто-то вышел
+    {
+      const roster = {};
+      ALL_ROLES.forEach(r => { if (data[r] && data[r].name) roster[r] = data[r].name; });
+      if (window._prevRoster) {
+        for (const r of NON_HOST_ROLES) {
+          if (window._prevRoster[r] && !roster[r] && r !== myRole) {
+            showProfileToast("", `${window._prevRoster[r]} вышел`, "Покинул игру", "#e67e22");
+          }
+        }
+      }
+      window._prevRoster = roster;
+    }
+
     updateLobbyGrid(data);
 
     // Показываем кнопку старта если хост и достаточно игроков зашло
@@ -2093,6 +2118,15 @@ function listenToRoom() {
       // Статус подтверждения
       const allRolesInGame = ALL_ROLES.filter(r => data[r] && data[r].name);
 
+      // Остался один игрок — игра заканчивается
+      if (data.status === "playing" && allRolesInGame.length < 2 && !window._soloEnd) {
+        window._soloEnd = true;
+        stopTimer();
+        if (myRole === "host") { try { await update(ref(rtdb, `rooms/${roomId}`), { status: "finished_lobby" }); } catch (e) {} }
+        showMultiWinScreen();
+        return;
+      }
+
       // Мгновенное обновление HP/очков своих из Firebase (для всех участников, не только хоста)
       if (isMultiplayer && myData && myData.score !== undefined) {
         const fbScore = parseInt(myData.score);
@@ -2174,8 +2208,14 @@ async function handleOpponentLeft(roomData = null) {
       if (myRole === "host") {
         try { await remove(ref(rtdb, `rooms/${roomId}`)); } catch(e) { console.error(e); }
       } else {
-        try { await set(ref(rtdb, `rooms/${roomId}/${myRole}`), null); } catch(e) { console.error(e); }
-        try { await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" }); } catch(e) { console.error(e); }
+        try {
+          const snap = await get(ref(rtdb, `rooms/${roomId}`));
+          if (snap.exists() && myRole) {
+            await set(ref(rtdb, `rooms/${roomId}/${myRole}`), null);
+            // В лобби возвращаем статус «ждём», но идущую игру остальных не трогаем
+            if (snap.val().status !== "playing") await update(ref(rtdb, `rooms/${roomId}`), { status: "waiting" });
+          }
+        } catch(e) { console.error(e); }
       }
     }
     backToMenuUI();
@@ -3692,23 +3732,48 @@ function updateOpponentHudPills(roomData, allRoles) {
     const numEl = card.querySelector(".hp-card-num");
     const prev = card._hp;
 
-    fill.style.backgroundColor = getHpColorVar(pct, isDead);
     if (prev === undefined || score >= prev) {
       // первый показ или восстановление HP — без анимации урона
+      card._pendingLoss = null; clearTimeout(card._pendTimer);
+      fill.style.backgroundColor = getHpColorVar(pct, isDead);
       fill.style.transition = "none"; chip.style.transition = "none";
       fill.style.width = (pct * 100) + "%"; chip.style.width = (pct * 100) + "%";
       numEl.textContent = isDead ? "выбыл" : String(score);
       card.classList.toggle("dead", isDead);
       card._hp = score;
     } else if (score < prev) {
+      // Потеря HP: ждём, пока «долетит» цифра урона из уведомления (запасной таймер — если уведомления нет)
+      card._pendingLoss = { from: card._pendingLoss ? card._pendingLoss.from : prev, to: score, pct };
       card._hp = score;
-      animateHpLoss(card, prev, score, pct);
+      clearTimeout(card._pendTimer);
+      if (window._hpReleased && window._hpReleased[role]) {
+        window._hpReleased[role] = false;
+        releaseHpHit(role, 0);
+      } else {
+        card._pendTimer = setTimeout(() => releaseHpHit(role, 0), 6500);
+      }
     }
   }
 }
 
 // Анимация потери HP: полоска уезжает, красный «хвост» догоняет, число считает вниз, карточка трясётся
-function animateHpLoss(card, from, to, pct) {
+function releaseHpHit(role, delay) {
+  const card = document.querySelector(`.hp-card[data-role="${role}"]`);
+  if (card && card._pendingLoss) {
+    const p = card._pendingLoss;
+    card._pendingLoss = null;
+    clearTimeout(card._pendTimer);
+    animateHpLoss(card, p.from, p.to, p.pct, delay || 0);
+  } else {
+    // обновление HP ещё не пришло — применим удар сразу, как только придёт
+    window._hpReleased = window._hpReleased || {};
+    window._hpReleased[role] = true;
+    setTimeout(() => { if (window._hpReleased) window._hpReleased[role] = false; }, 8000);
+  }
+}
+
+function animateHpLoss(card, from, to, pct, delay) {
+  if (delay === undefined) delay = 700;
   const fill = card.querySelector(".hp-bar-fill");
   const chip = card.querySelector(".hp-bar-chip");
   const numEl = card.querySelector(".hp-card-num");
@@ -3718,6 +3783,7 @@ function animateHpLoss(card, from, to, pct) {
   chip.style.width = (from / HP_MAX * 100) + "%";
   numEl.textContent = String(from);
   setTimeout(() => {
+    fill.style.backgroundColor = getHpColorVar(pct, to <= 0);
     card.classList.add("hit");
     setTimeout(() => card.classList.remove("hit"), 650);
     fill.style.transition = "width .6s cubic-bezier(.2,.8,.2,1), background-color .4s";
@@ -3741,10 +3807,10 @@ function animateHpLoss(card, from, to, pct) {
       }
     };
     requestAnimationFrame(step);
-  }, 700);
+  }, delay);
 }
 
-// Уведомления в конце раунда: кто получил урон и сколько
+// Уведомления в конце раунда: урон × множитель, затем цифра «летит» в HP-карточку жертвы
 function showDamageNotifications(res, roles, roomData) {
   let feed = document.getElementById("dmgFeed");
   if (!feed) {
@@ -3753,42 +3819,100 @@ function showDamageNotifications(res, roles, roomData) {
     document.body.appendChild(feed);
   }
   const defaultAvatar = "https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png";
-  const hit = roles.filter(r => res.dmg && res.dmg[r] > 0);
-  const make = (cls, color, avatar, nameText, mainText, subText) => {
-    const el = document.createElement("div");
-    el.className = "dmg-toast " + cls;
-    el.style.setProperty("--nick", color || "var(--accent)");
-    const img = document.createElement("img");
-    img.src = avatar || defaultAvatar;
-    img.onerror = function () { this.src = defaultAvatar; };
-    const body = document.createElement("div");
-    body.className = "dmg-toast-body";
-    const n = document.createElement("div"); n.className = "dmg-toast-name"; n.textContent = nameText; if (color) n.style.color = color;
-    const m = document.createElement("div"); m.className = "dmg-toast-main"; m.textContent = mainText;
-    body.append(n, m);
-    if (subText) { const s = document.createElement("div"); s.className = "dmg-toast-sub"; s.textContent = subText; body.appendChild(s); }
-    if (avatar !== null) el.appendChild(img);
-    el.appendChild(body);
-    return el;
-  };
-  const push = (el, delay) => {
+  const slide = (el, delay, life) => {
     setTimeout(() => {
       feed.appendChild(el);
       requestAnimationFrame(() => el.classList.add("in"));
-      setTimeout(() => { el.classList.remove("in"); el.classList.add("out"); setTimeout(() => el.remove(), 500); }, 5200);
+      setTimeout(() => { el.classList.remove("in"); el.classList.add("out"); setTimeout(() => el.remove(), 500); }, life);
     }, delay);
   };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+  const hit = roles.filter(r => res.dmg && res.dmg[r] > 0);
   if (!hit.length) {
-    push(make("none", null, null, "Урона нет", "Никто не потерял HP в этом раунде", ""), 500);
+    const el = mk("div", "dmg-toast none");
+    const body = mk("div", "dmg-toast-body");
+    body.append(mk("div", "dmg-toast-name", "Урона нет"), mk("div", "dmg-toast-main", "Никто не потерял HP в этом раунде"));
+    el.appendChild(body);
+    slide(el, 500, 4500);
     return;
   }
+
   hit.forEach((r, i) => {
     const pd = roomData[r] || {};
+    const color = ROLE_COLORS[r];
+    const mult = res.mult && res.mult[r] ? res.mult[r] : 1;
+    const finalDmg = res.dmg[r];
+    const base = (res.baseBy && res.baseBy[r] !== undefined) ? res.baseBy[r] : Math.round(finalDmg / mult);
+    const showMult = Math.abs(mult - 1) > 0.001 && base !== finalDmg;
     const left = res.newScores && res.newScores[r] !== undefined ? res.newScores[r] : null;
-    const mult = res.mult && res.mult[r] > 1 ? `множитель ×${res.mult[r]}` : "";
-    const sub = left !== null && left <= 0 ? "выбыл из игры" : (left !== null ? `осталось ${left} HP` + (mult ? ` · ${mult}` : "") : mult);
-    push(make("", ROLE_COLORS[r], pd.avatar, pd.name || r, `-${res.dmg[r]} HP`, sub), 500 + i * 450);
+
+    const el = mk("div", "dmg-toast");
+    el.style.setProperty("--nick", color);
+    const img = mk("img");
+    img.src = pd.avatar || defaultAvatar;
+    img.onerror = function () { this.src = defaultAvatar; };
+    const body = mk("div", "dmg-toast-body");
+    const nameEl = mk("div", "dmg-toast-name", pd.name || r);
+    nameEl.style.color = color;
+    const row = mk("div", "dmg-row");
+    const numEl = mk("span", "dmg-num", "-" + base);
+    const multEl = mk("span", "dmg-mult", "×" + mult);
+    row.append(numEl, multEl);
+    const sub = mk("div", "dmg-toast-sub", left !== null && left <= 0 ? "выбывает из игры" : (left !== null ? `останется ${left} HP` : ""));
+    body.append(nameEl, row, sub);
+    el.append(img, body);
+
+    const t0 = 500 + i * 700;
+    slide(el, t0, 7000);
+
+    let flyAt;
+    if (showMult) {
+      setTimeout(() => multEl.classList.add("show"), t0 + 900);
+      setTimeout(() => {
+        multEl.classList.add("used");
+        numEl.classList.add("boost");
+        const s = performance.now(), dur = 650;
+        const step = (now) => {
+          const k = Math.min(1, (now - s) / dur);
+          const e = 1 - Math.pow(1 - k, 3);
+          numEl.textContent = "-" + Math.round(base + (finalDmg - base) * e);
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, t0 + 1800);
+      flyAt = t0 + 2900;
+    } else {
+      flyAt = t0 + 1300;
+    }
+    setTimeout(() => flyDamage(numEl, r, el), flyAt);
   });
+}
+
+function flyDamage(numEl, role, toast) {
+  const card = document.querySelector(`.hp-card[data-role="${role}"]`);
+  if (!card || !numEl.isConnected) { releaseHpHit(role, 0); return; }
+  const from = numEl.getBoundingClientRect();
+  const to = card.getBoundingClientRect();
+  const fly = document.createElement("div");
+  fly.className = "dmg-fly";
+  fly.textContent = numEl.textContent;
+  fly.style.left = from.left + "px";
+  fly.style.top = from.top + "px";
+  document.body.appendChild(fly);
+  numEl.style.visibility = "hidden";
+  toast.classList.add("done");
+  const dx = (to.left + to.width * 0.75) - from.left;
+  const dy = (to.top + to.height * 0.4) - from.top;
+  const finish = () => { fly.remove(); releaseHpHit(role, 0); };
+  if (!fly.animate) { finish(); return; }
+  const anim = fly.animate([
+    { transform: "translate(0px,0px) scale(1)", opacity: 1 },
+    { transform: `translate(${dx * 0.35}px,${dy * 0.35 - 50}px) scale(1.7)`, opacity: 1, offset: 0.4 },
+    { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 1 }
+  ], { duration: 700, easing: "cubic-bezier(.55,0,.85,.45)" });
+  anim.onfinish = finish;
+  anim.oncancel = finish;
 }
 
 // Обновить только skull/dead-статус конкретного игрока в HUD (не перерисовывая всё)
@@ -4119,7 +4243,7 @@ function failAndClose(text) {
 
 async function createRoom() {
   roomId = Math.floor(1000 + Math.random() * 9000).toString();
-  myRole = "host"; isMultiplayer = true; ignoreDisconnect = false;
+  myRole = "host"; isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null;
   round = 0; totalScore = 5000; lastGuestUid = null;
   resultsDisplayedForRound = 0;
   currentLocalRound = 0;
@@ -4155,7 +4279,7 @@ async function createRoom() {
 
 async function joinRoom(code) {
   roomId = code;
-  isMultiplayer = true; ignoreDisconnect = false;
+  isMultiplayer = true; ignoreDisconnect = false; window._prevRoster = null;
   round = 0; lastGuestUid = null;
   resultsDisplayedForRound = 0;
   currentLocalRound = 0;
