@@ -12213,8 +12213,9 @@ async function syncMyGifsFromServer() {
     .main-content{position:relative}
     #game-overlay{position:absolute;inset:0;z-index:30;background:var(--bg-app,#0f1117);display:flex;flex-direction:column;min-width:0}
     #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0f1117)}
-    #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(20,22,28,.88);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
-    #game-overlay-close:hover{background:#c0392b;border-color:#c0392b}
+    #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:9px 20px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(20,22,28,.45);color:rgba(255,255,255,.78);font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 4px 20px rgba(0,0,0,.18);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
+    #game-overlay-close:hover{background:rgba(231,76,60,.92);border-color:#e74c3c;color:#fff;box-shadow:0 0 20px rgba(231,76,60,.6)}
+    #game-overlay.in-game #game-overlay-close{display:none}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
        а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
@@ -12316,7 +12317,9 @@ async function syncMyGifsFromServer() {
 
     window.addEventListener('message', (e) => {
         if (e.origin !== location.origin || !e.data) return;
-        if (e.data.type === 'mute-game-room' && gameOverlay && gameOverlay.isHost) {
+        if (e.data.type === 'mute-game-phase') {
+            if (gameOverlay) gameOverlay.el.classList.toggle('in-game', e.data.phase === 'game');
+        } else if (e.data.type === 'mute-game-room' && gameOverlay && gameOverlay.isHost) {
             socket.emit('game:room', { sessionId: gameOverlay.sessionId, code: e.data.code });
         } else if (e.data.type === 'mute-game-closed') {
             closeGame(true);

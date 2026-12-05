@@ -1261,6 +1261,19 @@ button:active:not(:disabled) { transform: scale(.98); }
   #lobbyPlayersContainer[data-count="7"], #lobbyPlayersContainer[data-count="8"], #lobbyPlayersContainer[data-count="10"] { grid-template-columns: repeat(3, 1fr); }
 }
 #winPlayersList { max-height: 52vh; overflow-y: auto; }
+
+/* Число урона остаётся на карточке */
+.hp-dmg-badge { font-size: 11px; font-weight: 800; color: #fff; background: #e5483b; padding: 1px 7px; border-radius: 99px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.hp-dmg-badge.pop { animation: badgePop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes badgePop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Под картой в конце раунда — без блока с HP/таблицей; остаётся только строка статуса */
+#mpResultsTable, #mpResultsTable.visible { display: none !important; }
+.results-box, .results-box.answered, #map-container.hover-expand ~ #ui .results-box.answered, #ui:hover .results-box {
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; padding: 0 4px !important;
+}
+.results-box #mpStatusRow { text-shadow: 0 1px 4px rgba(0,0,0,.7); }
 </style>
 
 </head>
@@ -1710,6 +1723,7 @@ mapTypeToggle.addEventListener("click", () => {
 
 
 function openLobbyUI() {
+  try { window.parent.postMessage({ type: "mute-game-phase", phase: "lobby" }, location.origin); } catch (e) {}
   window._soloEnd = false;
   document.getElementById("lobby").style.display = "flex";
   document.getElementById("game").style.display = "none";
@@ -1758,6 +1772,7 @@ async function _saveLobbySettings() {
 });
 
 function openGameUI() {
+  try { window.parent.postMessage({ type: "mute-game-phase", phase: "game" }, location.origin); } catch (e) {}
   document.body.classList.add("game-active");
   document.getElementById("lobby").style.display = "none";
   document.getElementById("game").style.display = "block";
@@ -3227,6 +3242,7 @@ document.getElementById("winBackBtn")?.addEventListener("click", async () => {
 
 
 function clearGameLayout() {
+  document.querySelectorAll(".hp-dmg-badge").forEach(e => e.remove());
   // Сброс кнопки подтверждения (для выбывших на след. раунд)
   // НЕ сбрасываем _isEliminated здесь — это делается только при возврате в лобби
   const confirmBtn = document.getElementById("confirmBtn");
@@ -3804,6 +3820,11 @@ function animateHpLoss(card, from, to, pct, delay) {
       else {
         numEl.textContent = to <= 0 ? "выбыл" : String(to);
         card.classList.toggle("dead", to <= 0);
+        // число урона остаётся на карточке до следующего раунда
+        let badge = card.querySelector(".hp-dmg-badge");
+        if (!badge) { badge = document.createElement("span"); badge.className = "hp-dmg-badge"; numEl.insertAdjacentElement("afterend", badge); }
+        badge.textContent = "-" + dmg;
+        badge.classList.remove("pop"); void badge.offsetWidth; badge.classList.add("pop");
       }
     };
     requestAnimationFrame(step);
