@@ -4444,6 +4444,45 @@
             .call-action-btn, .call-action-btn svg, .call-action-btn svg path,
             .chat-message.fade-in, .msg-part.fade-in, .msg-reply-quote, .chat-image { animation: none !important; transition: none !important; }
         }
+
+        /* =====================================================================
+           Свои сообщения справа, компактный первый пузырь, карточка профиля по наведению
+           ===================================================================== */
+        /* компактнее: шапка (ник + время) занимает меньше места */
+        .msg-part { padding: 5px 10px 6px; row-gap: 0; column-gap: 7px; }
+        .msg-part > .msg-sender { font-size: 12.5px; line-height: 1.25; }
+        .msg-part > .msg-time { font-size: 10px; line-height: 1.25; }
+        .msg-part > .whisper-tag { font-size: 9.5px; padding: 0 5px; line-height: 1.5; }
+        .msg-part > .msg-text { line-height: 1.38; }
+        .msg-part > .msg-reply-quote { margin-bottom: 2px; }
+
+        /* свои сообщения — справа, аватарка справа, ник не нужен */
+        .chat-message.own-message { padding: 0 42px 0 14px; align-items: flex-end; }
+        .chat-message.own-message .msg-avatar { left: auto; right: 2px; }
+        .chat-message.own-message > .msg-part { border-radius: 14px 6px 14px 14px; }
+        .chat-message.own-message > .msg-part ~ .msg-part { border-radius: 14px; }
+        .chat-message.own-message > .msg-part > .msg-sender { display: none; }
+        .chat-message.own-message > .msg-part > .msg-time,
+        .chat-message.own-message > .msg-part > .msg-reactions:not(:empty) ~ .msg-time {
+            order: 6; flex: 0 0 100%; text-align: right; margin-top: 1px;
+        }
+        .chat-message.own-message > .msg-part > .whisper-tag { order: 1; }
+        .chat-message.own-message > .msg-part > .msg-reactions { justify-content: flex-end; }
+        .chat-message.own-message > .msg-part > .msg-actions { right: auto; left: 6px; }
+        .chat-message.own-message.fade-in, .chat-message.own-message > .msg-part.fade-in { transform-origin: right bottom; }
+
+        /* карточка профиля по наведению (рядом с ником), без затемнения экрана */
+        @keyframes pc-pop-in {
+            from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+            to   { opacity: 1; transform: none; }
+        }
+        .modal-card.profile-card.profile-popover {
+            position: fixed; margin: 0; z-index: 2300; width: 290px; max-width: calc(100vw - 16px);
+            box-shadow: 0 14px 44px rgba(0,0,0,0.5), 0 0 0 1px var(--line);
+            transform-origin: 20% var(--pc-oy, 0%);
+            animation: pc-pop-in 0.18s var(--ease);
+        }
+        @media (prefers-reduced-motion: reduce) { .modal-card.profile-card.profile-popover { animation: none !important; } }
     </style>
 </head>
 <body>

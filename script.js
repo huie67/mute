@@ -8896,6 +8896,61 @@ socket.on('message reactions', ({ id, room, reactions } = {}) => {
 
 // --- Клики по сообщениям (одним обработчиком на всю ленту) ---
 const HOVER_NONE = window.matchMedia ? window.matchMedia('(hover: none)') : { matches: false };
+
+// --- Карточка профиля по наведению на ник / аватарку / @упоминание (через ~0,5 с) ---
+(function setupProfileHover() {
+    const SEL = '.msg-sender[data-user], .msg-avatar[data-user], .mention[data-user]';
+    const OPEN_DELAY = 500, CLOSE_DELAY = 250;
+    let openTimer = null, closeTimer = null, hoverAnchor = null;
+    const clearOpen = () => { clearTimeout(openTimer); openTimer = null; };
+    const clearClose = () => { clearTimeout(closeTimer); closeTimer = null; };
+    const isPopover = () => !!(profileCardEl && profileCardEl.classList && profileCardEl.classList.contains('profile-popover'));
+    const scheduleClose = () => {
+        clearClose();
+        closeTimer = setTimeout(() => { if (isPopover() && !profileCardEl._pinned) closeProfileCard(); }, CLOSE_DELAY);
+    };
+    function avatarFor(el) {
+        const imgEl = el.matches('.msg-avatar') ? el.querySelector('img')
+            : (el.matches('.msg-sender') ? el.closest('.chat-message')?.querySelector('.msg-avatar img') : null);
+        return imgEl ? imgEl.src : '';
+    }
+    messagesDiv.addEventListener('mouseover', (e) => {
+        if (HOVER_NONE.matches) return;
+        const el = e.target.closest(SEL);
+        if (!el || !el.dataset.user) return;
+        if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+        hoverAnchor = el;
+        clearClose();
+        if (isPopover() && profileCardEl._anchor === el) return;
+        clearOpen();
+        openTimer = setTimeout(() => {
+            openTimer = null;
+            if (hoverAnchor !== el || !el.isConnected) return;
+            openProfileCard(el.dataset.user, avatarFor(el), { anchor: el });
+        }, OPEN_DELAY);
+    });
+    messagesDiv.addEventListener('mouseout', (e) => {
+        const el = e.target.closest(SEL);
+        if (!el) return;
+        if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+        if (hoverAnchor === el) hoverAnchor = null;
+        clearOpen();
+        if (isPopover()) scheduleClose();
+    });
+    // Курсор перешёл на саму карточку — не закрываем; ушёл с неё — закрываем (если не закреплена кликом)
+    document.addEventListener('mouseover', (e) => {
+        if (isPopover() && profileCardEl.contains(e.target)) clearClose();
+    });
+    document.addEventListener('mouseout', (e) => {
+        if (isPopover() && profileCardEl.contains(e.target) && !(e.relatedTarget && (profileCardEl.contains(e.relatedTarget) || (profileCardEl._anchor && profileCardEl._anchor.contains(e.relatedTarget))))) scheduleClose();
+    });
+    // Клик мимо закреплённой карточки закрывает её
+    document.addEventListener('mousedown', (e) => {
+        if (isPopover() && !profileCardEl.contains(e.target) && !(e.target.closest && e.target.closest(SEL))) closeProfileCard();
+    });
+    // Прокрутка чата сдвигает ник из-под карточки — просто закрываем
+    messagesDiv.addEventListener('scroll', () => { clearOpen(); if (isPopover()) closeProfileCard(); }, { passive: true });
+})();
 messagesDiv.addEventListener('click', (e) => {
     // Скачивание файла. В десктопном приложении (WebView2) ссылка с target=_blank и
     // скачивание «молча» не срабатывают — просим приложение открыть ссылку в браузере
@@ -8905,7 +8960,7 @@ messagesDiv.addEventListener('click', (e) => {
     if (whoEl && whoEl.dataset.user) {
         const imgEl = whoEl.matches('.msg-avatar') ? whoEl.querySelector('img')
             : (whoEl.matches('.msg-sender') ? whoEl.closest('.chat-message')?.querySelector('.msg-avatar img') : null);
-        openProfileCard(whoEl.dataset.user, imgEl ? imgEl.src : '');
+        openProfileCard(whoEl.dataset.user, imgEl ? imgEl.src : '', { anchor: whoEl, pinned: true });
         return;
     }
     // Ссылки в тексте сообщений: в десктопном приложении открываем в браузере по умолчанию.
@@ -10512,9 +10567,10 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
 let profileCardEl = null;
 const profileFetchTried = new Set();
 function closeProfileCard() { if (profileCardEl) { profileCardEl.remove(); profileCardEl = null; } }
-function openProfileCard(username, avatarUrl) {
+function openProfileCard(username, avatarUrl, opts) {
     if (!username) return;
     closeProfileCard();
+    const popAnchor = opts && opts.anchor ? opts.anchor : null;
     const isSelf = profileKey(username) === profileKey(currentUser.username);
     const avatar = (isSelf ? currentUser.avatar : avatarUrl) || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(username)}`;
     const overlay = document.createElement('div');
@@ -10531,18 +10587,19 @@ function openProfileCard(username, avatarUrl) {
                 <div class="pc-recent" hidden></div>
             </div>
         </div>`;
+    let root = overlay;
     const fill = () => {
         const prof = getProfileData(username);
-        overlay.querySelector('.pc-name').textContent = (prof.displayName && prof.displayName.trim()) || username;
-        const bi = overlay.querySelector('.pc-banner-img');
+        root.querySelector('.pc-name').textContent = (prof.displayName && prof.displayName.trim()) || username;
+        const bi = root.querySelector('.pc-banner-img');
         if (prof.banner) { bi.src = prof.banner; bi.hidden = false; } else { bi.hidden = true; }
-        overlay.querySelector('.pc-banner').classList.toggle('has-banner', !!prof.banner);
-        const actEl = overlay.querySelector('.pc-activity');
+        root.querySelector('.pc-banner').classList.toggle('has-banner', !!prof.banner);
+        const actEl = root.querySelector('.pc-activity');
         if (prof.activity && prof.activity.name) {
             actEl.hidden = false;
             actEl.innerHTML = `<span class="pc-act-label">Играет</span><b>${escapeHtml(prof.activity.name)}</b><span class="pc-act-time">${escapeHtml(formatActivityElapsed(prof.activity.since))}</span>`;
         } else { actEl.hidden = true; actEl.textContent = ''; }
-        const recEl = overlay.querySelector('.pc-recent');
+        const recEl = root.querySelector('.pc-recent');
         const recent = (prof.recent || []).filter(n => !(prof.activity && prof.activity.name === n)).slice(0, 5);
         if (recent.length) {
             recEl.hidden = false;
@@ -10551,9 +10608,33 @@ function openProfileCard(username, avatarUrl) {
     };
     fill();
     overlay._user = username; overlay._fill = fill;
-    overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeProfileCard(); });
-    document.body.appendChild(overlay);
-    profileCardEl = overlay;
+    if (popAnchor) {
+        // Всплывающая карточка рядом с ником/аватаркой (по наведению), без затемнения экрана
+        const card = overlay.querySelector('.profile-card');
+        card.classList.add('profile-popover');
+        card._user = username; card._fill = fill; card._anchor = popAnchor;
+        card._pinned = !!(opts && opts.pinned);
+        root = card;
+        card.style.visibility = 'hidden';
+        document.body.appendChild(card);
+        const r = popAnchor.getBoundingClientRect();
+        const w = card.offsetWidth, h = card.offsetHeight, m = 8;
+        let x = r.left;
+        if (x + w > innerWidth - m) x = r.right - w;
+        x = Math.max(m, Math.min(x, innerWidth - w - m));
+        let y = r.bottom + 8, below = true;
+        if (y + h > innerHeight - m) { y = r.top - h - 8; below = false; }
+        y = Math.max(m, Math.min(y, innerHeight - h - m));
+        card.style.left = x + 'px';
+        card.style.top = y + 'px';
+        card.style.setProperty('--pc-oy', below ? '0%' : '100%');
+        card.style.visibility = '';
+        profileCardEl = card;
+    } else {
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeProfileCard(); });
+        document.body.appendChild(overlay);
+        profileCardEl = overlay;
+    }
 
     // Если о человеке ничего не знаем — один раз пробуем спросить сервер (необязательный эндпоинт).
     const known = getProfileData(username);
@@ -10562,7 +10643,7 @@ function openProfileCard(username, avatarUrl) {
         fetch('/api/profile/' + encodeURIComponent(username)).then(r => r.ok ? r.json() : null).then(data => {
             if (!data) return;
             rememberProfile(username, { displayName: data.displayName || '', banner: data.banner || '' });
-            if (profileCardEl === overlay) fill();
+            if (profileCardEl === root) fill();
             if (currentUser.room) updateVoiceUsersList();
         }).catch(() => {});
     }
