@@ -9226,16 +9226,16 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
 
 
 // ---------- Рисование прямо по фону чата (как в Instagram): кисть / маркер / неон / ластик ----------
-// По кнопке с карандашом поверх ленты сообщений появляется прозрачный холст, а внизу — панель
-// инструментов. Рисуем по фону чата; «Отправить» отправляет рисунок в чат картинкой.
+// Рисунок «приклеен» к содержимому ленты: штрихи хранятся в координатах прокручиваемого чата и
+// двигаются вместе с ним при прокрутке. «Отправить» отправляет весь нарисованный фрагмент картинкой.
 (function initChatDrawing() {
     const openBtn = document.getElementById('draw-btn');
     const chatPanelEl = document.getElementById('chat-panel');
     if (!openBtn || !chatPanelEl) return;
 
     const COLORS = ['#ffffff', '#111111', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92'];
-    const HISTORY_MAX = 30;
-    const MAX_PX = 2000;
+    const HISTORY_MAX = 40;
+    const MAX_PX = 2400;
     const ICON = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const TOOLS = [
         ['pen', 'Кисть', ICON('<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>')],
@@ -9244,10 +9244,11 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         ['eraser', 'Ластик', ICON('<path d="M20 20H9l-6-6a2 2 0 0 1 0-2.83L13 3.17a2 2 0 0 1 2.83 0L21 8.34a2 2 0 0 1 0 2.83L12 20"></path>')]
     ];
 
-    let layer = null, canvas = null, ctx = null, toolbar = null, sizeDot, sendBtn, undoBtn, redoBtn, ro = null;
+    let layer = null, canvas = null, ctx = null, toolbar = null, sizeDot, sendBtn, undoBtn, redoBtn;
     let tool = 'pen', color = '#ff3b30', size = 8, transparentExport = false;
-    let undoStack = [], redoStack = [];
-    let drawing = false, pts = [], hasInk = false, baseSnap = null, dpr = 1;
+    // штрихи в координатах содержимого ленты: x — от левого края, y — от верха всей ленты (с учётом прокрутки)
+    let strokes = [], undoStack = [], redoStack = [];
+    let current = null, dpr = 1, rafId = 0;
 
     function build() {
         layer = document.createElement('div');
@@ -9265,17 +9266,17 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
                 <div class="dw-row">
                     <button type="button" class="dw-act" data-act="undo" title="Отменить (Ctrl+Z)" disabled>${ICON('<polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>')}</button>
                     <button type="button" class="dw-act" data-act="redo" title="Вернуть (Ctrl+Y)" disabled>${ICON('<polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path>')}</button>
-                    <button type="button" class="dw-act" data-act="clear" title="Очистить всё">Очистить</button>
+                    <button type="button" class="dw-act" data-act="clear" title="Стереть весь рисунок">Очистить</button>
                     <button type="button" class="dw-act" data-act="bg" title="Отправить без фона чата (прозрачный)">Без фона</button>
                     <span class="dw-spacer"></span>
-                    <button type="button" class="dw-act" data-act="close" title="Закрыть (Esc)">Закрыть</button>
+                    <button type="button" class="dw-act" data-act="close" title="Закрыть (Esc). Рисунок останется в чате">Готово</button>
                     <button type="button" class="dw-send" data-act="send">Отправить</button>
                 </div>
             </div>`;
         chatPanelEl.appendChild(layer);
 
         canvas = layer.querySelector('.dw-canvas');
-        ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx = canvas.getContext('2d');
         toolbar = layer.querySelector('.dw-toolbar');
         sizeDot = layer.querySelector('.dw-size-dot');
         sendBtn = layer.querySelector('[data-act="send"]');
@@ -9321,7 +9322,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
                 case 'close': close(); break;
                 case 'undo': undo(); break;
                 case 'redo': redo(); break;
-                case 'clear': if (hasInk) { pushHistory(); ctx.clearRect(0, 0, canvas.width, canvas.height); hasInk = false; } break;
+                case 'clear': if (strokes.length) { pushHistory(); strokes = []; afterChange(); } break;
                 case 'bg': transparentExport = !transparentExport; a.classList.toggle('on', transparentExport); break;
                 case 'send': send(); break;
             }
@@ -9332,6 +9333,9 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         canvas.addEventListener('pointerup', onUp);
         canvas.addEventListener('pointercancel', onUp);
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        // Колесо мыши над холстом листает чат (холст перекрывает ленту), рисунок едет вместе с ним
+        canvas.addEventListener('wheel', (e) => { e.preventDefault(); messagesDiv.scrollTop += e.deltaY; }, { passive: false });
+        messagesDiv.addEventListener('scroll', scheduleRender, { passive: true });
         document.addEventListener('keydown', (e) => {
             if (!layer.classList.contains('open')) return;
             const k = e.key.toLowerCase();
@@ -9339,37 +9343,84 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
             else if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
             else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
         });
-        if (window.ResizeObserver) { ro = new ResizeObserver(() => { if (layer.classList.contains('open')) fitCanvas(); }); ro.observe(messagesDiv); }
+        if (window.ResizeObserver) new ResizeObserver(() => { if (layer.classList.contains('visible-ink') || layer.classList.contains('open')) fitCanvas(); }).observe(messagesDiv);
+        // Ленту очистили (сменили канал) — рисунок к ней больше не относится
+        new MutationObserver(() => { if (strokes.length && !messagesDiv.childElementCount) { strokes = []; undoStack = []; redoStack = []; afterChange(); } })
+            .observe(messagesDiv, { childList: true });
         updateDot();
     }
 
-    // Холст ложится ровно на ленту сообщений; при смене размера окна/панели рисунок сохраняется
+    // Холст ровно по видимой области ленты; рисуется только то, что попадает в окно прокрутки
     function fitCanvas() {
         const pr = chatPanelEl.getBoundingClientRect();
         const mr = messagesDiv.getBoundingClientRect();
         if (mr.width < 10 || mr.height < 10) return;
-        dpr = Math.min(window.devicePixelRatio || 1, MAX_PX / Math.max(mr.width, mr.height));
-        const w = Math.max(1, Math.round(mr.width * dpr)), h = Math.max(1, Math.round(mr.height * dpr));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round(mr.width * dpr), h = Math.round(mr.height * dpr);
         canvas.style.left = (mr.left - pr.left) + 'px';
         canvas.style.top = (mr.top - pr.top) + 'px';
         canvas.style.width = mr.width + 'px';
         canvas.style.height = mr.height + 'px';
-        if (canvas.width === w && canvas.height === h) return;
-        let keep = null;
-        if (canvas.width && canvas.height && hasInk) { keep = document.createElement('canvas'); keep.width = canvas.width; keep.height = canvas.height; keep.getContext('2d').drawImage(canvas, 0, 0); }
-        canvas.width = w; canvas.height = h;
-        if (keep) ctx.drawImage(keep, 0, 0);
-        undoStack = []; redoStack = []; syncButtons();
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        render();
+    }
+    function scheduleRender() { if (rafId || !strokes.length && !current) return; rafId = requestAnimationFrame(() => { rafId = 0; render(); }); }
+
+    function styleFor(c, st) {
+        c.lineCap = 'round'; c.lineJoin = 'round';
+        c.shadowBlur = 0; c.shadowColor = 'transparent'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+        if (st.tool === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = c.fillStyle = '#000'; c.lineWidth = st.size * 1.8; }
+        else if (st.tool === 'marker') { c.strokeStyle = c.fillStyle = st.color; c.lineWidth = st.size * 2.2; c.lineCap = 'butt'; c.globalAlpha = 0.5; }
+        else if (st.tool === 'neon') { c.strokeStyle = c.fillStyle = st.color; c.lineWidth = st.size; c.shadowColor = st.color; c.shadowBlur = st.size * 2.2; }
+        else { c.strokeStyle = c.fillStyle = st.color; c.lineWidth = st.size; }
+    }
+    function path(c, pts) {
+        c.beginPath();
+        c.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+            c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+        }
+        const l = pts[pts.length - 1];
+        c.lineTo(l.x, l.y);
+    }
+    function drawStroke(c, st) {
+        const pts = st.pts;
+        if (!pts.length) return;
+        c.save();
+        styleFor(c, st);
+        if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+        else { path(c, pts); c.stroke(); }
+        if (st.tool === 'neon') { // белая «сердцевина» поверх свечения
+            c.shadowBlur = 0; c.strokeStyle = c.fillStyle = '#fff'; c.globalAlpha = 0.85; c.lineWidth = Math.max(1, st.size * 0.35);
+            if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+            else { path(c, pts); c.stroke(); }
+        }
+        c.restore();
+    }
+    function render() {
+        if (!ctx || !canvas.width) return;
+        const top = messagesDiv.scrollTop, viewH = canvas.height / dpr;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+        const all = current ? strokes.concat(current) : strokes;
+        for (const st of all) {
+            const pad = st.size * 3;
+            if (st.maxY + pad < top || st.minY - pad > top + viewH) continue;
+            drawStroke(ctx, st);
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    function afterChange() {
+        layer.classList.toggle('visible-ink', strokes.length > 0);
+        syncButtons();
+        render();
     }
     function syncButtons() { if (undoBtn) { undoBtn.disabled = !undoStack.length; redoBtn.disabled = !redoStack.length; } }
-    function pushHistory() {
-        try { undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); } catch (e) { /* ignore */ }
-        if (undoStack.length > HISTORY_MAX) undoStack.shift();
-        redoStack = [];
-        syncButtons();
-    }
-    function undo() { if (!undoStack.length) return; redoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); ctx.putImageData(undoStack.pop(), 0, 0); syncButtons(); }
-    function redo() { if (!redoStack.length) return; undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); ctx.putImageData(redoStack.pop(), 0, 0); syncButtons(); }
+    function pushHistory() { undoStack.push(strokes.slice()); if (undoStack.length > HISTORY_MAX) undoStack.shift(); redoStack = []; }
+    function undo() { if (!undoStack.length) return; redoStack.push(strokes.slice()); strokes = undoStack.pop(); afterChange(); }
+    function redo() { if (!redoStack.length) return; undoStack.push(strokes.slice()); strokes = redoStack.pop(); afterChange(); }
     function updateDot() {
         if (!sizeDot) return;
         const d = Math.max(4, Math.min(24, size));
@@ -9381,62 +9432,36 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
 
     function toXY(e) {
         const r = canvas.getBoundingClientRect();
-        return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+        return { x: e.clientX - r.left, y: e.clientY - r.top + messagesDiv.scrollTop };
     }
-    function applyStyle(c) {
-        c.lineCap = 'round'; c.lineJoin = 'round';
-        c.shadowBlur = 0; c.shadowColor = 'transparent'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-        if (tool === 'eraser') { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; c.lineWidth = size * 1.8 * dpr; }
-        else if (tool === 'marker') { c.strokeStyle = color; c.lineWidth = size * 2.2 * dpr; c.lineCap = 'butt'; }
-        else if (tool === 'neon') { c.strokeStyle = color; c.lineWidth = size * dpr; c.shadowColor = color; c.shadowBlur = size * 2.2 * dpr; }
-        else { c.strokeStyle = color; c.lineWidth = size * dpr; }
-    }
-    function tracePath() {
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
-        }
-        const l = pts[pts.length - 1];
-        ctx.lineTo(l.x, l.y);
-    }
-    // Штрих каждый раз рисуется заново поверх снимка «до него» — маркер остаётся ровно полупрозрачным
-    function redrawStroke() {
-        if (baseSnap) ctx.putImageData(baseSnap, 0, 0);
-        if (!pts.length) return;
-        ctx.save();
-        applyStyle(ctx);
-        if (tool === 'marker') ctx.globalAlpha = 0.5;
-        if (pts.length === 1) {
-            ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
-        } else { tracePath(); ctx.stroke(); }
-        if (tool === 'neon') {
-            ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(1, size * dpr * 0.35);
-            if (pts.length === 1) { ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); }
-            else { tracePath(); ctx.stroke(); }
-        }
-        ctx.restore();
+    function addPoint(pt) {
+        current.pts.push(pt);
+        if (pt.y < current.minY) current.minY = pt.y;
+        if (pt.y > current.maxY) current.maxY = pt.y;
+        if (pt.x < current.minX) current.minX = pt.x;
+        if (pt.x > current.maxX) current.maxX = pt.x;
     }
     function onDown(e) {
         if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
-        pushHistory();
-        baseSnap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        drawing = true; pts = [toXY(e)];
-        redrawStroke();
+        const pt = toXY(e);
+        current = { tool, color, size, pts: [], minX: pt.x, maxX: pt.x, minY: pt.y, maxY: pt.y };
+        addPoint(pt);
+        render();
     }
     function onMove(e) {
-        if (!drawing) return;
+        if (!current) return;
         const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        (evs.length ? evs : [e]).forEach(ev => pts.push(toXY(ev)));
-        redrawStroke();
+        (evs.length ? evs : [e]).forEach(ev => addPoint(toXY(ev)));
+        render();
     }
     function onUp() {
-        if (!drawing) return;
-        drawing = false; baseSnap = null;
-        if (tool !== 'eraser') hasInk = true;
+        if (!current) return;
+        pushHistory();
+        strokes = strokes.concat(current);
+        current = null;
+        afterChange();
     }
 
     function chatBackgroundColor() {
@@ -9462,29 +9487,37 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         layer.classList.remove('open');
         chatPanelEl.classList.remove('drawing-mode');
         openBtn.classList.remove('active');
+        current = null;
+        render();
     }
     function send() {
         if (chatUploadBusy) { showToast('Подождите — предыдущие файлы ещё загружаются'); return; }
-        if (!hasInk) { showToast('Сначала нарисуйте что-нибудь'); return; }
+        const visible = strokes.filter(st => st.tool !== 'eraser');
+        if (!visible.length) { showToast('Сначала нарисуйте что-нибудь'); return; }
+        // Рамка по всем штрихам (а не только по тому, что сейчас на экране)
+        const pad = 14;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        visible.forEach(st => { const p = st.size * 2.5; minX = Math.min(minX, st.minX - p); maxX = Math.max(maxX, st.maxX + p); minY = Math.min(minY, st.minY - p); maxY = Math.max(maxY, st.maxY + p); });
+        minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad); maxX += pad; maxY += pad;
+        const w = maxX - minX, h = maxY - minY;
+        const k = Math.min(2, MAX_PX / Math.max(w, h));
         const out = document.createElement('canvas');
-        out.width = canvas.width; out.height = canvas.height;
+        out.width = Math.max(1, Math.round(w * k)); out.height = Math.max(1, Math.round(h * k));
         const o = out.getContext('2d');
         if (!transparentExport) { o.fillStyle = chatBackgroundColor(); o.fillRect(0, 0, out.width, out.height); }
-        o.drawImage(canvas, 0, 0);
+        o.setTransform(k, 0, 0, k, -minX * k, -minY * k);
+        strokes.forEach(st => drawStroke(o, st));
         sendBtn.disabled = true;
         out.toBlob((blob) => {
             sendBtn.disabled = false;
             if (!blob) { showToast('Не удалось подготовить рисунок'); return; }
             const file = new File([blob], 'drawing.png', { type: 'image/png' });
             close();
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            undoStack = []; redoStack = []; hasInk = false; syncButtons();
+            strokes = []; undoStack = []; redoStack = []; afterChange();
             sendChatFiles([file]);
         }, 'image/png');
     }
 
-    // Сменили канал или чат закрылся — рисование выключаем
-    messageInput.addEventListener('blur', () => { if (messageInput.disabled) close(); });
     openBtn.addEventListener('click', open);
 })();
 
