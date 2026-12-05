@@ -2897,24 +2897,63 @@ function _randomWorldHub() {
   return { lat: h[0], lng: h[1] };
 }
 
-// Случайная панорама Street View по всему миру: берём случайный хаб и точку в радиусе 700 км от него
+// ── «Карта теплоты»: города выпадают заметно чаще, чем глушь ──────────────
+// Вокруг каждого хаба плотность вероятности убывает с расстоянием (чем ближе к центру города,
+// тем выше шанс), а небольшая доля раундов остаётся «деревенской» — по всему кругу 700 км.
+const HEAT_SCALE_KM   = 20;    // «размер» горячей зоны города: пик плотности ~20 км от центра, почти всё — в пределах ~100 км
+const RURAL_SHARE     = 0.12;  // доля раундов в глуши (лес, трасса, посёлки) — равномерно по кругу 700 км
+const URBAN_SEARCH_M  = 5000;  // для городских точек панорама ищется не дальше 5 км от точки (иначе район считается пустым и точка выбирается заново)
+const RURAL_SEARCH_M  = 60000; // для «деревенских» точек — как раньше, до 60 км
+const MIN_GAP_KM      = 25;    // новая точка не ближе 25 км к уже выпавшим (антиповтор)
+const MAX_URBAN_TRIES = 25;    // если города не находятся (проблемы с покрытием/API) — после этого ослабляем условия, чтобы не зависнуть
+
+let _usedPanoPoints = [];      // последние выпавшие точки для антиповтора
+
+function _sampleAroundHub(hub, rural) {
+  let rKm;
+  if (rural) {
+    rKm = Math.sqrt(Math.random()) * 700;          // равномерно по площади круга
+  } else {
+    // плотность ∝ exp(-r/λ) на единицу площади → расстояние ~ Gamma(2, λ)
+    rKm = -HEAT_SCALE_KM * (Math.log(1 - Math.random()) + Math.log(1 - Math.random()));
+    if (rKm > 700) rKm = 700;
+  }
+  const r = rKm * 1000, th = Math.random() * 2 * Math.PI;
+  return {
+    lat: hub.lat + r * Math.cos(th) / 111000,
+    lng: hub.lng + r * Math.sin(th) / (111000 * Math.cos(hub.lat * Math.PI / 180))
+  };
+}
+
+function _tooCloseToUsed(latLng) {
+  for (const u of _usedPanoPoints) {
+    if (google.maps.geometry.spherical.computeDistanceBetween(latLng, u) < MIN_GAP_KM * 1000) return true;
+  }
+  return false;
+}
+
+// Случайная панорама Street View по всему миру с упором на города
 async function randomPanoramaPoint() {
   return new Promise(resolve => {
+    let tries = 0;
     const tryPoint = () => {
+      tries++;
+      const relaxed = tries > MAX_URBAN_TRIES;              // аварийный режим: как в старой версии
+      const rural = relaxed || Math.random() < RURAL_SHARE;
       const hub = _randomWorldHub();
-      const r = Math.sqrt(Math.random()) * 700000, th = Math.random() * 2 * Math.PI;
-      const searchPt = {
-        lat: hub.lat + r * Math.cos(th) / 111000,
-        lng: hub.lng + r * Math.sin(th) / (111000 * Math.cos(hub.lat * Math.PI / 180))
-      };
+      const searchPt = _sampleAroundHub(hub, rural);
       streetService.getPanorama({
         location: searchPt,
-        radius: 60000,
+        radius: rural ? RURAL_SEARCH_M : URBAN_SEARCH_M,
         preference: google.maps.StreetViewPreference.NEAREST,
         source: google.maps.StreetViewSource.OUTDOOR
       }, (data, status) => {
-        if (status === "OK") resolve(data.location.latLng);
-        else tryPoint();
+        if (status !== "OK") return tryPoint();
+        const ll = data.location.latLng;
+        if (!relaxed && _tooCloseToUsed(ll)) return tryPoint();
+        _usedPanoPoints.push(ll);
+        if (_usedPanoPoints.length > 60) _usedPanoPoints.shift();
+        resolve(ll);
       });
     };
     tryPoint();
