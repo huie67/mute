@@ -4227,26 +4227,6 @@
         /* шестерёнка настроек поворачивается */
         #settings-btn:hover svg { transform: rotate(60deg) scale(1.12); }
         #settings-btn:active svg { transform: rotate(90deg) scale(0.88); }
-        /* Мьют/деафен: при включении — «вспышка» кнопки и появление зачёркнутой иконки */
-        @keyframes ui-toggle-pop {
-            0%   { transform: scale(0.8); }
-            55%  { transform: scale(1.14); }
-            100% { transform: scale(1); }
-        }
-        @keyframes ui-toggle-ring {
-            0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); }
-            100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--danger) 0%, transparent); }
-        }
-        @keyframes ui-icon-swap {
-            from { opacity: 0; transform: scale(0.5) rotate(-25deg); }
-            to   { opacity: 1; transform: none; }
-        }
-        .bottom-actions .icon-btn.active { animation: ui-toggle-pop 0.32s var(--ease), ui-toggle-ring 0.5s var(--ease); }
-        .bottom-actions .icon-btn.active .icon-off { animation: ui-icon-swap 0.28s var(--ease); }
-        .bottom-actions .icon-btn:not(.active) .icon-on { animation: ui-icon-swap 0.28s var(--ease); }
-        .bottom-actions .icon-btn.active:not(:disabled):hover { box-shadow: 0 0 12px color-mix(in srgb, var(--danger) 35%, transparent); }
-        #soundpad-btn.active { animation: ui-toggle-pop 0.28s var(--ease); }
-
         /* Кнопки в окнах и шапке: те же пружинистые нажатия */
         .btn-primary:not(:disabled):hover, .btn-secondary:not(:disabled):hover { transform: translateY(-1px); }
         .btn-primary:not(:disabled):active, .btn-secondary:not(:disabled):active { transform: scale(0.96); }
@@ -4255,10 +4235,53 @@
         .reaction-chip:hover { transform: translateY(-1px) scale(1.05); }
         .reaction-chip:active { transform: scale(0.92); }
 
+        /* Остальные кнопки: наведение — лёгкий подъём/масштаб иконки, нажатие — «вдавливание» */
+        .sound-icon-btn, .btn-secondary-ghost, .btn-danger-ghost, .btn-file-label, .btn-inline,
+        .stream-kind-btn, .panel-bottom-btn, .listen-invite-btn, .srv-copy-btn, .server-add-btn,
+        .gif-btn, .gif-btn-label, .emoji-btn, .emoji-btn-icon, .fullscreen-btn, .demo-volume-btn,
+        .call-action-btn, .keybind-btn, .msg-actions button, .emoji-cell, .emoji-tab, .server-icon, .settings-tab {
+            transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+                        color var(--t-fast) var(--ease), transform 0.18s var(--ease), opacity var(--t-fast) var(--ease);
+        }
+        .sound-icon-btn svg, .stream-kind-btn svg, .srv-copy-btn svg, .server-add-btn svg, .gif-btn svg, .emoji-btn svg,
+        .emoji-btn-icon svg, .fullscreen-btn svg, .demo-volume-btn svg, .msg-actions button svg, .settings-tab svg, .titlebar-btn svg {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .sound-icon-btn:not(:disabled):hover, .btn-secondary-ghost:not(:disabled):hover, .btn-file-label:hover,
+        .btn-inline:not(:disabled):hover, .stream-kind-btn:not(:disabled):hover, .panel-bottom-btn:not(:disabled):hover,
+        .listen-invite-btn:not(:disabled):hover, .srv-copy-btn:hover, .call-action-btn:not(:disabled):hover,
+        .keybind-btn:hover, .gif-btn:hover, .gif-btn-label:hover { transform: translateY(-1px); }
+        .btn-danger-ghost:not(:disabled):hover { transform: translateY(-1px); }
+        .sound-icon-btn:not(:disabled):hover svg, .stream-kind-btn:not(:disabled):hover svg, .srv-copy-btn:hover svg,
+        .gif-btn:hover svg, .emoji-btn:hover svg, .emoji-btn-icon:hover svg, .fullscreen-btn:hover svg,
+        .demo-volume-btn:hover svg, .msg-actions button:hover svg, .settings-tab:hover svg, .titlebar-btn:hover svg { transform: scale(1.18); }
+        .server-add-btn:hover svg { transform: rotate(90deg) scale(1.15); }
+        .sound-icon-btn:not(:disabled):active, .btn-secondary-ghost:not(:disabled):active, .btn-file-label:active,
+        .btn-inline:not(:disabled):active, .stream-kind-btn:not(:disabled):active, .panel-bottom-btn:not(:disabled):active,
+        .listen-invite-btn:not(:disabled):active, .srv-copy-btn:active, .call-action-btn:not(:disabled):active,
+        .keybind-btn:active, .gif-btn:active, .gif-btn-label:active, .emoji-btn:active, .emoji-btn-icon:active,
+        .fullscreen-btn:active, .demo-volume-btn:active, .msg-actions button:active, .server-icon:active,
+        .server-add-btn:active, .settings-tab:active { transform: scale(0.92); }
+        .sound-icon-btn:not(:disabled):active svg, .msg-actions button:active svg, .emoji-btn:active svg { transform: scale(0.82); }
+        .emoji-cell:hover { transform: scale(1.25); }
+        .emoji-cell:active { transform: scale(0.88); }
+        .emoji-tab:hover { transform: translateY(-1px); }
+        .emoji-tab:active { transform: scale(0.9); }
+        .msg-actions .msg-delete-btn:hover svg { transform: scale(1.18) rotate(-10deg); }
+        .server-icon:hover { transform: translateY(-2px) scale(1.06); }
+        .titlebar-btn-close:hover svg { transform: rotate(90deg) scale(1.1); }
+        .settings-tab:hover { transform: translateX(2px); }
+        @keyframes ui-badge-pop { from { transform: scale(0.4); } to { transform: scale(1); } }
+        .unread-count-badge { animation: ui-badge-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
         @media (prefers-reduced-motion: reduce) {
             .bottom-actions .icon-btn, .bottom-actions .icon-btn *, .attach-btn, .attach-btn *,
             .playlist-ctrl-btn, .playlist-ctrl-btn *, .mention-item, .mention-item *,
-            .msg-text .mention, .btn-primary, .btn-secondary { animation: none !important; transition: none !important; transform: none !important; }
+            .msg-text .mention, .btn-primary, .btn-secondary, .sound-icon-btn, .btn-secondary-ghost, .btn-danger-ghost,
+            .btn-file-label, .btn-inline, .stream-kind-btn, .panel-bottom-btn, .listen-invite-btn, .srv-copy-btn,
+            .server-add-btn, .gif-btn, .emoji-btn, .fullscreen-btn, .demo-volume-btn, .call-action-btn, .keybind-btn,
+            .msg-actions button, .emoji-cell, .emoji-tab, .server-icon, .settings-tab, .unread-count-badge,
+            .sound-icon-btn *, .server-add-btn *, .gif-btn *, .emoji-btn * { animation: none !important; transition: none !important; transform: none !important; }
         }
     </style>
 </head>
