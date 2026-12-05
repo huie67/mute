@@ -1310,11 +1310,6 @@ button:active:not(:disabled) { transform: scale(.98); }
 
     
 
-    <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
-      Весь мир · Режим ХП (5000)<br>
-      Урон получает только тот, кто поставил метку дальше всех. 1 на 1: разница очков. Больше игроков: средний результат минус свой. У каждого свой множитель урона — после этого его множитель растёт.
-    </div>
-
     <div class="city-box">
       <label for="lobbyMoveLimitSelect">Радиус ходьбы:</label>
       <select id="lobbyMoveLimitSelect" disabled>
@@ -4063,8 +4058,8 @@ function updateSpectateWidget(allRolesInGame, roomData) {
 
 
 
-// Карта увеличивается при наведении на неё или на панель UI и держит большой размер ещё 0.7 с после ухода курсора
-const MAP_HOLD_MS = 700;
+// Карта увеличивается при наведении на неё или на панель UI и держит большой размер ещё 0.5 с после ухода курсора
+const MAP_HOLD_MS = 500;
 let _mapShrinkTimer = null;
 (() => {
   const ui = document.getElementById("ui");

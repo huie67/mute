@@ -12232,12 +12232,23 @@ async function syncMyGifsFromServer() {
     body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:6px}
     body.game-open .left-col > .bottom-actions{padding:9px 4px !important}
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
-    #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px}
-    .game-invite{width:300px;background:var(--bg-secondary,#1e2028);color:var(--text-primary,#e8eaf0);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.45);font:14px/1.4 system-ui,sans-serif}
-    .game-invite b{color:#7dd3fc}
-    .game-invite-btns{display:flex;gap:8px;margin-top:10px}
-    .game-invite-btns button{flex:1;padding:8px 0;border:0;border-radius:9px;font-weight:700;cursor:pointer;color:#fff}
-    .game-invite-btns .gi-yes{background:#22c96a}.game-invite-btns .gi-no{background:#6b7280}
+    #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+    .game-invite{pointer-events:auto;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:18px 20px 18px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;animation:gi-slide .3s cubic-bezier(.2,.8,.2,1);position:relative;overflow:hidden}
+    .game-invite::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#6366f1)}
+    @keyframes gi-slide{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
+    .game-invite-head{display:flex;align-items:center;gap:12px}
+    .game-invite-icon{width:42px;height:42px;flex-shrink:0;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft,rgba(99,102,241,.15));color:var(--accent,#6366f1)}
+    .game-invite-title{font-size:15px;font-weight:700;line-height:1.25;color:var(--text,#f3f4f6)}
+    .game-invite-sub{margin-top:2px;font-size:13px;line-height:1.35;color:var(--text-muted,#9ca3af)}
+    .game-invite-sub b{color:var(--text,#f3f4f6);font-weight:600}
+    .game-invite-mode{align-self:flex-start;font-size:12px;font-weight:600;color:var(--text-muted,#9ca3af);background:var(--bg-input,#101217);border:1px solid var(--border,#232733);border-radius:999px;padding:5px 12px}
+    .game-invite-btns{display:flex;gap:8px}
+    .game-invite-btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
+    .game-invite-btns button:active{transform:scale(.97)}
+    .game-invite-btns .gi-yes{background:var(--accent,#6366f1);color:#fff}
+    .game-invite-btns .gi-yes:hover{background:var(--accent-hover,#4f46e5)}
+    .game-invite-btns .gi-no{background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6)}
+    .game-invite-btns .gi-no:hover{background:var(--bg-elevated-hover,#2b3142)}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
     .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
     .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
@@ -12415,10 +12426,25 @@ async function syncMyGifsFromServer() {
         const card = document.createElement('div');
         card.className = 'game-invite';
         card.dataset.session = sessionId;
+        const head = document.createElement('div');
+        head.className = 'game-invite-head';
+        const icon = document.createElement('div');
+        icon.className = 'game-invite-icon';
+        icon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>';
+        const textWrap = document.createElement('div');
         const title = document.createElement('div');
+        title.className = 'game-invite-title';
+        title.textContent = 'Приглашение в GeoGame';
+        const sub = document.createElement('div');
+        sub.className = 'game-invite-sub';
         const nameEl = document.createElement('b');
         nameEl.textContent = from || 'Участник';
-        title.append(nameEl, ' зовёт вас в GeoGame (весь мир, режим ХП)');
+        sub.append(nameEl, ' зовёт вас сыграть');
+        textWrap.append(title, sub);
+        head.append(icon, textWrap);
+        const mode = document.createElement('div');
+        mode.className = 'game-invite-mode';
+        mode.textContent = 'Весь мир · режим ХП';
         const btns = document.createElement('div');
         btns.className = 'game-invite-btns';
         const yes = document.createElement('button'); yes.className = 'gi-yes'; yes.textContent = 'Принять';
@@ -12431,7 +12457,7 @@ async function syncMyGifsFromServer() {
         };
         no.onclick = () => { card.remove(); socket.emit('game:invite:respond', { sessionId, accepted: false }); };
         btns.append(yes, no);
-        card.append(title, btns);
+        card.append(head, mode, btns);
         invitesBox().appendChild(card);
         try { playNotifySound && playNotifySound('mention'); } catch (e) {}
         setTimeout(() => card.remove(), 5 * 60 * 1000);
