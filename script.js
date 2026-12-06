@@ -12887,17 +12887,20 @@ async function syncMyGifsFromServer() {
 
 
 // ---------- Снегопад: снежинки падают и копятся сугробами на панелях ----------
-// Сугробы лежат на верхней кромке поля ввода чата, нижней панели (мьют, деафен и т.д.),
-// боковой панели, иконок серверов и окон. Включается в настройках; в «лёгком интерфейсе» отключён.
+// Снег ложится ровно туда, куда упал: на верх поля ввода чата, нижней панели (мьют и др.),
+// иконок серверов и окон. Сугроб повторяет форму элемента (скруглённые углы, круглые иконки),
+// высота не ограничена, на краях снег слегка свисает «козырьком». Включается в настройках.
 (function initSnowfall() {
     const SNOW_KEY = 'mute_snow';
     const COL = 3;                       // ширина столбика сугроба, px
+    const SLOPE = COL * 1.15;            // естественный угол откоса: ~45°
+    const AREA = 10;                     // «объём» одной снежинки (px²)
     const LEDGES = [
-        { sel: '.chat-input-area',   max: 16, inset: 14 },
-        { sel: '.bottom-actions',    max: 13, inset: 8 },
-        { sel: '#sidebar',           max: 10, inset: 8 },
-        { sel: '.server-icon',       max: 6,  inset: 5, all: true },
-        { sel: '.modal-card',        max: 12, inset: 16, all: true },
+        { sel: '.chat-input-area' },
+        { sel: '.bottom-actions' },
+        { sel: '.server-icon', all: true },
+        { sel: '.server-add-btn', all: true },
+        { sel: '.modal-card', all: true },
     ];
     let enabled = true;
     try { enabled = localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { /* ignore */ }
@@ -12924,86 +12927,112 @@ async function syncMyGifsFromServer() {
         f.x = rnd(-40, W + 40);
         f.y = anywhere ? rnd(-20, H) : rnd(-30, -4);
         f.r = rnd(1, 3.1);
-        f.v = 18 + f.r * 14 + rnd(0, 14);   // крупные падают быстрее
+        f.v = 18 + f.r * 14 + rnd(0, 14);
         f.ph = rnd(0, Math.PI * 2);
-        f.sw = rnd(8, 22);                  // амплитуда покачивания
+        f.sw = rnd(8, 22);
         f.a = rnd(0.55, 0.95);
         return f;
     }
     for (let i = 0; i < FLAKES; i++) flakes.push(spawn({}, true));
 
-    // --- сугробы: карта высот по столбикам для каждой кромки ---
-    // ledge = { el, left, top, width, cols:Float32Array, max, inset }
+    // --- сугробы ---
+    // L.cols[i] — высота снега над поверхностью элемента в столбике i; L.d[i] — на сколько
+    // поверхность элемента в этом столбике опущена от верхней линии (скруглённые углы / круг).
     let ledges = [];
-    const store = new WeakMap();        // el -> cols (чтобы сугроб не пропадал при перерисовке списка)
+    const store = new WeakMap();        // el -> высоты, чтобы сугроб не пропадал при обновлении списка
     function collectLedges() {
-        const found = [];
+        const seen = new Set(), found = [];
         LEDGES.forEach(def => {
             const nodes = def.all ? document.querySelectorAll(def.sel) : [document.querySelector(def.sel)];
-            nodes.forEach(el => { if (el) found.push({ el, def }); });
+            nodes.forEach(el => { if (el && !seen.has(el)) { seen.add(el); found.push(el); } });
         });
-        ledges = found.map(({ el, def }) => ({ el, max: def.max, inset: def.inset, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0) }));
+        ledges = found.map(el => ({ el, on: false, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0), d: new Float32Array(0) }));
+    }
+    function radiusPx(val, w, h) {
+        const v = parseFloat(val) || 0;
+        const r = String(val).includes('%') ? v / 100 * Math.min(w, h) : v;
+        return Math.max(0, Math.min(r, w / 2, h / 2));
     }
     function measure() {
         for (const L of ledges) {
             const r = L.el.getBoundingClientRect();
-            const vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && getComputedStyle(L.el).visibility !== 'hidden';
+            const cs = getComputedStyle(L.el);
+            const vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && cs.visibility !== 'hidden' && cs.display !== 'none';
             L.on = vis;
             if (!vis) continue;
-            L.left = r.left + L.inset; L.top = r.top; L.width = Math.max(0, r.width - L.inset * 2);
-            const n = Math.max(2, Math.ceil(L.width / COL));
+            L.left = r.left; L.top = r.top; L.width = r.width;
+            const n = Math.max(3, Math.round(r.width / COL));
+            L.colW = r.width / n;
+            const rl = radiusPx(cs.borderTopLeftRadius, r.width, r.height);
+            const rr = radiusPx(cs.borderTopRightRadius, r.width, r.height);
             if (L.cols.length !== n) { // ширина изменилась — переносим сугроб на новое число столбиков
                 const old = L.cols, next = new Float32Array(n);
                 if (old.length) for (let i = 0; i < n; i++) next[i] = old[Math.min(old.length - 1, Math.floor(i * old.length / n))];
-                L.cols = next; store.set(L.el, next);
-            } else store.set(L.el, L.cols);
+                L.cols = next; L.d = new Float32Array(n);
+            }
+            store.set(L.el, L.cols);
+            for (let i = 0; i < n; i++) {
+                const x = (i + 0.5) * L.colW;
+                let d = 0;
+                if (rl > 0 && x < rl) d = rl - Math.sqrt(Math.max(0, rl * rl - (rl - x) * (rl - x)));
+                else if (rr > 0 && x > r.width - rr) { const dx = x - (r.width - rr); d = rr - Math.sqrt(Math.max(0, rr * rr - dx * dx)); }
+                L.d[i] = d;
+            }
         }
     }
+    const surf = (L, i) => L.top + L.d[i] - L.cols[i];   // y верха снега в столбике i
+
     function addSnow(L, x) {
-        const i = Math.floor((x - L.left) / COL);
-        const w = [0.08, 0.2, 0.44, 0.2, 0.08], area = 11;
+        const i = Math.floor((x - L.left) / L.colW);
+        const w = [0.08, 0.2, 0.44, 0.2, 0.08];
         for (let k = -2; k <= 2; k++) {
             const j = i + k;
             if (j < 0 || j >= L.cols.length) continue;
-            L.cols[j] = Math.min(L.max, L.cols[j] + area * w[k + 2] / COL);
+            L.cols[j] += AREA * w[k + 2] / L.colW;
         }
     }
-    function settle(dt) { // сугроб «оседает»: выравнивается и срезает слишком острые пики
+    function settle(dt) { // сугроб оседает: сглаживается и держит естественный откос
+        const k = Math.min(1, dt * 2.2);
         for (const L of ledges) {
             if (!L.on) continue;
-            const a = L.cols, n = a.length, k = Math.min(1, dt * 2.2);
-            const prev = Float32Array.from(a);
+            const a = L.cols, d = L.d, n = a.length, prev = Float32Array.from(a);
             for (let i = 0; i < n; i++) {
                 const l = prev[Math.max(0, i - 1)], r = prev[Math.min(n - 1, i + 1)];
-                a[i] = prev[i] + (((l + r) / 2) - prev[i]) * 0.35 * k;
-                const slope = L.max * 0.16;
-                if (i > 0 && a[i] - a[i - 1] > slope) { const d = (a[i] - a[i - 1] - slope) / 2; a[i] -= d; a[i - 1] += d; }
+                a[i] = prev[i] + (((l + r) / 2) - prev[i]) * 0.3 * k;
             }
+            for (let pass = 0; pass < 2; pass++) { // слишком крутой пик осыпается в стороны
+                for (let i = 1; i < n; i++) {
+                    const diff = a[i] - a[i - 1] - (d[i] - d[i - 1]);   // разница высот поверхности снега
+                    const slope = SLOPE * (L.colW / COL);
+                    if (diff > slope) { const x = (diff - slope) / 2; a[i] -= x; a[i - 1] += x; }
+                    else if (-diff > slope) { const x = (-diff - slope) / 2; a[i - 1] -= x; a[i] += x; }
+                }
+            }
+            for (let i = 0; i < n; i++) if (a[i] < 0) a[i] = 0;
         }
     }
 
     function drawDrift(L) {
-        const a = L.cols, n = a.length;
-        let any = false;
-        for (let i = 0; i < n; i++) if (a[i] > 0.15) { any = true; break; }
+        const a = L.cols, n = a.length, cw = L.colW;
+        let any = false, hMax = 0;
+        for (let i = 0; i < n; i++) { if (a[i] > 0.15) any = true; if (a[i] > hMax) hMax = a[i]; }
         if (!any) return;
-        const x0 = L.left, top = L.top;
-        const hAt = (i) => {
-            const edge = Math.min(1, (i + 1) / 5, (n - i) / 5);   // у краёв сугроб плавно сходит на нет
-            return a[i] * Math.max(0.05, edge);
-        };
+        const x0 = L.left;
+        const lipL = Math.min(7, a[0] * 0.45), lipR = Math.min(7, a[n - 1] * 0.45);   // козырёк на краях
         c.beginPath();
-        c.moveTo(x0, top + 2);
-        c.lineTo(x0, top - hAt(0));
+        c.moveTo(x0, L.top + L.d[0] + 2);
+        c.quadraticCurveTo(x0 - lipL, L.top + L.d[0] - a[0] * 0.35, x0 + cw * 0.5, surf(L, 0));
         for (let i = 1; i < n; i++) {
-            const px = x0 + (i - 0.5) * COL, py = top - (hAt(i - 1) + hAt(i)) / 2;
-            c.quadraticCurveTo(x0 + (i - 1) * COL + COL / 2, top - hAt(i - 1), px, py);
+            const px = x0 + i * cw, py = (surf(L, i - 1) + surf(L, i)) / 2;
+            c.quadraticCurveTo(x0 + (i - 0.5) * cw, surf(L, i - 1), px, py);
         }
-        c.lineTo(x0 + n * COL, top - hAt(n - 1));
-        c.lineTo(x0 + n * COL, top + 2);
+        c.lineTo(x0 + (n - 0.5) * cw, surf(L, n - 1));
+        c.quadraticCurveTo(x0 + n * cw + lipR, L.top + L.d[n - 1] - a[n - 1] * 0.35, x0 + n * cw, L.top + L.d[n - 1] + 2);
+        // низ — по форме элемента (чуть заходит внутрь, чтобы не было щели)
+        for (let i = n - 1; i >= 0; i--) c.lineTo(x0 + (i + 0.5) * cw, L.top + L.d[i] + 2);
         c.closePath();
-        const g = c.createLinearGradient(0, top - L.max, 0, top + 2);
-        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dbe7f7');
+        const g = c.createLinearGradient(0, L.top - hMax, 0, L.top + 3);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d8e5f6');
         c.fillStyle = g;
         c.shadowColor = 'rgba(120,150,200,0.45)'; c.shadowBlur = 4; c.shadowOffsetY = -1;
         c.fill();
@@ -13021,7 +13050,7 @@ async function syncMyGifsFromServer() {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
         tCollect += dt; tMeasure += dt; tSettle += dt; windT += dt;
         if (tCollect > 1.5 || !ledges.length) { tCollect = 0; collectLedges(); tMeasure = 1; }
-        if (tMeasure > 0.12) { tMeasure = 0; measure(); }
+        if (tMeasure > 0.1) { tMeasure = 0; measure(); }
         if (tSettle > 0.1) { settle(tSettle); tSettle = 0; }
         wind = Math.sin(windT * 0.23) * 14 + Math.sin(windT * 0.07) * 8;
 
@@ -13035,14 +13064,13 @@ async function syncMyGifsFromServer() {
             f.y += f.v * dt;
             f.ph += dt * 1.4;
             f.x += (wind + Math.sin(f.ph) * f.sw) * dt;
-            // приземление на кромку: пересекли верх панели над поверхностью сугроба
+            // приземление: снежинка пересекла поверхность (элемента или уже лежащего снега) в своём столбике
             let landed = false;
             for (const L of ledges) {
-                if (!L.on || f.x < L.left || f.x > L.left + L.width) continue;
-                const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((f.x - L.left) / COL)));
-                const surface = L.top - L.cols[i];
-                if (py <= surface + 0.5 && f.y >= surface && L.cols[i] < L.max - 0.01) { addSnow(L, f.x); landed = true; break; }
-                if (L.cols[i] >= L.max - 0.01 && py <= L.top - L.max && f.y >= L.top - L.max) { landed = true; break; } // сугроб полный — снежинка тает
+                if (!L.on || f.x < L.left || f.x >= L.left + L.width) continue;
+                const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((f.x - L.left) / L.colW)));
+                const sy = surf(L, i);
+                if (py <= sy + 0.5 && f.y >= sy) { addSnow(L, f.x); landed = true; break; }
             }
             if (landed || f.y > H + 6 || f.x < -60 || f.x > W + 60) spawn(f, false);
             c.globalAlpha = f.a;
@@ -13069,7 +13097,7 @@ async function syncMyGifsFromServer() {
         check.addEventListener('change', () => {
             enabled = check.checked;
             try { localStorage.setItem(SNOW_KEY, enabled ? '1' : '0'); } catch (e) { /* ignore */ }
-            if (!enabled) { ledges.forEach(L => { L.cols.fill(0); }); }
+            if (!enabled) ledges.forEach(L => L.cols.fill(0));
             applyState();
         });
     }
