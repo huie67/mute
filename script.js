@@ -12968,8 +12968,9 @@ async function syncMyGifsFromServer() {
             if (L.cols.length !== n) { // ширина изменилась — переносим сугроб на новое число столбиков
                 const old = L.cols, next = new Float32Array(n);
                 if (old.length) for (let i = 0; i < n; i++) next[i] = old[Math.min(old.length - 1, Math.floor(i * old.length / n))];
-                L.cols = next; L.d = new Float32Array(n);
+                L.cols = next;
             }
+            if (L.d.length !== n) L.d = new Float32Array(n);   // форма элемента: пересоздаётся и при обновлении списка кромок
             store.set(L.el, L.cols);
             for (let i = 0; i < n; i++) {
                 const x = (i + 0.5) * L.colW;
