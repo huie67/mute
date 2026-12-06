@@ -12982,6 +12982,13 @@ async function syncMyGifsFromServer() {
     }
     // --- комки снега, которые падают, когда сугроб лишился опоры (окно закрыли) ---
     const chunks = [];
+    // Снежная пыль: мелкие частицы, которые медленно оседают и гаснут (след от падающего снега, брызги)
+    const dust = [];
+    function puff(x, y, n, spread, up) {
+        for (let k = 0; k < n && dust.length < 700; k++) {
+            dust.push({ x: x + rnd(-spread, spread), y: y + rnd(-2, 2), vx: rnd(-35, 35), vy: -rnd(0, up || 40), life: 0, max: rnd(0.5, 1.4), r: rnd(0.6, 1.7) });
+        }
+    }
     // Сбрасывает долю снега (frac=1 — весь) с кромки: убавляет столбики и пускает вниз комки
     function shedGeo(g, frac) {
         const cols = g.cols, n = cols.length, step = Math.max(1, Math.ceil(n / 70));
@@ -13000,9 +13007,37 @@ async function syncMyGifsFromServer() {
                     x: g.left + (i + rnd(0, m)) * g.colW,
                     y: g.top + g.d[i] - rnd(0, h),
                     vx: rnd(-40, 40), vy: rnd(0, 40),
-                    vol, r: Math.min(4, 1 + Math.sqrt(vol) * 0.28), a: rnd(0.8, 1)
+                    delay: rnd(0, 0.45),                       // комки срываются не одновременно
+                    o1: rnd(-1, 1), o2: rnd(-0.8, 0.8),
+                    vol, r: Math.min(4.5, 1.2 + Math.sqrt(vol) * 0.3), a: rnd(0.8, 1)
                 });
             }
+            puff(g.left + (i + m / 2) * g.colW, g.top + g.d[i] - h * 0.5, Math.min(8, Math.round(area / 18)), m * g.colW / 2, 30);
+        }
+    }
+    // Края с большим количеством снега осыпаются сами: тяжёлый козырёк срывается и падает
+    function edgeSlides(L, dt) {
+        const a = L.cols, n = a.length;
+        if (n < 8) return;
+        for (let side = 0; side < 2; side++) {
+            const idx = side ? [n - 1, n - 2, n - 3, n - 4] : [0, 1, 2, 3];
+            const eh = (a[idx[0]] + a[idx[1]] + a[idx[2]] + a[idx[3]]) / 4;
+            if (eh < 8) continue;
+            if (Math.random() >= Math.min(2.2, (eh - 8) * 0.06) * dt) continue;
+            const take = Math.min(eh * 0.6, 3 + (eh - 8) * 0.5) * rnd(0.6, 1);
+            idx.forEach(j => { a[j] = Math.max(0, a[j] - take * rnd(0.7, 1)); });
+            const area = take * L.colW * 4 * 0.9, cnt = Math.min(3, Math.max(1, Math.round(area / 35)));
+            const ex = side ? L.left + n * L.colW : L.left, ey = L.top + L.d[idx[0]];
+            for (let k = 0; k < cnt && chunks.length < 500; k++) {
+                const vol = area / cnt;
+                chunks.push({
+                    x: ex + (side ? -1 : 1) * rnd(0, 8), y: ey - eh * rnd(0.2, 1),
+                    vx: (side ? 1 : -1) * rnd(10, 55), vy: rnd(0, 30),
+                    delay: rnd(0, 0.2), o1: rnd(-1, 1), o2: rnd(-0.8, 0.8),
+                    vol, r: Math.min(4.5, 1.2 + Math.sqrt(vol) * 0.3), a: rnd(0.8, 1)
+                });
+            }
+            puff(ex, ey - eh * 0.6, 6, 6, 30);
         }
     }
     function releaseSnow(el) {
@@ -13050,6 +13085,13 @@ async function syncMyGifsFromServer() {
             }
             if (L.d.length !== n) L.d = new Float32Array(n);   // форма элемента: пересоздаётся и при обновлении списка кромок
             store.set(L.el, L.cols);
+            // элемент двигается или меняет размер (анимация, наведение, смена раскладки) — снег с него осыпается
+            const pr = L.el._snowRect;
+            L.el._snowRect = { left: L.left, top: L.top, width: r.width, height: r.height };
+            if (pr && !L.cover) {
+                const dm = Math.abs(L.left - pr.left) + Math.abs(L.top - pr.top) + Math.abs(r.width - pr.width) + Math.abs(r.height - pr.height);
+                if (dm > 1.5) shedGeo({ cols: L.cols, d: L.d, left: L.left, top: L.top, colW: L.colW }, Math.max(0.15, Math.min(0.9, dm / 40)));
+            }
             L.el._snow = { on: L.front, left: L.left, top: L.top, colW: L.colW, cols: L.cols, d: L.d };
             for (let i = 0; i < n; i++) {
                 const x = (i + 0.5) * L.colW;
@@ -13090,6 +13132,7 @@ async function syncMyGifsFromServer() {
                 }
             }
             for (let i = 0; i < n; i++) if (a[i] < 0) a[i] = 0;
+            if (!L.cover) edgeSlides(L, dt);
         }
     }
 
@@ -13167,22 +13210,38 @@ async function syncMyGifsFromServer() {
         cB.setTransform(dpr, 0, 0, dpr, 0, 0); cB.clearRect(0, 0, W, H);
         c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
         for (const L of ledges) if (L.on) drawDrift(L, L.front ? c : cB);
-        // падающие комки снега (после закрытия окна)
+        // падающие комки снега: срываются с задержкой, оставляют пыль и разбиваются о поверхность
         for (let k = chunks.length - 1; k >= 0; k--) {
-            const q = chunks[k], py = q.y;
-            q.vy += 650 * dt; q.y += q.vy * dt; q.x += q.vx * dt;
-            let landed = false;
-            for (const L of ledges) {
-                if (!L.on || L.cover || q.x < L.left || q.x >= L.left + L.width) continue;
-                const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((q.x - L.left) / L.colW)));
-                const sy = surf(L, i);
-                if (py <= sy + 0.5 && q.y >= sy) { addSnow(L, q.x, q.vol * 0.8); landed = true; break; }
+            const q = chunks[k];
+            if (q.delay > 0) { q.delay -= dt; }
+            else {
+                const py = q.y;
+                q.vy += 650 * dt; q.vx *= (1 - 0.8 * dt); q.y += q.vy * dt; q.x += q.vx * dt;
+                if (Math.random() < 0.5) puff(q.x, q.y, 1, 2, 0);   // пылевой шлейф
+                let landed = false;
+                for (const L of ledges) {
+                    if (!L.on || L.cover || q.x < L.left || q.x >= L.left + L.width) continue;
+                    const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((q.x - L.left) / L.colW)));
+                    const sy = surf(L, i);
+                    if (py <= sy + 0.5 && q.y >= sy) { addSnow(L, q.x, q.vol * 0.75); puff(q.x, sy, 3 + Math.round(q.vol / 25), 6, 55); landed = true; break; }
+                }
+                if (landed || q.y > H + 10) { chunks.splice(k, 1); continue; }
             }
-            if (landed || q.y > H + 10) { chunks.splice(k, 1); continue; }
             c.globalAlpha = q.a; c.fillStyle = '#f2f7ff';
             c.beginPath(); c.arc(q.x, q.y, q.r, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(q.x + q.o1 * q.r, q.y + q.o2 * q.r, q.r * 0.7, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(q.x - q.o1 * q.r * 0.8, q.y - q.o2 * q.r * 0.6, q.r * 0.55, 0, Math.PI * 2); c.fill();
         }
-
+        // пыль: лёгкие частицы, оседают и гаснут
+        c.fillStyle = '#fff';
+        for (let k = dust.length - 1; k >= 0; k--) {
+            const d = dust[k];
+            d.life += dt;
+            if (d.life >= d.max) { dust.splice(k, 1); continue; }
+            d.vy += 160 * dt; d.vx *= (1 - 1.5 * dt); d.x += d.vx * dt; d.y += d.vy * dt;
+            c.globalAlpha = (1 - d.life / d.max) * 0.8;
+            c.beginPath(); c.arc(d.x, d.y, d.r, 0, Math.PI * 2); c.fill();
+        }
         c.fillStyle = '#fff';
         for (const f of flakes) {
             const py = f.y;
@@ -13225,7 +13284,7 @@ async function syncMyGifsFromServer() {
         check.addEventListener('change', () => {
             enabled = check.checked;
             try { localStorage.setItem(SNOW_KEY, enabled ? '1' : '0'); } catch (e) { /* ignore */ }
-            if (!enabled) { ledges.forEach(L => L.cols.fill(0)); chunks.length = 0; }
+            if (!enabled) { ledges.forEach(L => L.cols.fill(0)); chunks.length = 0; dust.length = 0; }
             applyState();
         });
     }
