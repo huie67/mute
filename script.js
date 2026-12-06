@@ -9366,7 +9366,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         const mr = messagesDiv.getBoundingClientRect();
         if (mr.width < 10 || mr.height < 10) return;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        cw = mr.width; kScale = cw / REF;
+        cw = mr.width; kScale = 1; // рисунок не масштабируется: размер и позиция фиксированы
         const w = Math.round(mr.width * dpr), h = Math.round(mr.height * dpr);
         canvas.style.left = (mr.left - pr.left) + 'px';
         canvas.style.top = (mr.top - pr.top) + 'px';
@@ -9442,7 +9442,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     // ----- ввод -----
     function toPt(e) {
         const r = canvas.getBoundingClientRect();
-        return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top + messagesDiv.scrollTop - current.ay) / kScale };
+        return { x: (e.clientX - r.left) / REF, y: (e.clientY - r.top + messagesDiv.scrollTop - current.ay) / kScale };
     }
     function addPoint(pt) {
         const last = current.pts[current.pts.length - 1];

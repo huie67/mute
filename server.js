@@ -445,7 +445,7 @@ function sanitizeStroke(raw) {
         if (!Array.isArray(p)) continue;
         const x = Number(p[0]), y = Number(p[1]);
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-        pts.push([Math.round(Math.min(1.5, Math.max(-0.5, x)) * 10000) / 10000, Math.round(Math.min(200000, Math.max(-1000, y)) * 10) / 10]);
+        pts.push([Math.round(Math.min(12, Math.max(-2, x)) * 10000) / 10000, Math.round(Math.min(200000, Math.max(-1000, y)) * 10) / 10]);
     }
     if (!pts.length) return null;
     const out = { tool: raw.tool, color, size, pts };
