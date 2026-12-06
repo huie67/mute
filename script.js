@@ -12884,3 +12884,194 @@ async function syncMyGifsFromServer() {
         showToast(accepted ? `${username} принял приглашение` : `${username} отклонил приглашение`);
     });
 })();
+
+
+// ---------- Снегопад: снежинки падают и копятся сугробами на панелях ----------
+// Сугробы лежат на верхней кромке поля ввода чата, нижней панели (мьют, деафен и т.д.),
+// боковой панели, иконок серверов и окон. Включается в настройках; в «лёгком интерфейсе» отключён.
+(function initSnowfall() {
+    const SNOW_KEY = 'mute_snow';
+    const COL = 3;                       // ширина столбика сугроба, px
+    const LEDGES = [
+        { sel: '.chat-input-area',   max: 16, inset: 14 },
+        { sel: '.bottom-actions',    max: 13, inset: 8 },
+        { sel: '#sidebar',           max: 10, inset: 8 },
+        { sel: '.server-icon',       max: 6,  inset: 5, all: true },
+        { sel: '.modal-card',        max: 12, inset: 16, all: true },
+    ];
+    let enabled = true;
+    try { enabled = localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { /* ignore */ }
+
+    const cvs = document.createElement('canvas');
+    cvs.id = 'snow-canvas';
+    cvs.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000;';
+    document.body.appendChild(cvs);
+    const c = cvs.getContext('2d');
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // --- снежинки ---
+    const FLAKES = 130;
+    const flakes = [];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function spawn(f, anywhere) {
+        f.x = rnd(-40, W + 40);
+        f.y = anywhere ? rnd(-20, H) : rnd(-30, -4);
+        f.r = rnd(1, 3.1);
+        f.v = 18 + f.r * 14 + rnd(0, 14);   // крупные падают быстрее
+        f.ph = rnd(0, Math.PI * 2);
+        f.sw = rnd(8, 22);                  // амплитуда покачивания
+        f.a = rnd(0.55, 0.95);
+        return f;
+    }
+    for (let i = 0; i < FLAKES; i++) flakes.push(spawn({}, true));
+
+    // --- сугробы: карта высот по столбикам для каждой кромки ---
+    // ledge = { el, left, top, width, cols:Float32Array, max, inset }
+    let ledges = [];
+    const store = new WeakMap();        // el -> cols (чтобы сугроб не пропадал при перерисовке списка)
+    function collectLedges() {
+        const found = [];
+        LEDGES.forEach(def => {
+            const nodes = def.all ? document.querySelectorAll(def.sel) : [document.querySelector(def.sel)];
+            nodes.forEach(el => { if (el) found.push({ el, def }); });
+        });
+        ledges = found.map(({ el, def }) => ({ el, max: def.max, inset: def.inset, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0) }));
+    }
+    function measure() {
+        for (const L of ledges) {
+            const r = L.el.getBoundingClientRect();
+            const vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && getComputedStyle(L.el).visibility !== 'hidden';
+            L.on = vis;
+            if (!vis) continue;
+            L.left = r.left + L.inset; L.top = r.top; L.width = Math.max(0, r.width - L.inset * 2);
+            const n = Math.max(2, Math.ceil(L.width / COL));
+            if (L.cols.length !== n) { // ширина изменилась — переносим сугроб на новое число столбиков
+                const old = L.cols, next = new Float32Array(n);
+                if (old.length) for (let i = 0; i < n; i++) next[i] = old[Math.min(old.length - 1, Math.floor(i * old.length / n))];
+                L.cols = next; store.set(L.el, next);
+            } else store.set(L.el, L.cols);
+        }
+    }
+    function addSnow(L, x) {
+        const i = Math.floor((x - L.left) / COL);
+        const w = [0.08, 0.2, 0.44, 0.2, 0.08], area = 11;
+        for (let k = -2; k <= 2; k++) {
+            const j = i + k;
+            if (j < 0 || j >= L.cols.length) continue;
+            L.cols[j] = Math.min(L.max, L.cols[j] + area * w[k + 2] / COL);
+        }
+    }
+    function settle(dt) { // сугроб «оседает»: выравнивается и срезает слишком острые пики
+        for (const L of ledges) {
+            if (!L.on) continue;
+            const a = L.cols, n = a.length, k = Math.min(1, dt * 2.2);
+            const prev = Float32Array.from(a);
+            for (let i = 0; i < n; i++) {
+                const l = prev[Math.max(0, i - 1)], r = prev[Math.min(n - 1, i + 1)];
+                a[i] = prev[i] + (((l + r) / 2) - prev[i]) * 0.35 * k;
+                const slope = L.max * 0.16;
+                if (i > 0 && a[i] - a[i - 1] > slope) { const d = (a[i] - a[i - 1] - slope) / 2; a[i] -= d; a[i - 1] += d; }
+            }
+        }
+    }
+
+    function drawDrift(L) {
+        const a = L.cols, n = a.length;
+        let any = false;
+        for (let i = 0; i < n; i++) if (a[i] > 0.15) { any = true; break; }
+        if (!any) return;
+        const x0 = L.left, top = L.top;
+        const hAt = (i) => {
+            const edge = Math.min(1, (i + 1) / 5, (n - i) / 5);   // у краёв сугроб плавно сходит на нет
+            return a[i] * Math.max(0.05, edge);
+        };
+        c.beginPath();
+        c.moveTo(x0, top + 2);
+        c.lineTo(x0, top - hAt(0));
+        for (let i = 1; i < n; i++) {
+            const px = x0 + (i - 0.5) * COL, py = top - (hAt(i - 1) + hAt(i)) / 2;
+            c.quadraticCurveTo(x0 + (i - 1) * COL + COL / 2, top - hAt(i - 1), px, py);
+        }
+        c.lineTo(x0 + n * COL, top - hAt(n - 1));
+        c.lineTo(x0 + n * COL, top + 2);
+        c.closePath();
+        const g = c.createLinearGradient(0, top - L.max, 0, top + 2);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dbe7f7');
+        c.fillStyle = g;
+        c.shadowColor = 'rgba(120,150,200,0.45)'; c.shadowBlur = 4; c.shadowOffsetY = -1;
+        c.fill();
+        c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    }
+
+    // --- цикл ---
+    let last = performance.now(), tCollect = 0, tMeasure = 0, tSettle = 0, wind = 0, windT = 0, running = false;
+    function snowAllowed() {
+        return enabled && !document.hidden && !document.documentElement.classList.contains('light-ui')
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    function frame(now) {
+        if (!snowAllowed()) { running = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); return; }
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        tCollect += dt; tMeasure += dt; tSettle += dt; windT += dt;
+        if (tCollect > 1.5 || !ledges.length) { tCollect = 0; collectLedges(); tMeasure = 1; }
+        if (tMeasure > 0.12) { tMeasure = 0; measure(); }
+        if (tSettle > 0.1) { settle(tSettle); tSettle = 0; }
+        wind = Math.sin(windT * 0.23) * 14 + Math.sin(windT * 0.07) * 8;
+
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, W, H);
+        for (const L of ledges) if (L.on) drawDrift(L);
+
+        c.fillStyle = '#fff';
+        for (const f of flakes) {
+            const py = f.y;
+            f.y += f.v * dt;
+            f.ph += dt * 1.4;
+            f.x += (wind + Math.sin(f.ph) * f.sw) * dt;
+            // приземление на кромку: пересекли верх панели над поверхностью сугроба
+            let landed = false;
+            for (const L of ledges) {
+                if (!L.on || f.x < L.left || f.x > L.left + L.width) continue;
+                const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((f.x - L.left) / COL)));
+                const surface = L.top - L.cols[i];
+                if (py <= surface + 0.5 && f.y >= surface && L.cols[i] < L.max - 0.01) { addSnow(L, f.x); landed = true; break; }
+                if (L.cols[i] >= L.max - 0.01 && py <= L.top - L.max && f.y >= L.top - L.max) { landed = true; break; } // сугроб полный — снежинка тает
+            }
+            if (landed || f.y > H + 6 || f.x < -60 || f.x > W + 60) spawn(f, false);
+            c.globalAlpha = f.a;
+            c.beginPath(); c.arc(f.x, f.y, f.r, 0, Math.PI * 2); c.fill();
+        }
+        c.globalAlpha = 1;
+        requestAnimationFrame(frame);
+    }
+    function start() {
+        if (running || !snowAllowed()) return;
+        running = true; last = performance.now(); requestAnimationFrame(frame);
+    }
+    function applyState() {
+        if (snowAllowed()) start();
+        else if (!running) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); }
+    }
+    document.addEventListener('visibilitychange', applyState);
+    new MutationObserver(applyState).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // настройка в «Кастомизации»
+    const check = document.getElementById('snow-check');
+    if (check) {
+        check.checked = enabled;
+        check.addEventListener('change', () => {
+            enabled = check.checked;
+            try { localStorage.setItem(SNOW_KEY, enabled ? '1' : '0'); } catch (e) { /* ignore */ }
+            if (!enabled) { ledges.forEach(L => { L.cols.fill(0); }); }
+            applyState();
+        });
+    }
+    applyState();
+})();
