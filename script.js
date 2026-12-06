@@ -9246,7 +9246,10 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     let tool = 'pen', color = '#ff3b30', size = 8;
     // штрих: { id, username, tool, color, size, pts:[{x: доля ширины, y: px от начала ленты}], minY, maxY }
     let strokes = [], redoStack = [];
-    let current = null, dpr = 1, rafId = 0, cw = 1, strokesRoom = null;
+    // Все размеры хранятся в «условных пикселях» для чата шириной REF: при другой ширине окна рисунок
+    // масштабируется целиком (линии, толщина и расстояния — пропорционально), а не искажается.
+    const REF = 400;
+    let current = null, dpr = 1, rafId = 0, cw = REF, kScale = 1, strokesRoom = null;
 
     const me = () => String(currentUser.username || '').toLowerCase();
     const isMine = (st) => String(st.username || '').toLowerCase() === me();
@@ -9359,7 +9362,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         const mr = messagesDiv.getBoundingClientRect();
         if (mr.width < 10 || mr.height < 10) return;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        cw = mr.width;
+        cw = mr.width; kScale = cw / REF;
         const w = Math.round(mr.width * dpr), h = Math.round(mr.height * dpr);
         canvas.style.left = (mr.left - pr.left) + 'px';
         canvas.style.top = (mr.top - pr.top) + 'px';
@@ -9380,38 +9383,38 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     }
     function tracePath(c, pts) {
         c.beginPath();
-        c.moveTo(pts[0].x * cw, pts[0].y);
+        c.moveTo(pts[0].x * REF, pts[0].y);
         for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2 * cw, my = (pts[i].y + pts[i + 1].y) / 2;
-            c.quadraticCurveTo(pts[i].x * cw, pts[i].y, mx, my);
+            const mx = (pts[i].x + pts[i + 1].x) / 2 * REF, my = (pts[i].y + pts[i + 1].y) / 2;
+            c.quadraticCurveTo(pts[i].x * REF, pts[i].y, mx, my);
         }
         const l = pts[pts.length - 1];
-        c.lineTo(l.x * cw, l.y);
+        c.lineTo(l.x * REF, l.y);
     }
     function drawStroke(c, st) {
         const pts = st.pts;
         if (!pts.length) return;
         c.save();
         styleFor(c, st);
-        if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * cw, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+        if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * REF, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
         else { tracePath(c, pts); c.stroke(); }
         if (st.tool === 'neon') { // белая «сердцевина» поверх свечения
             c.shadowBlur = 0; c.strokeStyle = c.fillStyle = '#fff'; c.globalAlpha = 0.85; c.lineWidth = Math.max(1, st.size * 0.35);
-            if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * cw, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+            if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * REF, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
             else { tracePath(c, pts); c.stroke(); }
         }
         c.restore();
     }
     function render() {
         if (!ctx || !canvas.width) return;
-        const top = messagesDiv.scrollTop, viewH = canvas.height / dpr;
+        const top = messagesDiv.scrollTop, viewH = canvas.height / dpr, k = kScale;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+        ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, -top * dpr);
         const all = current ? strokes.concat(current) : strokes;
         for (const st of all) {
             const pad = st.size * 3;
-            if (st.maxY + pad < top || st.minY - pad > top + viewH) continue;
+            if ((st.maxY + pad) * k < top || (st.minY - pad) * k > top + viewH) continue;
             drawStroke(ctx, st);
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -9434,11 +9437,11 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     // ----- ввод -----
     function toPt(e) {
         const r = canvas.getBoundingClientRect();
-        return { x: (e.clientX - r.left) / r.width, y: e.clientY - r.top + messagesDiv.scrollTop };
+        return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top + messagesDiv.scrollTop) / kScale };
     }
     function addPoint(pt) {
         const last = current.pts[current.pts.length - 1];
-        if (last && Math.abs(last.x - pt.x) * cw < 1 && Math.abs(last.y - pt.y) < 1) return; // лишние точки не копим
+        if (last && Math.abs(last.x - pt.x) * REF < 1 && Math.abs(last.y - pt.y) < 1) return; // лишние точки не копим
         current.pts.push(pt);
         if (pt.y < current.minY) current.minY = pt.y;
         if (pt.y > current.maxY) current.maxY = pt.y;

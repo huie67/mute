@@ -4548,6 +4548,36 @@
         .chat-message.own-message > .msg-part > .msg-actions { right: 6px; left: auto; }
         .chat-message.own-message.fade-in, .chat-message.own-message > .msg-part.fade-in { transform-origin: left bottom; }
         .dw-send.dw-done { height: 32px; padding: 0 16px; }
+
+        /* =====================================================================
+           Рисовалка баннеров — тот же дизайн, что у рисовалки в чате
+           ===================================================================== */
+        .modal-card.banner-editor-card { border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.55); }
+        .be-toolbar, .be-options { gap: 8px; }
+        .be-tools { gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        .be-tool { width: auto; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 9px;
+            transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
+        .be-tool:hover { background: var(--btn); color: var(--text); transform: translateY(-1px); }
+        .be-tool:active { transform: scale(0.92); }
+        .be-tool.active { background: var(--accent); color: #fff; }
+        .be-tool svg { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .be-tool:hover svg { transform: scale(1.12); }
+        .be-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; max-width: 100%; }
+        .be-swatch { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color var(--t-fast) var(--ease); }
+        .be-swatch:hover { transform: scale(1.18); }
+        .be-swatch.active { outline: none; border-color: var(--text); transform: scale(1.15); }
+        .be-opt:has(input[type="range"]) { gap: 8px; padding: 0 12px; height: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+        .be-opt input[type="color"] { width: 28px; height: 28px; border: 0; border-radius: 50%; }
+        .be-history { gap: 4px; }
+        .be-history .btn-file-label { height: 32px; min-width: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text-muted); border-radius: 9px; font-weight: 600;
+            transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
+        .be-history .btn-file-label:hover:not(:disabled) { background: var(--btn); color: var(--text); transform: translateY(-1px); }
+        .be-history .btn-file-label:active:not(:disabled) { transform: scale(0.92); }
+        .be-canvas-wrap { border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+        .be-actions .btn-primary { border-radius: 11px; font-weight: 700; }
+        .be-actions .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
+        .be-actions .btn-secondary { border-radius: 11px; }
     </style>
 </head>
 <body>
@@ -4784,7 +4814,7 @@
                         <button class="attach-btn emoji-btn" id="emoji-btn" type="button" title="Смайлики" disabled><span class="emoji-btn-icon icon-smile"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg></span><span class="emoji-btn-icon icon-gif"><span class="gif-btn-label">GIF</span></span></button>
                         <button class="attach-btn gif-btn" id="gif-btn" type="button" title="GIF" disabled><span class="gif-btn-label">GIF</span></button>
                         <button class="attach-btn" id="draw-btn" type="button" title="Нарисовать и отправить в чат">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                         </button>
                         <button class="attach-btn" id="attach-file-btn" type="button" title="Прикрепить фото или файлы (можно перетащить в окно)">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
