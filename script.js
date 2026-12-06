@@ -9257,12 +9257,16 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     function fromWire(id, username, st) {
         const pts = (st.pts || []).map(p => ({ x: Number(p[0]), y: Number(p[1]) })).filter(p => isFinite(p.x) && isFinite(p.y));
         if (!pts.length) return null;
+        // ay — высота опорной точки штриха в ленте (px); точки хранятся относительно неё в условных единицах.
+        // У старых штрихов ay не было — опорной берём их первую точку.
+        let ay = Number(st.ay);
+        if (!isFinite(ay)) { ay = pts[0].y; const y0 = pts[0].y; pts.forEach(p => { p.y -= y0; }); }
         let minY = Infinity, maxY = -Infinity;
         pts.forEach(p => { if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; });
-        return { id, username, tool: st.tool, color: st.color, size: Number(st.size) || 8, pts, minY, maxY };
+        return { id, username, tool: st.tool, color: st.color, size: Number(st.size) || 8, ay, pts, minY, maxY };
     }
     function toWire(st) {
-        return { tool: st.tool, color: st.color, size: st.size, pts: st.pts.map(p => [Math.round(p.x * 10000) / 10000, Math.round(p.y * 10) / 10]) };
+        return { tool: st.tool, color: st.color, size: st.size, ay: Math.round(st.ay * 10) / 10, pts: st.pts.map(p => [Math.round(p.x * 10000) / 10000, Math.round(p.y * 10) / 10]) };
     }
 
     function build() {
@@ -9410,11 +9414,12 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         const top = messagesDiv.scrollTop, viewH = canvas.height / dpr, k = kScale;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, -top * dpr);
         const all = current ? strokes.concat(current) : strokes;
         for (const st of all) {
             const pad = st.size * 3;
-            if ((st.maxY + pad) * k < top || (st.minY - pad) * k > top + viewH) continue;
+            if (st.ay + (st.maxY + pad) * k < top || st.ay + (st.minY - pad) * k > top + viewH) continue;
+            // фигура масштабируется вместе с шириной чата, но её опорная точка остаётся на своём месте в ленте
+            ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, (st.ay - top) * dpr);
             drawStroke(ctx, st);
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -9437,7 +9442,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
     // ----- ввод -----
     function toPt(e) {
         const r = canvas.getBoundingClientRect();
-        return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top + messagesDiv.scrollTop) / kScale };
+        return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top + messagesDiv.scrollTop - current.ay) / kScale };
     }
     function addPoint(pt) {
         const last = current.pts[current.pts.length - 1];
@@ -9451,8 +9456,9 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         if (!selectedRoom) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
-        const pt = toPt(e);
-        current = { id: null, username: currentUser.username, tool, color, size, pts: [pt], minY: pt.y, maxY: pt.y };
+        const r0 = canvas.getBoundingClientRect();
+        current = { id: null, username: currentUser.username, tool, color, size, ay: e.clientY - r0.top + messagesDiv.scrollTop, pts: [], minY: 0, maxY: 0 };
+        current.pts.push(toPt(e));
         render();
     }
     function onMove(e) {

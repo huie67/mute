@@ -448,7 +448,10 @@ function sanitizeStroke(raw) {
         pts.push([Math.round(Math.min(1.5, Math.max(-0.5, x)) * 10000) / 10000, Math.round(Math.min(200000, Math.max(-1000, y)) * 10) / 10]);
     }
     if (!pts.length) return null;
-    return { tool: raw.tool, color, size, pts };
+    const out = { tool: raw.tool, color, size, pts };
+    const ay = Number(raw.ay);
+    if (Number.isFinite(ay)) out.ay = Math.round(Math.min(200000, Math.max(-1000, ay)) * 10) / 10;
+    return out;
 }
 async function getRoomDrawings(room) {
     const r = await pool.query(
