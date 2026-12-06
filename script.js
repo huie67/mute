@@ -9225,17 +9225,15 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
 })();
 
 
-// ---------- Рисование прямо по фону чата (как в Instagram): кисть / маркер / неон / ластик ----------
-// Рисунок «приклеен» к содержимому ленты: штрихи хранятся в координатах прокручиваемого чата и
-// двигаются вместе с ним при прокрутке. «Отправить» отправляет весь нарисованный фрагмент картинкой.
+// ---------- Общее рисование прямо по фону чата (как в Instagram): кисть / маркер / неон / ластик ----------
+// Штрихи видят все в комнате и они сохраняются на сервере. Рисунок «приклеен» к ленте: x хранится
+// долей ширины, y — пикселями от начала ленты, поэтому штрихи едут вместе с чатом при прокрутке.
 (function initChatDrawing() {
     const openBtn = document.getElementById('draw-btn');
     const chatPanelEl = document.getElementById('chat-panel');
     if (!openBtn || !chatPanelEl) return;
 
     const COLORS = ['#ffffff', '#111111', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92'];
-    const HISTORY_MAX = 40;
-    const MAX_PX = 2400;
     const ICON = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const TOOLS = [
         ['pen', 'Кисть', ICON('<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>')],
@@ -9244,11 +9242,25 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         ['eraser', 'Ластик', ICON('<path d="M20 20H9l-6-6a2 2 0 0 1 0-2.83L13 3.17a2 2 0 0 1 2.83 0L21 8.34a2 2 0 0 1 0 2.83L12 20"></path>')]
     ];
 
-    let layer = null, canvas = null, ctx = null, toolbar = null, sizeDot, sendBtn, undoBtn, redoBtn;
-    let tool = 'pen', color = '#ff3b30', size = 8, transparentExport = false;
-    // штрихи в координатах содержимого ленты: x — от левого края, y — от верха всей ленты (с учётом прокрутки)
-    let strokes = [], undoStack = [], redoStack = [];
-    let current = null, dpr = 1, rafId = 0;
+    let layer = null, canvas = null, ctx = null, undoBtn, redoBtn, sizeDot;
+    let tool = 'pen', color = '#ff3b30', size = 8;
+    // штрих: { id, username, tool, color, size, pts:[{x: доля ширины, y: px от начала ленты}], minY, maxY }
+    let strokes = [], redoStack = [];
+    let current = null, dpr = 1, rafId = 0, cw = 1, strokesRoom = null;
+
+    const me = () => String(currentUser.username || '').toLowerCase();
+    const isMine = (st) => String(st.username || '').toLowerCase() === me();
+
+    function fromWire(id, username, st) {
+        const pts = (st.pts || []).map(p => ({ x: Number(p[0]), y: Number(p[1]) })).filter(p => isFinite(p.x) && isFinite(p.y));
+        if (!pts.length) return null;
+        let minY = Infinity, maxY = -Infinity;
+        pts.forEach(p => { if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; });
+        return { id, username, tool: st.tool, color: st.color, size: Number(st.size) || 8, pts, minY, maxY };
+    }
+    function toWire(st) {
+        return { tool: st.tool, color: st.color, size: st.size, pts: st.pts.map(p => [Math.round(p.x * 10000) / 10000, Math.round(p.y * 10) / 10]) };
+    }
 
     function build() {
         layer = document.createElement('div');
@@ -9260,26 +9272,20 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
                     <div class="dw-tools" data-role="tools"></div>
                     <div class="dw-size"><span class="dw-size-dot"></span><input type="range" min="2" max="48" value="${size}" data-role="size" aria-label="Толщина"></div>
                 </div>
+                <div class="dw-row"><div class="dw-colors" data-role="colors"></div></div>
                 <div class="dw-row">
-                    <div class="dw-colors" data-role="colors"></div>
-                </div>
-                <div class="dw-row">
-                    <button type="button" class="dw-act" data-act="undo" title="Отменить (Ctrl+Z)" disabled>${ICON('<polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>')}</button>
+                    <button type="button" class="dw-act" data-act="undo" title="Отменить свой последний штрих (Ctrl+Z)" disabled>${ICON('<polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>')}</button>
                     <button type="button" class="dw-act" data-act="redo" title="Вернуть (Ctrl+Y)" disabled>${ICON('<polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path>')}</button>
-                    <button type="button" class="dw-act" data-act="clear" title="Стереть весь рисунок">Очистить</button>
-                    <button type="button" class="dw-act" data-act="bg" title="Отправить без фона чата (прозрачный)">Без фона</button>
+                    <button type="button" class="dw-act" data-act="clear" title="Стереть все твои линии в этом чате">Стереть мои</button>
                     <span class="dw-spacer"></span>
-                    <button type="button" class="dw-act" data-act="close" title="Закрыть (Esc). Рисунок останется в чате">Готово</button>
-                    <button type="button" class="dw-send" data-act="send">Отправить</button>
+                    <button type="button" class="dw-send dw-done" data-act="close" title="Закрыть панель (Esc). Рисунок остаётся в чате">Готово</button>
                 </div>
             </div>`;
         chatPanelEl.appendChild(layer);
 
         canvas = layer.querySelector('.dw-canvas');
         ctx = canvas.getContext('2d');
-        toolbar = layer.querySelector('.dw-toolbar');
         sizeDot = layer.querySelector('.dw-size-dot');
-        sendBtn = layer.querySelector('[data-act="send"]');
         undoBtn = layer.querySelector('[data-act="undo"]');
         redoBtn = layer.querySelector('[data-act="redo"]');
 
@@ -9312,19 +9318,19 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
             if (tool === 'eraser') activateTool('pen'); else updateDot();
         };
         colorsEl.addEventListener('click', (e) => { const b = e.target.closest('.dw-swatch'); if (b) setColor(b.dataset.color); });
-        custom.addEventListener('input', () => setColor(custom.value));
+        custom.addEventListener('input', () => {
+            if (/^#[0-9a-f]{6}$/i.test(custom.value)) setColor(custom.value);
+        });
 
         layer.querySelector('[data-role="size"]').addEventListener('input', (e) => { size = Number(e.target.value) || 8; updateDot(); });
 
-        toolbar.addEventListener('click', (e) => {
+        layer.querySelector('.dw-toolbar').addEventListener('click', (e) => {
             const a = e.target.closest('[data-act]'); if (!a) return;
             switch (a.dataset.act) {
                 case 'close': close(); break;
                 case 'undo': undo(); break;
                 case 'redo': redo(); break;
-                case 'clear': if (strokes.length) { pushHistory(); strokes = []; afterChange(); } break;
-                case 'bg': transparentExport = !transparentExport; a.classList.toggle('on', transparentExport); break;
-                case 'send': send(); break;
+                case 'clear': clearMine(); break;
             }
         });
 
@@ -9333,7 +9339,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         canvas.addEventListener('pointerup', onUp);
         canvas.addEventListener('pointercancel', onUp);
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-        // Колесо мыши над холстом листает чат (холст перекрывает ленту), рисунок едет вместе с ним
+        // Колесо мыши над холстом листает чат (холст перекрывает ленту)
         canvas.addEventListener('wheel', (e) => { e.preventDefault(); messagesDiv.scrollTop += e.deltaY; }, { passive: false });
         messagesDiv.addEventListener('scroll', scheduleRender, { passive: true });
         document.addEventListener('keydown', (e) => {
@@ -9343,19 +9349,17 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
             else if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
             else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
         });
-        if (window.ResizeObserver) new ResizeObserver(() => { if (layer.classList.contains('visible-ink') || layer.classList.contains('open')) fitCanvas(); }).observe(messagesDiv);
-        // Ленту очистили (сменили канал) — рисунок к ней больше не относится
-        new MutationObserver(() => { if (strokes.length && !messagesDiv.childElementCount) { strokes = []; undoStack = []; redoStack = []; afterChange(); } })
-            .observe(messagesDiv, { childList: true });
+        if (window.ResizeObserver) new ResizeObserver(() => fitCanvas()).observe(messagesDiv);
         updateDot();
     }
 
-    // Холст ровно по видимой области ленты; рисуется только то, что попадает в окно прокрутки
     function fitCanvas() {
+        if (!canvas) return;
         const pr = chatPanelEl.getBoundingClientRect();
         const mr = messagesDiv.getBoundingClientRect();
         if (mr.width < 10 || mr.height < 10) return;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = mr.width;
         const w = Math.round(mr.width * dpr), h = Math.round(mr.height * dpr);
         canvas.style.left = (mr.left - pr.left) + 'px';
         canvas.style.top = (mr.top - pr.top) + 'px';
@@ -9364,7 +9368,7 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         render();
     }
-    function scheduleRender() { if (rafId || !strokes.length && !current) return; rafId = requestAnimationFrame(() => { rafId = 0; render(); }); }
+    function scheduleRender() { if (rafId || (!strokes.length && !current)) return; rafId = requestAnimationFrame(() => { rafId = 0; render(); }); }
 
     function styleFor(c, st) {
         c.lineCap = 'round'; c.lineJoin = 'round';
@@ -9374,27 +9378,27 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         else if (st.tool === 'neon') { c.strokeStyle = c.fillStyle = st.color; c.lineWidth = st.size; c.shadowColor = st.color; c.shadowBlur = st.size * 2.2; }
         else { c.strokeStyle = c.fillStyle = st.color; c.lineWidth = st.size; }
     }
-    function path(c, pts) {
+    function tracePath(c, pts) {
         c.beginPath();
-        c.moveTo(pts[0].x, pts[0].y);
+        c.moveTo(pts[0].x * cw, pts[0].y);
         for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
-            c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            const mx = (pts[i].x + pts[i + 1].x) / 2 * cw, my = (pts[i].y + pts[i + 1].y) / 2;
+            c.quadraticCurveTo(pts[i].x * cw, pts[i].y, mx, my);
         }
         const l = pts[pts.length - 1];
-        c.lineTo(l.x, l.y);
+        c.lineTo(l.x * cw, l.y);
     }
     function drawStroke(c, st) {
         const pts = st.pts;
         if (!pts.length) return;
         c.save();
         styleFor(c, st);
-        if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
-        else { path(c, pts); c.stroke(); }
+        if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * cw, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+        else { tracePath(c, pts); c.stroke(); }
         if (st.tool === 'neon') { // белая «сердцевина» поверх свечения
             c.shadowBlur = 0; c.strokeStyle = c.fillStyle = '#fff'; c.globalAlpha = 0.85; c.lineWidth = Math.max(1, st.size * 0.35);
-            if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
-            else { path(c, pts); c.stroke(); }
+            if (pts.length === 1) { c.beginPath(); c.arc(pts[0].x * cw, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); }
+            else { tracePath(c, pts); c.stroke(); }
         }
         c.restore();
     }
@@ -9412,15 +9416,12 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    function afterChange() {
+    function refresh() {
         layer.classList.toggle('visible-ink', strokes.length > 0);
-        syncButtons();
-        render();
+        const mine = strokes.some(isMine);
+        if (undoBtn) { undoBtn.disabled = !mine; redoBtn.disabled = !redoStack.length; }
+        fitCanvas();
     }
-    function syncButtons() { if (undoBtn) { undoBtn.disabled = !undoStack.length; redoBtn.disabled = !redoStack.length; } }
-    function pushHistory() { undoStack.push(strokes.slice()); if (undoStack.length > HISTORY_MAX) undoStack.shift(); redoStack = []; }
-    function undo() { if (!undoStack.length) return; redoStack.push(strokes.slice()); strokes = undoStack.pop(); afterChange(); }
-    function redo() { if (!redoStack.length) return; undoStack.push(strokes.slice()); strokes = redoStack.pop(); afterChange(); }
     function updateDot() {
         if (!sizeDot) return;
         const d = Math.max(4, Math.min(24, size));
@@ -9430,52 +9431,107 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         sizeDot.style.opacity = tool === 'marker' ? '0.55' : '1';
     }
 
-    function toXY(e) {
+    // ----- ввод -----
+    function toPt(e) {
         const r = canvas.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top + messagesDiv.scrollTop };
+        return { x: (e.clientX - r.left) / r.width, y: e.clientY - r.top + messagesDiv.scrollTop };
     }
     function addPoint(pt) {
+        const last = current.pts[current.pts.length - 1];
+        if (last && Math.abs(last.x - pt.x) * cw < 1 && Math.abs(last.y - pt.y) < 1) return; // лишние точки не копим
         current.pts.push(pt);
         if (pt.y < current.minY) current.minY = pt.y;
         if (pt.y > current.maxY) current.maxY = pt.y;
-        if (pt.x < current.minX) current.minX = pt.x;
-        if (pt.x > current.maxX) current.maxX = pt.x;
     }
     function onDown(e) {
         if (e.button !== undefined && e.button !== 0) return;
+        if (!selectedRoom) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
-        const pt = toXY(e);
-        current = { tool, color, size, pts: [], minX: pt.x, maxX: pt.x, minY: pt.y, maxY: pt.y };
-        addPoint(pt);
+        const pt = toPt(e);
+        current = { id: null, username: currentUser.username, tool, color, size, pts: [pt], minY: pt.y, maxY: pt.y };
         render();
     }
     function onMove(e) {
         if (!current) return;
         const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        (evs.length ? evs : [e]).forEach(ev => addPoint(toXY(ev)));
+        (evs.length ? evs : [e]).forEach(ev => addPoint(toPt(ev)));
         render();
     }
     function onUp() {
         if (!current) return;
-        pushHistory();
-        strokes = strokes.concat(current);
+        const st = current;
         current = null;
-        afterChange();
+        if (st.pts.length > 2000) st.pts = st.pts.filter((_, i) => i % Math.ceil(st.pts.length / 2000) === 0);
+        publish(st);
+    }
+    // Штрих сразу виден у автора, на сервер уходит целиком; по ответу получает настоящий id
+    function publish(st) {
+        strokes.push(st);
+        redoStack = redoStack.filter(() => false);
+        strokesRoom = selectedRoom;
+        refresh();
+        socket.emit('draw stroke', { stroke: toWire(st) }, (res) => {
+            if (res && res.ok) { st.id = res.id; }
+            else {
+                strokes = strokes.filter(x => x !== st); refresh();
+                showToast(res && res.error === 'rate' ? 'Слишком быстро — подождите секунду' : 'Не удалось сохранить рисунок');
+            }
+        });
+    }
+    function undo() {
+        for (let i = strokes.length - 1; i >= 0; i--) {
+            const st = strokes[i];
+            if (!isMine(st) || st.id == null) continue;
+            strokes.splice(i, 1);
+            redoStack.push(st);
+            socket.emit('draw delete', { id: st.id });
+            refresh();
+            return;
+        }
+    }
+    function redo() {
+        const st = redoStack.pop();
+        if (!st) return;
+        st.id = null;
+        publish(st);
+    }
+    function clearMine() {
+        if (!strokes.some(isMine)) return;
+        strokes = strokes.filter(st => !isMine(st));
+        redoStack = [];
+        socket.emit('draw delete', { all: true });
+        refresh();
     }
 
-    function chatBackgroundColor() {
-        const probe = document.createElement('div');
-        probe.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;background:var(--bg-raised)';
-        document.body.appendChild(probe);
-        const c = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return c && c !== 'rgba(0, 0, 0, 0)' ? c : '#14161c';
-    }
+    // ----- приём от сервера -----
+    socket.on('draw history', (data) => {
+        if (!data || (data.room && data.room !== selectedRoom)) return;
+        strokesRoom = data.room || selectedRoom;
+        strokes = (data.strokes || []).map(r => fromWire(r.id, r.username, r.stroke)).filter(Boolean);
+        redoStack = [];
+        refresh();
+    });
+    socket.on('draw stroke', (data) => {
+        if (!data || data.room !== selectedRoom) return;
+        if (strokes.some(st => st.id === data.id)) return;
+        const st = fromWire(data.id, data.username, data.stroke);
+        if (!st) return;
+        strokes.push(st);
+        refresh();
+    });
+    socket.on('draw delete', (data) => {
+        if (!data || data.room !== selectedRoom) return;
+        const ids = new Set(data.ids || []);
+        const before = strokes.length;
+        strokes = strokes.filter(st => st.id == null || !ids.has(st.id));
+        if (strokes.length !== before) refresh();
+    });
+    // Сменили канал — чужие штрихи не показываем, пока не придёт история нового
+    setInterval(() => { if (strokes.length && strokesRoom && strokesRoom !== selectedRoom) { strokes = []; redoStack = []; refresh(); } }, 400);
 
     function open() {
         if (messageInput.disabled) { showToast('Сначала откройте чат сервера'); return; }
-        if (!layer) build();
         if (layer.classList.contains('open')) { close(); return; }
         layer.classList.add('open');
         chatPanelEl.classList.add('drawing-mode');
@@ -9483,41 +9539,14 @@ document.getElementById('upload-status-cancel')?.addEventListener('click', () =>
         fitCanvas();
     }
     function close() {
-        if (!layer) return;
         layer.classList.remove('open');
         chatPanelEl.classList.remove('drawing-mode');
         openBtn.classList.remove('active');
         current = null;
         render();
     }
-    function send() {
-        if (chatUploadBusy) { showToast('Подождите — предыдущие файлы ещё загружаются'); return; }
-        const visible = strokes.filter(st => st.tool !== 'eraser');
-        if (!visible.length) { showToast('Сначала нарисуйте что-нибудь'); return; }
-        // Рамка по всем штрихам (а не только по тому, что сейчас на экране)
-        const pad = 14;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        visible.forEach(st => { const p = st.size * 2.5; minX = Math.min(minX, st.minX - p); maxX = Math.max(maxX, st.maxX + p); minY = Math.min(minY, st.minY - p); maxY = Math.max(maxY, st.maxY + p); });
-        minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad); maxX += pad; maxY += pad;
-        const w = maxX - minX, h = maxY - minY;
-        const k = Math.min(2, MAX_PX / Math.max(w, h));
-        const out = document.createElement('canvas');
-        out.width = Math.max(1, Math.round(w * k)); out.height = Math.max(1, Math.round(h * k));
-        const o = out.getContext('2d');
-        if (!transparentExport) { o.fillStyle = chatBackgroundColor(); o.fillRect(0, 0, out.width, out.height); }
-        o.setTransform(k, 0, 0, k, -minX * k, -minY * k);
-        strokes.forEach(st => drawStroke(o, st));
-        sendBtn.disabled = true;
-        out.toBlob((blob) => {
-            sendBtn.disabled = false;
-            if (!blob) { showToast('Не удалось подготовить рисунок'); return; }
-            const file = new File([blob], 'drawing.png', { type: 'image/png' });
-            close();
-            strokes = []; undoStack = []; redoStack = []; afterChange();
-            sendChatFiles([file]);
-        }, 'image/png');
-    }
 
+    build();
     openBtn.addEventListener('click', open);
 })();
 

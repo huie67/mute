@@ -4506,6 +4506,8 @@
         @keyframes dw-bar-in { from { opacity: 0; transform: translateY(24px) scale(0.97); } to { opacity: 1; transform: none; } }
         .dw-layer.open .dw-canvas { animation: ui-fade-in 0.2s var(--ease); }
         .dw-layer.open .dw-toolbar { display: flex; }
+        .dw-send-wide { width: 100%; height: 42px; justify-content: center; font-size: 14px; flex: none; }
+        .dw-toolbar { max-height: calc(100% - 16px); overflow-y: auto; }
         .dw-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .chat-panel.drawing-mode #messages { user-select: none; }
         #draw-btn.active { background: var(--accent-soft); color: var(--accent); }
@@ -4533,6 +4535,19 @@
         .dw-send:active { transform: scale(0.95); }
         .dw-send:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
         @media (prefers-reduced-motion: reduce) { .dw-toolbar, .dw-canvas { animation: none !important; } }
+
+        /* Свои сообщения — слева, как у всех (ник и время на месте) */
+        .chat-message.own-message { padding: 0 24px 0 42px; align-items: flex-start; }
+        .chat-message.own-message .msg-avatar { left: 2px; right: auto; }
+        .chat-message.own-message > .msg-part { border-radius: 6px 14px 14px 14px; }
+        .chat-message.own-message > .msg-part ~ .msg-part { border-radius: 14px; }
+        .chat-message.own-message > .msg-part > .msg-sender { display: inline; }
+        .chat-message.own-message > .msg-part > .msg-time,
+        .chat-message.own-message > .msg-part > .msg-reactions:not(:empty) ~ .msg-time { order: 3; flex: 0 0 auto; text-align: left; margin-top: 0; }
+        .chat-message.own-message > .msg-part > .msg-reactions { justify-content: flex-start; }
+        .chat-message.own-message > .msg-part > .msg-actions { right: 6px; left: auto; }
+        .chat-message.own-message.fade-in, .chat-message.own-message > .msg-part.fade-in { transform-origin: left bottom; }
+        .dw-send.dw-done { height: 32px; padding: 0 16px; }
     </style>
 </head>
 <body>

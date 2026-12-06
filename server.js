@@ -146,6 +146,17 @@ async function initDb() {
     await pool.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_size BIGINT;`);
     // Несколько вложений в одном сообщении: JSON-массив [{kind, url, name, size}].
     await pool.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachments TEXT;`);
+    // Рисунки поверх чата (кисть/маркер/неон/ластик): общие для комнаты, хранятся штрихами.
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS chat_drawings (
+            id SERIAL PRIMARY KEY,
+            room TEXT NOT NULL,
+            username TEXT NOT NULL,
+            stroke TEXT NOT NULL,
+            created_at BIGINT NOT NULL
+        );
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS chat_drawings_room_idx ON chat_drawings (room, id);`);
     // Реакции (эмодзи) на сообщения: один человек — одна реакция каждого вида на сообщение.
     await pool.query(`
         CREATE TABLE IF NOT EXISTS chat_reactions (
@@ -418,6 +429,39 @@ function invalidateRecentMessagesCache(room) {
 }
 
 // viewerName — кто запрашивает историю: чужие шёпоты (wh@) ему не отдаём.
+// ---------- Рисунки поверх чата ----------
+const DRAW_TOOLS = new Set(['pen', 'marker', 'neon', 'eraser']);
+const DRAW_MAX_PER_ROOM = 3000;
+const DRAW_MAX_POINTS = 2000;
+function sanitizeStroke(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!DRAW_TOOLS.has(raw.tool)) return null;
+    const color = typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color : '#ffffff';
+    const sizeNum = Number(raw.size);
+    const size = Math.round(Math.min(48, Math.max(1, Number.isFinite(sizeNum) ? sizeNum : 8)) * 10) / 10;
+    if (!Array.isArray(raw.pts) || !raw.pts.length) return null;
+    const pts = [];
+    for (const p of raw.pts.slice(0, DRAW_MAX_POINTS)) {
+        if (!Array.isArray(p)) continue;
+        const x = Number(p[0]), y = Number(p[1]);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        pts.push([Math.round(Math.min(1.5, Math.max(-0.5, x)) * 10000) / 10000, Math.round(Math.min(200000, Math.max(-1000, y)) * 10) / 10]);
+    }
+    if (!pts.length) return null;
+    return { tool: raw.tool, color, size, pts };
+}
+async function getRoomDrawings(room) {
+    const r = await pool.query(
+        `SELECT id, username, stroke FROM chat_drawings WHERE room = $1 ORDER BY id DESC LIMIT $2`,
+        [room, DRAW_MAX_PER_ROOM]
+    );
+    const out = [];
+    for (const row of r.rows.reverse()) {
+        try { out.push({ id: row.id, username: row.username, stroke: JSON.parse(row.stroke) }); } catch (e) { /* битая запись — пропускаем */ }
+    }
+    return out;
+}
+
 async function getRecentMessages(room, limit = 100, viewerName = '') {
     // Сообщения, которые ещё дописываются в БД, должны попасть в историю.
     if (pendingMessageWrites.size) await Promise.allSettled([...pendingMessageWrites.values()]);
@@ -1857,6 +1901,11 @@ io.on('connection', (socket) => {
         } catch (err) {
             console.error('Ошибка чтения истории чата:', err);
         }
+        try {
+            socket.emit('draw history', { room: cleanRoom, strokes: await getRoomDrawings(cleanRoom) });
+        } catch (err) {
+            console.error('Ошибка чтения рисунков чата:', err);
+        }
 
         // Список участников сервера зависит от того, кто реально сейчас его открыл —
         // оповещаем и новую комнату (кто-то зашёл), и предыдущую (кто-то вышел/переключился
@@ -2933,6 +2982,58 @@ io.on('connection', (socket) => {
 
     // Удаление собственного сообщения из чата. Разрешено удалять только свои —
     // проверка владения (по нику) целиком на сервере, см. deleteOwnMessage().
+    // ---------- Рисунки поверх чата: общие для всех в комнате ----------
+    let drawStamps = [];
+    socket.on('draw stroke', async (payload, ack) => {
+        const reply = (v) => { if (typeof ack === 'function') ack(v); };
+        if (!socket.data || !socket.data.username || !currentChatRoom) return reply({ ok: false });
+        const now = Date.now();
+        drawStamps = drawStamps.filter(t => now - t < 10000);
+        if (drawStamps.length >= 60) return reply({ ok: false, error: 'rate' });
+        drawStamps.push(now);
+        const stroke = sanitizeStroke(payload && payload.stroke);
+        if (!stroke) return reply({ ok: false });
+        const room = currentChatRoom;
+        const username = socket.data.username;
+        try {
+            const r = await pool.query(
+                `INSERT INTO chat_drawings (room, username, stroke, created_at) VALUES ($1, $2, $3, $4) RETURNING id`,
+                [room, username, JSON.stringify(stroke), now]
+            );
+            const id = r.rows[0].id;
+            reply({ ok: true, id });
+            socket.to(`chat:${room}`).emit('draw stroke', { room, id, username, stroke });
+            // держим в комнате не больше DRAW_MAX_PER_ROOM штрихов — самые старые удаляем
+            pool.query(
+                `DELETE FROM chat_drawings WHERE room = $1 AND id <= COALESCE((SELECT id FROM chat_drawings WHERE room = $1 ORDER BY id DESC OFFSET $2 LIMIT 1), 0)`,
+                [room, DRAW_MAX_PER_ROOM]
+            ).catch(() => {});
+        } catch (err) {
+            console.error('Ошибка сохранения рисунка:', err);
+            reply({ ok: false });
+        }
+    });
+    // Удалить свой штрих (отмена) или все свои штрихи в комнате (очистить)
+    socket.on('draw delete', async (payload) => {
+        if (!socket.data || !socket.data.username || !currentChatRoom) return;
+        const room = currentChatRoom;
+        const username = socket.data.username;
+        try {
+            let r;
+            if (payload && payload.all) {
+                r = await pool.query(`DELETE FROM chat_drawings WHERE room = $1 AND LOWER(username) = LOWER($2) RETURNING id`, [room, username]);
+            } else {
+                const id = Number(payload && payload.id);
+                if (!Number.isFinite(id)) return;
+                r = await pool.query(`DELETE FROM chat_drawings WHERE id = $1 AND room = $2 AND LOWER(username) = LOWER($3) RETURNING id`, [id, room, username]);
+            }
+            const ids = r.rows.map(x => x.id);
+            if (ids.length) io.to(`chat:${room}`).emit('draw delete', { room, ids });
+        } catch (err) {
+            console.error('Ошибка удаления рисунка:', err);
+        }
+    });
+
     socket.on('delete message', async (payload) => {
         if (!socket.data || !socket.data.username) return;
         const id = payload && Number(payload.id);
