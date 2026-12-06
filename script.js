@@ -12905,16 +12905,22 @@ async function syncMyGifsFromServer() {
     let enabled = true;
     try { enabled = localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { /* ignore */ }
 
-    const cvs = document.createElement('canvas');
-    cvs.id = 'snow-canvas';
-    cvs.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000;';
-    document.body.appendChild(cvs);
-    const c = cvs.getContext('2d');
+    // Задний слой — сугробы страницы (под окнами, z=1999: окна их перекрывают).
+    // Передний слой — падающий снег, комки и сугробы на самих окнах (поверх всего).
+    const mk = (z, id) => {
+        const el = document.createElement('canvas');
+        el.id = id;
+        el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:' + z + ';';
+        document.body.appendChild(el);
+        return el;
+    };
+    const cvsB = mk(1999, 'snow-canvas-back'), cvs = mk(3000, 'snow-canvas');
+    const cB = cvsB.getContext('2d'), c = cvs.getContext('2d');
     let W = 0, H = 0, dpr = 1;
     function resize() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         W = window.innerWidth; H = window.innerHeight;
-        cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+        [cvs, cvsB].forEach(e => { e.width = Math.round(W * dpr); e.height = Math.round(H * dpr); });
     }
     resize();
     window.addEventListener('resize', resize);
@@ -12946,7 +12952,35 @@ async function syncMyGifsFromServer() {
             const nodes = def.all ? document.querySelectorAll(def.sel) : [document.querySelector(def.sel)];
             nodes.forEach(el => { if (el && !seen.has(el)) { seen.add(el); found.push(el); } });
         });
-        ledges = found.map(el => ({ el, on: false, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0), d: new Float32Array(0) }));
+        const foundSet = new Set(found);
+        ledges.forEach(L => { if (!foundSet.has(L.el)) { releaseSnow(L.el); } });   // элемент убрали из страницы — снег с него падает
+        ledges = found.map(el => ({ el, front: el.matches('.modal-card'), cover: false, on: false, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0), d: new Float32Array(0) }));
+    }
+    // --- комки снега, которые падают, когда сугроб лишился опоры (окно закрыли) ---
+    const chunks = [];
+    function releaseSnow(el) {
+        const g = el._snow;
+        el._snow = null;
+        if (!g || !g.on) return;
+        const cols = Float32Array.from(g.cols);
+        g.cols.fill(0);
+        const n = cols.length, step = Math.max(1, Math.ceil(n / 70));
+        for (let i = 0; i < n; i += step) {
+            let h = 0; for (let k = i; k < Math.min(n, i + step); k++) h += cols[k];
+            h /= Math.min(step, n - i);
+            if (h < 0.4) continue;
+            const area = h * g.colW * Math.min(step, n - i);
+            const cnt = Math.min(4, Math.max(1, Math.round(area / 30)));
+            for (let k = 0; k < cnt && chunks.length < 450; k++) {
+                const vol = area / cnt;
+                chunks.push({
+                    x: g.left + (i + rnd(0, step)) * g.colW,
+                    y: g.top + g.d[i] - rnd(0, h),
+                    vx: rnd(-30, 30), vy: rnd(0, 40),
+                    vol, r: Math.min(4, 1 + Math.sqrt(vol) * 0.28), a: rnd(0.8, 1)
+                });
+            }
+        }
     }
     function radiusPx(val, w, h) {
         const v = parseFloat(val) || 0;
@@ -12954,12 +12988,15 @@ async function syncMyGifsFromServer() {
         return Math.max(0, Math.min(r, w / 2, h / 2));
     }
     function measure() {
+        // пока открыто окно, снег не ложится на то, что под ним (сугробы под окном остаются на заднем слое)
+        const covered = Array.from(document.querySelectorAll('.modal-overlay')).some(m => getComputedStyle(m).display !== 'none');
         for (const L of ledges) {
             const r = L.el.getBoundingClientRect();
             const cs = getComputedStyle(L.el);
             const vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && cs.visibility !== 'hidden' && cs.display !== 'none';
             L.on = vis;
-            if (!vis) continue;
+            L.cover = covered && !L.front;
+            if (!vis) { if (L.front) releaseSnow(L.el); continue; }
             L.left = r.left; L.top = r.top; L.width = r.width;
             const n = Math.max(3, Math.round(r.width / COL));
             L.colW = r.width / n;
@@ -12972,6 +13009,7 @@ async function syncMyGifsFromServer() {
             }
             if (L.d.length !== n) L.d = new Float32Array(n);   // форма элемента: пересоздаётся и при обновлении списка кромок
             store.set(L.el, L.cols);
+            L.el._snow = { on: L.front, left: L.left, top: L.top, colW: L.colW, cols: L.cols, d: L.d };
             for (let i = 0; i < n; i++) {
                 const x = (i + 0.5) * L.colW;
                 let d = 0;
@@ -12983,13 +13021,14 @@ async function syncMyGifsFromServer() {
     }
     const surf = (L, i) => L.top + L.d[i] - L.cols[i];   // y верха снега в столбике i
 
-    function addSnow(L, x) {
+    function addSnow(L, x, area) {
+        area = area || AREA;
         const i = Math.floor((x - L.left) / L.colW);
         const w = [0.08, 0.2, 0.44, 0.2, 0.08];
         for (let k = -2; k <= 2; k++) {
             const j = i + k;
             if (j < 0 || j >= L.cols.length) continue;
-            L.cols[j] += AREA * w[k + 2] / L.colW;
+            L.cols[j] += area * w[k + 2] / L.colW;
         }
     }
     function settle(dt) { // сугроб оседает: сглаживается и держит естественный откос
@@ -13013,7 +13052,7 @@ async function syncMyGifsFromServer() {
         }
     }
 
-    function drawDrift(L) {
+    function drawDrift(L, c) {
         const a = L.cols, n = a.length, cw = L.colW;
         let any = false, hMax = 0;
         for (let i = 0; i < n; i++) { if (a[i] > 0.15) any = true; if (a[i] > hMax) hMax = a[i]; }
@@ -13047,7 +13086,7 @@ async function syncMyGifsFromServer() {
             && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
     function frame(now) {
-        if (!snowAllowed()) { running = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); return; }
+        if (!snowAllowed()) { running = false; clearAll(); return; }
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
         tCollect += dt; tMeasure += dt; tSettle += dt; windT += dt;
         if (tCollect > 1.5 || !ledges.length) { tCollect = 0; collectLedges(); tMeasure = 1; }
@@ -13055,9 +13094,24 @@ async function syncMyGifsFromServer() {
         if (tSettle > 0.1) { settle(tSettle); tSettle = 0; }
         wind = Math.sin(windT * 0.23) * 14 + Math.sin(windT * 0.07) * 8;
 
-        c.setTransform(dpr, 0, 0, dpr, 0, 0);
-        c.clearRect(0, 0, W, H);
-        for (const L of ledges) if (L.on) drawDrift(L);
+        cB.setTransform(dpr, 0, 0, dpr, 0, 0); cB.clearRect(0, 0, W, H);
+        c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+        for (const L of ledges) if (L.on) drawDrift(L, L.front ? c : cB);
+        // падающие комки снега (после закрытия окна)
+        for (let k = chunks.length - 1; k >= 0; k--) {
+            const q = chunks[k], py = q.y;
+            q.vy += 650 * dt; q.y += q.vy * dt; q.x += q.vx * dt;
+            let landed = false;
+            for (const L of ledges) {
+                if (!L.on || L.cover || q.x < L.left || q.x >= L.left + L.width) continue;
+                const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((q.x - L.left) / L.colW)));
+                const sy = surf(L, i);
+                if (py <= sy + 0.5 && q.y >= sy) { addSnow(L, q.x, q.vol * 0.8); landed = true; break; }
+            }
+            if (landed || q.y > H + 10) { chunks.splice(k, 1); continue; }
+            c.globalAlpha = q.a; c.fillStyle = '#f2f7ff';
+            c.beginPath(); c.arc(q.x, q.y, q.r, 0, Math.PI * 2); c.fill();
+        }
 
         c.fillStyle = '#fff';
         for (const f of flakes) {
@@ -13068,7 +13122,7 @@ async function syncMyGifsFromServer() {
             // приземление: снежинка пересекла поверхность (элемента или уже лежащего снега) в своём столбике
             let landed = false;
             for (const L of ledges) {
-                if (!L.on || f.x < L.left || f.x >= L.left + L.width) continue;
+                if (!L.on || L.cover || f.x < L.left || f.x >= L.left + L.width) continue;
                 const i = Math.min(L.cols.length - 1, Math.max(0, Math.floor((f.x - L.left) / L.colW)));
                 const sy = surf(L, i);
                 if (py <= sy + 0.5 && f.y >= sy) { addSnow(L, f.x); landed = true; break; }
@@ -13084,9 +13138,12 @@ async function syncMyGifsFromServer() {
         if (running || !snowAllowed()) return;
         running = true; last = performance.now(); requestAnimationFrame(frame);
     }
+    function clearAll() {
+        [c, cB].forEach(x => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cvs.width, cvs.height); });
+    }
     function applyState() {
         if (snowAllowed()) start();
-        else if (!running) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); }
+        else if (!running) clearAll();
     }
     document.addEventListener('visibilitychange', applyState);
     new MutationObserver(applyState).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -13098,7 +13155,7 @@ async function syncMyGifsFromServer() {
         check.addEventListener('change', () => {
             enabled = check.checked;
             try { localStorage.setItem(SNOW_KEY, enabled ? '1' : '0'); } catch (e) { /* ignore */ }
-            if (!enabled) ledges.forEach(L => L.cols.fill(0));
+            if (!enabled) { ledges.forEach(L => L.cols.fill(0)); chunks.length = 0; }
             applyState();
         });
     }
