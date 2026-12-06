@@ -12901,7 +12901,20 @@ async function syncMyGifsFromServer() {
         { sel: '.server-icon', all: true },
         { sel: '.server-add-btn', all: true },
         { sel: '.modal-card', all: true },
+        { sel: '#game-overlay-close' },
+        // элементы игры (она открыта во фрейме той же страницы)
+        { sel: '.lobby-card', frame: true },
+        { sel: '#hudCompass', frame: true },
+        { sel: '.hud-pill', frame: true, all: true },
+        { sel: '.hud-player-pill', frame: true, all: true },
+        { sel: '#map-container', frame: true },
+        { sel: '#confirmBtn', frame: true },
+        { sel: '#spectateWidget', frame: true },
     ];
+    const gameFrame = () => {
+        const f = document.querySelector('#game-overlay iframe');
+        try { return f && f.contentDocument && f.contentDocument.body ? f : null; } catch (e) { return null; }
+    };
     const AMOUNT_KEY = 'mute_snow_amount';
     let enabled = true, amount = 130;
     try {
@@ -12956,13 +12969,16 @@ async function syncMyGifsFromServer() {
     const store = new WeakMap();        // el -> высоты, чтобы сугроб не пропадал при обновлении списка
     function collectLedges() {
         const seen = new Set(), found = [];
+        const fr = gameFrame();
         LEDGES.forEach(def => {
-            const nodes = def.all ? document.querySelectorAll(def.sel) : [document.querySelector(def.sel)];
+            const doc = def.frame ? (fr && fr.contentDocument) : document;
+            if (!doc) return;
+            const nodes = def.all ? doc.querySelectorAll(def.sel) : [doc.querySelector(def.sel)];
             nodes.forEach(el => { if (el && !seen.has(el)) { seen.add(el); found.push(el); } });
         });
         const foundSet = new Set(found);
         ledges.forEach(L => { if (!foundSet.has(L.el)) { releaseSnow(L.el); } });   // элемент убрали из страницы — снег с него падает
-        ledges = found.map(el => ({ el, front: el.matches('.modal-card'), cover: false, on: false, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0), d: new Float32Array(0) }));
+        ledges = found.map(el => ({ el, frame: el.ownerDocument !== document, front: el.matches('.modal-card'), cover: false, on: false, left: 0, top: 0, width: 0, cols: store.get(el) || new Float32Array(0), d: new Float32Array(0) }));
     }
     // --- комки снега, которые падают, когда сугроб лишился опоры (окно закрыли) ---
     const chunks = [];
@@ -13003,9 +13019,22 @@ async function syncMyGifsFromServer() {
         // пока открыто окно, снег не ложится на то, что под ним (сугробы под окном остаются на заднем слое)
         const covered = Array.from(document.querySelectorAll('.modal-overlay')).some(m => getComputedStyle(m).display !== 'none');
         for (const L of ledges) {
-            const r = L.el.getBoundingClientRect();
-            const cs = getComputedStyle(L.el);
-            const vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && cs.visibility !== 'hidden' && cs.display !== 'none';
+            const doc = L.el.ownerDocument, win = doc.defaultView;
+            if (!win) { L.on = false; continue; }
+            let r = L.el.getBoundingClientRect();
+            const local = r;                       // координаты внутри своего документа (для проверки перекрытия)
+            if (L.frame) {
+                const fr = gameFrame();
+                if (!fr) { L.on = false; continue; }
+                const fb = fr.getBoundingClientRect();
+                r = { left: local.left + fb.left, top: local.top + fb.top, width: local.width, height: local.height, right: local.right + fb.left, bottom: local.bottom + fb.top };
+            }
+            const cs = win.getComputedStyle(L.el);
+            let vis = r.width > 12 && r.height > 8 && r.bottom > 0 && r.top < H && cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.05;
+            if (vis) {   // элемент закрыт другим (чат под игрой, страница под окном) — сугроб не показываем
+                const hit = doc.elementFromPoint(Math.min(doc.documentElement.clientWidth - 1, Math.max(0, local.left + local.width / 2)), Math.min(doc.documentElement.clientHeight - 1, Math.max(0, local.top + local.height / 2)));
+                if (hit && !(L.el.contains(hit) || hit.contains(L.el))) vis = false;
+            }
             L.on = vis;
             L.cover = covered && !L.front;
             if (!vis) { if (L.front) releaseSnow(L.el); continue; }

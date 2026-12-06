@@ -4494,7 +4494,7 @@
         /* =====================================================================
            Рисование в чате (как истории в Instagram): кисть, маркер, неон, ластик
            ===================================================================== */
-        .chat-panel { position: relative; }
+        .chat-panel { position: relative; isolation: isolate; }
         .dw-layer { position: absolute; inset: 0; z-index: 40; display: none; pointer-events: none; }
         .dw-layer.open, .dw-layer.visible-ink { display: block; }
         .dw-canvas { position: absolute; touch-action: none; cursor: crosshair; pointer-events: none; }
