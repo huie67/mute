@@ -4578,6 +4578,26 @@
         .be-actions .btn-primary { border-radius: 11px; font-weight: 700; }
         .be-actions .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
         .be-actions .btn-secondary { border-radius: 11px; }
+
+        /* Ряд кнопок у поля ввода (смайлики, GIF, рисование, скрепка): одинаковые анимации */
+        .chat-input-area .attach-btn {
+            transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+                        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s var(--ease);
+        }
+        .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), border-color var(--t-fast) var(--ease);
+        }
+        .chat-input-area .attach-btn:not(:disabled):hover { transform: translateY(-2px); }
+        .chat-input-area .attach-btn:not(:disabled):hover svg,
+        .chat-input-area .attach-btn:not(:disabled):hover .gif-btn-label { transform: scale(1.18); }
+        .chat-input-area #draw-btn:hover svg { transform: scale(1.18) rotate(-14deg); }
+        .chat-input-area .attach-btn:not(:disabled):active { transform: translateY(0) scale(0.88); }
+        .chat-input-area .attach-btn:not(:disabled):active svg,
+        .chat-input-area .attach-btn:not(:disabled):active .gif-btn-label { transform: scale(0.85); }
+        .chat-input-area #draw-btn:active svg { transform: scale(0.85) rotate(8deg); }
+        @media (prefers-reduced-motion: reduce) {
+            .chat-input-area .attach-btn, .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label { transition: none !important; transform: none !important; }
+        }
     </style>
 </head>
 <body>
