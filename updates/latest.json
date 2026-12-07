@@ -1,11 +1,11 @@
 {
-  "version": "1.0.10",
-  "notes": "Mute 1.0.10",
-  "pub_date": "2026-12-03T08:22:43.935Z",
+  "version": "1.0.12",
+  "notes": "Mute 1.0.12",
+  "pub_date": "2026-12-07T07:59:00.679Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRK1J1cEV0c0RFVjdVSjBVTDEzWXBUSGJWcUt5aEk4V0l1UUlqdysrMTlOeTNMTUtBa0l6L2d0TjRCN1RnTzI2UzFTYWpPT25vNnVqYXJHQ2VHaHd5bXVTcG1nWVBMZEFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjg2MTYyCWZpbGU6TXV0ZV8xLjAuMTBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC4xMAp1TXMzWkxkYk15ZE94UjR1d2plODlQTnJNNmp3SUJ0Z3k2MHFvd1hSMGVvTytoL2QxNU9aL3p6MW9HMlBoeUJsY3QvQkFFN0xQMHdmeEZTSlUxQjFDdz09Cg==",
-      "url": "https://mute67.onrender.com/updates/Mute_1.0.10_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRK1J1cEV0c0RFVndqOVliTFV1VGxXa0ZQUTlFNVNjWDJUN09GWmVaUER2eGFUSHZ6NlVMZ2praHJoMy9kOEJkSlJNRDBzZGhLbUtGWVdZRmRZWng3RWhibFFidExDMFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjMwMzM5CWZpbGU6TXV0ZV8xLjAuMTJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC4xMgp6VVduelVLU1NKYzRaU2ZFNGF5TW94Vmp5bldTZkVZZFlHRHlYaWNKVllacUcvclFYaVNBWjQ2TDBYM2Z1N0VKei9HMUpjSjhTSVNBYjNpV3MwVjBEZz09Cg==",
+      "url": "https://mute67.onrender.com/updates/Mute_1.0.12_x64-setup.exe"
     }
   }
 }
