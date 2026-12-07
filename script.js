@@ -11061,6 +11061,7 @@ document.getElementById('profile-view-self-btn')?.addEventListener('click', () =
 // определять нечего. В сеть уходит только название игры и время начала.
 const ACTIVITY_ENABLED_KEY = 'mute:activityEnabled';
 const ACTIVITY_RECENT_KEY = 'mute:activityRecent';
+const ACTIVITY_CUSTOM_KEY = 'mute:activityCustomGames';
 const ACTIVITY_DEFAULT_GAMES = {
     'cs2.exe': 'Counter-Strike 2', 'dota2.exe': 'Dota 2', 'valorant-win64-shipping.exe': 'VALORANT',
     'fortniteclient-win64-shipping.exe': 'Fortnite', 'gta5.exe': 'Grand Theft Auto V', 'rdr2.exe': 'Red Dead Redemption 2',
@@ -11082,6 +11083,7 @@ const ACTIVITY_DEFAULT_GAMES = {
     'squadgame.exe': 'Squad', 'shootergame.exe': 'ARK: Survival'
 };
 let activityAutoCurrent = null;       // { name, since } из автоопределения
+let launcherScanUnavailable = false;  // в установленной версии приложения нет команды get_launcher_games
 let activityUnavailable = false;      // команда get_running_processes недоступна
 let activityLastError = '';           // текст ошибки от приложения — показываем в настройках
 let activityRetryAt = 0;              // когда можно снова попробовать после ошибки
@@ -11118,7 +11120,29 @@ function formatActivityElapsed(since) {
     const h = Math.floor(mins / 60), m = mins % 60;
     return h + ' ч' + (m ? ' ' + m + ' мин' : '');
 }
-function getKnownGames() { return ACTIVITY_DEFAULT_GAMES; }
+function getCustomGames() {
+    try {
+        const o = JSON.parse(localStorage.getItem(ACTIVITY_CUSTOM_KEY) || '{}');
+        return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+}
+function setCustomGames(o) { try { localStorage.setItem(ACTIVITY_CUSTOM_KEY, JSON.stringify(o)); } catch (e) {} }
+function customGamesToText(o) { return Object.keys(o).map(k => k + ' = ' + o[k]).join('\n'); }
+function parseCustomGames(text) {
+    const out = {};
+    String(text || '').split(/\r?\n/).forEach(line => {
+        const i = line.indexOf('=');
+        if (i < 1) return;
+        let exe = line.slice(0, i).trim().toLowerCase();
+        const name = line.slice(i + 1).trim().slice(0, 48);
+        if (!exe || !name) return;
+        if (!/\.exe$/.test(exe)) exe += '.exe';
+        out[exe] = name;
+    });
+    return out;
+}
+// Свои игры имеют приоритет над встроенным списком
+function getKnownGames() { return Object.assign({}, ACTIVITY_DEFAULT_GAMES, getCustomGames()); }
 
 // Сообщаем серверу текущую игру. Вызывается и при смене, и на каждом тике, и после переподключения:
 // раньше, если игра находилась до подключения сокета, сервер о ней так и не узнавал.
@@ -11152,6 +11176,17 @@ async function detectActivity() {
                 const known = getKnownGames();
                 let found = '';
                 for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n) { found = n; break; } }
+                // Игры нет в списке — ищем любые игры по папкам лаунчеров (Steam, Epic, GOG…), нужна новая сборка приложения
+                if (!found && !launcherScanUnavailable) {
+                    try {
+                        const lg = await t.core.invoke('get_launcher_games');
+                        if (Array.isArray(lg) && lg.length) {
+                            const keep = activityAutoCurrent && lg.find(g => g && g[1] === activityAutoCurrent.name);
+                            const g = keep || lg[0];
+                            if (g && g[1]) found = String(g[1]).trim().slice(0, 48);
+                        }
+                    } catch (e) { launcherScanUnavailable = true; }
+                }
                 if (found) {
                     if (!activityAutoCurrent || activityAutoCurrent.name !== found) activityAutoCurrent = { name: found, since: Date.now() };
                     next = activityAutoCurrent;
@@ -11207,6 +11242,49 @@ document.addEventListener('DOMContentLoaded', () => {
             detectActivity();
         });
     }
+    const customTa = document.getElementById('activity-custom');
+    const pickList = document.getElementById('activity-pick-list');
+    if (customTa) customTa.value = customGamesToText(getCustomGames());
+    document.getElementById('activity-save-btn')?.addEventListener('click', () => {
+        setCustomGames(parseCustomGames(customTa.value));
+        customTa.value = customGamesToText(getCustomGames());
+        activityAutoCurrent = null;
+        detectActivity();
+        showToast('Список игр сохранён', 2500);
+    });
+    document.getElementById('activity-pick-btn')?.addEventListener('click', async () => {
+        const t = window.__TAURI__;
+        if (!pickList) return;
+        pickList.textContent = '';
+        if (!(t && t.core)) { pickList.textContent = 'Доступно только в приложении.'; return; }
+        try {
+            const SKIP = /^(svchost|system|registry|idle|csrss|wininit|winlogon|services|lsass|smss|dwm|explorer|conhost|fontdrvhost|taskhostw|sihost|ctfmon|searchhost|runtimebroker|textinputhost|shellexperiencehost|startmenuexperiencehost|backgroundtaskhost|audiodg|spoolsv|wudfhost|dllhost|msedge|msedgewebview2|chrome|firefox|opera|brave|discord|telegram|steam|steamwebhelper|epicgameslauncher|mute|code|cmd|powershell|taskmgr|searchindexer|securityhealthsystray|onedrive|nvcontainer|nvidia.*|rtkaudu.*|amd.*|radeon.*)\.exe$/i;
+            const known = getKnownGames();
+            const procs = (await t.core.invoke('get_running_processes') || [])
+                .map(p => String(p).toLowerCase())
+                .filter(p => p.endsWith('.exe') && !SKIP.test(p) && !known[p]);
+            if (!procs.length) { pickList.textContent = 'Новых процессов не найдено.'; return; }
+            procs.forEach(exe => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'pc-chip';
+                b.style.cssText = 'cursor:pointer;border:0;color:inherit;';
+                b.textContent = exe;
+                b.addEventListener('click', () => {
+                    const base = exe.replace(/\.exe$/, '');
+                    const name = (prompt('Название игры для ' + exe, base) || '').trim();
+                    if (!name) return;
+                    const o = getCustomGames(); o[exe] = name.slice(0, 48);
+                    setCustomGames(o);
+                    customTa.value = customGamesToText(o);
+                    b.remove();
+                    activityAutoCurrent = null;
+                    detectActivity();
+                });
+                pickList.appendChild(b);
+            });
+        } catch (e) { pickList.textContent = 'Не удалось получить процессы: ' + ((e && e.message) || e); }
+    });
     renderActivityStatus();
     startActivityLoop();
     // после (пере)подключения сокета сервер про нашу игру ещё не знает — сообщаем заново

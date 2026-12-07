@@ -5194,6 +5194,16 @@
                     <label>Игровая активность</label>
                     <label class="checkbox-label"><input type="checkbox" id="activity-enabled" checked> Показывать, во что я играю</label>
                     <span class="profile-hint" id="activity-status"></span>
+                    <details class="activity-details" id="activity-custom-details">
+                        <summary>Свои игры (если игра не определяется)</summary>
+                        <span class="profile-hint">Запустите игру, нажмите «Выбрать из запущенных» и укажите её процесс. Или впишите вручную: по одной на строку, <code>файл.exe = Название</code>.</span>
+                        <textarea id="activity-custom" rows="4" spellcheck="false" placeholder="mygame.exe = Моя игра"></textarea>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn-secondary" id="activity-pick-btn" style="padding:6px 12px;">Выбрать из запущенных</button>
+                            <button type="button" class="btn-secondary" id="activity-save-btn" style="padding:6px 12px;">Сохранить список</button>
+                        </div>
+                        <div id="activity-pick-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+                    </details>
                 </div>
                 <div class="control-group" id="password-group">
                     <label>Пароль</label>
