@@ -5204,6 +5204,16 @@
                         </div>
                         <div id="activity-pick-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
                     </details>
+                    <details class="activity-details" id="activity-hidden-details">
+                        <summary>Скрытые игры</summary>
+                        <span class="profile-hint">Эти игры не будут показываться в вашем профиле, даже если запущены.</span>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                            <input type="text" id="activity-hide-input" maxlength="48" placeholder="Название игры" style="flex:1 1 140px;min-width:0;">
+                            <button type="button" class="btn-secondary" id="activity-hide-add" style="padding:6px 12px;">Скрыть</button>
+                            <button type="button" class="btn-secondary" id="activity-hide-current" style="padding:6px 12px;" hidden>Скрыть текущую</button>
+                        </div>
+                        <div id="activity-hidden-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+                    </details>
                 </div>
                 <div class="control-group" id="password-group">
                     <label>Пароль</label>

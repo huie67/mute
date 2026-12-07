@@ -11062,6 +11062,7 @@ document.getElementById('profile-view-self-btn')?.addEventListener('click', () =
 const ACTIVITY_ENABLED_KEY = 'mute:activityEnabled';
 const ACTIVITY_RECENT_KEY = 'mute:activityRecent';
 const ACTIVITY_CUSTOM_KEY = 'mute:activityCustomGames';
+const ACTIVITY_HIDDEN_KEY = 'mute:activityHiddenGames';
 const ACTIVITY_DEFAULT_GAMES = {
     'cs2.exe': 'Counter-Strike 2', 'dota2.exe': 'Dota 2', 'valorant-win64-shipping.exe': 'VALORANT',
     'fortniteclient-win64-shipping.exe': 'Fortnite', 'gta5.exe': 'Grand Theft Auto V', 'rdr2.exe': 'Red Dead Redemption 2',
@@ -11141,6 +11142,48 @@ function parseCustomGames(text) {
     });
     return out;
 }
+// Скрытые игры: не попадают в профиль, сравнение без учёта регистра
+function getHiddenGames() {
+    try { const a = JSON.parse(localStorage.getItem(ACTIVITY_HIDDEN_KEY) || '[]'); return Array.isArray(a) ? a.filter(n => typeof n === 'string' && n.trim()) : []; } catch (e) { return []; }
+}
+function setHiddenGames(list) { try { localStorage.setItem(ACTIVITY_HIDDEN_KEY, JSON.stringify(list.slice(0, 100))); } catch (e) {} }
+function isGameHidden(name) {
+    const n = String(name || '').trim().toLowerCase();
+    return !!n && getHiddenGames().some(h => h.trim().toLowerCase() === n);
+}
+function hideGame(name) {
+    const n = String(name || '').trim().slice(0, 48);
+    if (!n || isGameHidden(n)) return;
+    setHiddenGames(getHiddenGames().concat(n));
+}
+function unhideGame(name) {
+    const n = String(name || '').trim().toLowerCase();
+    setHiddenGames(getHiddenGames().filter(h => h.trim().toLowerCase() !== n));
+}
+function renderHiddenGames() {
+    const list = document.getElementById('activity-hidden-list');
+    if (list) {
+        list.textContent = '';
+        const hidden = getHiddenGames();
+        if (!hidden.length) { const e = document.createElement('span'); e.className = 'profile-hint'; e.textContent = 'Скрытых игр нет.'; list.appendChild(e); }
+        hidden.forEach(n => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pc-chip';
+            b.style.cssText = 'cursor:pointer;border:0;color:inherit;';
+            b.title = 'Показывать снова';
+            b.textContent = n + ' ✕';
+            b.addEventListener('click', () => { unhideGame(n); renderHiddenGames(); detectActivity(); });
+            list.appendChild(b);
+        });
+    }
+    const cur = document.getElementById('activity-hide-current');
+    if (cur) {
+        const a = currentUser && currentUser.activity;
+        cur.hidden = !a;
+        if (a) cur.textContent = 'Скрыть «' + a.name + '»';
+    }
+}
 // Свои игры имеют приоритет над встроенным списком
 function getKnownGames() { return Object.assign({}, ACTIVITY_DEFAULT_GAMES, getCustomGames()); }
 
@@ -11175,11 +11218,11 @@ async function detectActivity() {
                 const procs = await t.core.invoke('get_running_processes');
                 const known = getKnownGames();
                 let found = '';
-                for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n) { found = n; break; } }
+                for (const p of (procs || [])) { const n = known[String(p).toLowerCase()]; if (n && !isGameHidden(n)) { found = n; break; } }
                 // Игры нет в списке — ищем любые игры по папкам лаунчеров (Steam, Epic, GOG…), нужна новая сборка приложения
                 if (!found && !launcherScanUnavailable) {
                     try {
-                        const lg = await t.core.invoke('get_launcher_games');
+                        const lg = (await t.core.invoke('get_launcher_games') || []).filter(g => g && g[1] && !isGameHidden(g[1]));
                         if (Array.isArray(lg) && lg.length) {
                             const keep = activityAutoCurrent && lg.find(g => g && g[1] === activityAutoCurrent.name);
                             const g = keep || lg[0];
@@ -11226,6 +11269,7 @@ function renderActivityStatus() {
     }
     else text = 'Запущенных игр из списка не найдено.';
     el.textContent = text;
+    renderHiddenGames();
 }
 function startActivityLoop() {
     if (activityTimer) return;
@@ -11242,6 +11286,15 @@ document.addEventListener('DOMContentLoaded', () => {
             detectActivity();
         });
     }
+    const hideInput = document.getElementById('activity-hide-input');
+    const doHide = (name) => { hideGame(name); if (hideInput) hideInput.value = ''; activityAutoCurrent = null; detectActivity(); renderHiddenGames(); };
+    document.getElementById('activity-hide-add')?.addEventListener('click', () => doHide(hideInput && hideInput.value));
+    hideInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doHide(hideInput.value); } });
+    document.getElementById('activity-hide-current')?.addEventListener('click', () => {
+        const a = currentUser && currentUser.activity;
+        if (a) doHide(a.name);
+    });
+    renderHiddenGames();
     const customTa = document.getElementById('activity-custom');
     const pickList = document.getElementById('activity-pick-list');
     if (customTa) customTa.value = customGamesToText(getCustomGames());
