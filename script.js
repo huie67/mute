@@ -12767,6 +12767,10 @@ async function syncMyGifsFromServer() {
     #game-overlay-close:hover{background:rgba(231,76,60,.92);border-color:#e74c3c;color:#fff;box-shadow:0 0 20px rgba(231,76,60,.6)}
     #game-overlay-close{display:none}
     #game-overlay.in-game #game-overlay-close{display:block}
+    /* Пока открыта игра, всё под ней скрыто и не должно участвовать в композитинге: на части видеокарт
+       WebView2 из-за слоёв с размытием под iframe даёт тёмные вспышки и полосы при движении мыши */
+    body.game-open .main-content > :not(#game-overlay){visibility:hidden !important}
+    body.game-open *{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
     body.game-open .top-bar{display:none !important}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
