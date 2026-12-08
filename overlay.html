@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<script>
+try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElement.classList.add('light-ui'); } catch (e) {}
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mute — оверлей</title>
@@ -208,6 +211,7 @@
   button:hover { background: rgba(var(--ov-fg-rgb), 0.2); }
   button.primary { background: var(--accent); color: #fff; }
   button.primary:hover { filter: brightness(1.1); }
+html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; }
 </style>
 </head>
 <body>

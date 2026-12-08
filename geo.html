@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>GeoGame</title>
 <script>
-try { if (localStorage.getItem('geoLiteMode') === '1' || /[?&]lite=1/.test(location.search)) document.documentElement.classList.add('lite'); } catch (e) {}
+// «Лёгкий интерфейс» из настроек Mute (Кастомизация) действует и внутри игры
+(function () {
+  function apply() { try { document.documentElement.classList.toggle('light-ui', localStorage.getItem('mute_light_ui') === '1'); } catch (e) {} }
+  apply();
+  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'mute_light_ui') apply(); });
+})();
 </script>
 
 
@@ -1055,13 +1060,13 @@ button:active { transform: scale(0.97); }
   --cp-region-active: #4a90e2;
 }
 
-/* Режим совместимости: убирает размытие подложки (backdrop-filter) и фильтры поверх Street View.
-   На части видеокарт/драйверов они дают тёмные вспышки и полосы при движении мыши. */
-html.lite *, html.lite *::before, html.lite *::after {
+/* Лёгкий интерфейс (настройка Mute): без размытия, анимаций, переходов и теней — меньше нагрузка на видеокарту */
+html.light-ui *, html.light-ui *::before, html.light-ui *::after {
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  animation: none !important; transition: none !important;
+  box-shadow: none !important; text-shadow: none !important;
 }
-html.lite #panoBlind { background: rgba(10,10,18,0.97); }
-html.lite .marker-dead-ghost, html.lite .hud-player-pill.dead .hp-avatar, html.lite .hp-card.dead { filter: none !important; }
+html.light-ui #panoBlind { background: rgba(10,10,18,0.97); }
 </style>
 <style>
 </style>
@@ -1365,9 +1370,6 @@ button:active:not(:disabled) { transform: scale(.98); }
       </div>
     </div>
     
-    <label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px;color:var(--text-muted);cursor:pointer;">
-      <input type="checkbox" id="liteModeCheck"> Режим совместимости (без размытия) — если темнеет экран или появляются полосы
-    </label>
     <button id="lobbyStartBtn" class="btn-wide">Запустить игру</button>
     <button id="lobbyLeaveBtn" class="btn-wide">Выйти из игры</button>
   </div>
@@ -4536,19 +4538,5 @@ onAuthStateChanged(auth, u => {
 </div>
 
 
-<script>
-(function () {
-  function init() {
-    var c = document.getElementById('liteModeCheck');
-    if (!c) return;
-    c.checked = document.documentElement.classList.contains('lite');
-    c.addEventListener('change', function () {
-      document.documentElement.classList.toggle('lite', c.checked);
-      try { localStorage.setItem('geoLiteMode', c.checked ? '1' : '0'); } catch (e) {}
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-})();
-</script>
 </body>
 </html>
