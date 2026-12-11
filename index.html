@@ -4647,6 +4647,31 @@
         .chat-message.own-message > .msg-part::before { left: auto; right: 0; }
         .chat-message.own-message > .msg-part > .msg-text { text-align: right; }
         .chat-message.own-message > .msg-part > .chat-image-wrap { display: flex; justify-content: flex-end; }
+    
+
+        /* ---- Подтверждение (удаление сообщения и т.п.) ---- */
+        .ui-confirm-overlay { z-index: 3500; }
+        .modal-card.ui-confirm-card { width: min(380px, 92vw); gap: 10px; }
+        .ui-confirm-text { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .ui-confirm-preview {
+            margin: 0; padding: 7px 11px; border-left: 3px solid var(--accent); border-radius: 4px 8px 8px 4px;
+            background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.4;
+            max-height: 84px; overflow: hidden; overflow-wrap: anywhere;
+        }
+
+        /* ---- Свои сообщения — слева, как и все остальные ---- */
+        .chat-message.own-message { padding: 0 24px 0 42px; align-items: flex-start; }
+        .chat-message.own-message .msg-avatar { left: 2px; right: auto; }
+        .chat-message.own-message > .msg-part > .msg-sender { display: inline; }
+        .chat-message.own-message > .msg-part > .msg-time,
+        .chat-message.own-message > .msg-part > .msg-reactions:not(:empty) ~ .msg-time { order: 3; flex: 0 1 auto; text-align: left; margin: 0; }
+        .chat-message.own-message > .msg-part > .whisper-tag { order: 2; }
+        .chat-message.own-message > .msg-part > .msg-reactions { justify-content: flex-start; }
+        .chat-message.own-message > .msg-part > .msg-actions { left: auto; right: 6px; }
+        .chat-message.own-message > .msg-part > .msg-text { text-align: left; }
+        .chat-message.own-message > .msg-part > .chat-image-wrap { display: block; }
+        .chat-message.own-message > .msg-part::before { left: 0; right: auto; }
+        .chat-message.own-message.fade-in, .chat-message.own-message > .msg-part.fade-in { transform-origin: left bottom; }
     </style>
 </head>
 <body>

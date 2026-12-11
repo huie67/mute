@@ -9812,9 +9812,60 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
 // Удаление собственного сообщения: сервер сам проверяет владение по нику (ID сокета
 // не хватило бы — после перезахода/другого устройства id меняется), поэтому здесь
 // достаточно отправить id и дождаться подтверждающего события 'delete message'.
-window.deleteMyMessage = function(id) {
+// Универсальное подтверждение вместо нативного confirm(): resolve(true) — подтвердили, false — отмена/Esc/клик мимо.
+function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false } = {}) {
+    return new Promise((resolve) => {
+        const prevFocus = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay ui-confirm-overlay';
+        overlay.style.display = 'flex';
+        overlay.innerHTML = `
+            <div class="modal-card ui-confirm-card fade-in" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+                <h3>${escapeHtml(title)}</h3>
+                ${text ? `<p class="ui-confirm-text">${escapeHtml(text)}</p>` : ''}
+                ${preview ? `<blockquote class="ui-confirm-preview">${escapeHtml(preview)}</blockquote>` : ''}
+                <div class="be-actions">
+                    <button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>
+                    <button type="button" class="btn-primary${danger ? ' btn-danger' : ''}" data-act="ok">${escapeHtml(confirmText)}</button>
+                </div>
+            </div>`;
+        const done = (val) => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {}
+            resolve(val);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+            else if (e.key === 'Enter' && !e.target.closest('[data-act="cancel"]')) { e.preventDefault(); e.stopPropagation(); done(true); }
+        };
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) done(false); });
+        overlay.addEventListener('click', (e) => {
+            const act = e.target.closest('[data-act]')?.dataset.act;
+            if (act === 'ok') done(true); else if (act === 'cancel') done(false);
+        });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(overlay);
+        overlay.querySelector('[data-act="ok"]').focus();
+    });
+}
+
+window.deleteMyMessage = async function(id) {
     if (id == null) return;
-    if (!confirm('Удалить это сообщение?')) return;
+    let preview = '';
+    try {
+        const part = messagesDiv.querySelector(`.msg-part[data-id="${CSS.escape(String(id))}"]`);
+        const m = part && part._msg;
+        preview = (m && messagePreviewText(m)) || (part && part.querySelector('.msg-text')?.innerText.trim().slice(0, 120)) || '';
+    } catch (e) { /* без превью */ }
+    const ok = await uiConfirm({
+        title: 'Удалить сообщение?',
+        text: 'Сообщение удалится у всех, это нельзя отменить.',
+        preview,
+        confirmText: 'Удалить',
+        danger: true
+    });
+    if (!ok) return;
     socket.emit('delete message', { id, room: selectedRoom });
 };
 
