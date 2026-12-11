@@ -4702,6 +4702,11 @@
         input[type="range"]:hover::-moz-range-thumb,
         input[type="range"]:focus-visible::-moz-range-thumb,
         input[type="range"]:active::-moz-range-thumb { opacity: 1; }
+    
+
+        /* Окна подтверждения: кнопки по центру, одинаковой ширины */
+        .ui-confirm-card .be-actions, .be-confirm-box .be-actions { justify-content: center; gap: 10px; margin-top: 8px; }
+        .ui-confirm-card .be-actions button, .be-confirm-box .be-actions button { flex: 1 1 0; min-width: 110px; max-width: 170px; padding-left: 14px; padding-right: 14px; }
     </style>
 </head>
 <body>
