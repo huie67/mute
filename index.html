@@ -4626,6 +4626,27 @@
 
         /* Баннер в карточке профиля не обрезается: те же пропорции 3:1, что и у самого баннера */
         .pc-banner { height: auto; aspect-ratio: 3 / 1; }
+    
+
+        /* ---- Сгруппированные сообщения: компактнее, панель действий не лезет на текст ---- */
+        .chat-message { gap: 0; }
+        .chat-message > .msg-part { padding: 4px 10px 3px; }
+        .chat-message > .msg-part ~ .msg-part { padding-top: 1px; }
+        /* у второго и следующих сообщений панель действий сидит внутри своей строки, а не над предыдущим текстом */
+        .chat-message > .msg-part ~ .msg-part > .msg-actions { top: 1px; }
+
+        /* ---- Подсветка сообщения: тонкая линия и лёгкая полоса почти до края чата, ширина следует за окном ---- */
+        .chat-message > .msg-part, .chat-message > .msg-part ~ .msg-part { width: 100%; border-radius: 4px; position: relative; }
+        .chat-message > .msg-part::before {
+            content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px;
+            background: var(--accent); opacity: 0; transition: opacity var(--t-fast, .12s) var(--ease, ease);
+        }
+        .chat-message > .msg-part:hover, .chat-message.own-message > .msg-part:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+        .chat-message > .msg-part:hover::before, .chat-message > .msg-part.actions-open::before { opacity: .85; }
+        /* свои сообщения прижаты вправо — линия тоже справа */
+        .chat-message.own-message > .msg-part::before { left: auto; right: 0; }
+        .chat-message.own-message > .msg-part > .msg-text { text-align: right; }
+        .chat-message.own-message > .msg-part > .chat-image-wrap { display: flex; justify-content: flex-end; }
     </style>
 </head>
 <body>
