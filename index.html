@@ -4611,6 +4611,21 @@
         @media (prefers-reduced-motion: reduce) {
             .chat-input-area .attach-btn, .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label { transition: none !important; transform: none !important; }
         }
+    
+
+        /* ---- Без «пузырей»: сообщения — просто текст на фоне чата ---- */
+        .msg-part, .chat-message.own-message > .msg-part, .chat-message.chat-whisper > .msg-part,
+        .chat-message > .msg-part ~ .msg-part, .chat-message.own-message > .msg-part ~ .msg-part {
+            background: transparent; border: 1px solid transparent; border-radius: 8px;
+        }
+        .msg-part:hover, .chat-message.own-message > .msg-part:hover { background: var(--surface-hover); border-color: transparent; }
+        /* шёпот отличаем тонкой акцентной чертой слева */
+        .chat-message.chat-whisper > .msg-part { border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 4px 8px 8px 4px; }
+        /* кнопка копирования — только у сообщений с текстом */
+        .msg-part:not(:has(> .msg-text)) .msg-act-copy { display: none; }
+
+        /* Баннер в карточке профиля не обрезается: те же пропорции 3:1, что и у самого баннера */
+        .pc-banner { height: auto; aspect-ratio: 3 / 1; }
     </style>
 </head>
 <body>

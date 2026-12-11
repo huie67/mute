@@ -9017,6 +9017,15 @@ messagesDiv.addEventListener('click', (e) => {
         return;
     }
 
+    const copyBtn = e.target.closest('.msg-act-copy');
+    if (copyBtn) {
+        const m = part._msg;
+        const text = String((m && m.text) || (part.querySelector('.msg-text')?.innerText) || '').trim();
+        if (!text) { showToast('В этом сообщении нет текста', 2500); return; }
+        copyTextToClipboard(text).then(ok => showToast(ok ? 'Скопировано' : 'Не удалось скопировать', 2000));
+        return;
+    }
+
     const replyBtn = e.target.closest('.msg-act-reply');
     if (replyBtn) {
         const m = part._msg;
@@ -9582,6 +9591,19 @@ function fileDownloadHref(url, name) {
 
 const FILE_ICON_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+const COPY_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+async function copyTextToClipboard(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* запасной вариант ниже */ }
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return !!ok;
+    } catch (e) { return false; }
+}
 const REPLY_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
 const REACT_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>';
 const TRASH_ICON_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
@@ -9643,6 +9665,7 @@ function buildAttachmentsHtml(list) {
 
 function buildMessageActionsHtml({ id, canInteract, isMine }) {
     let html = '<div class="msg-actions">';
+    html += `<button type="button" class="msg-act-copy" title="Копировать текст">${COPY_ICON_SVG}</button>`;
     if (canInteract) {
         html += `<button type="button" class="msg-act-react" title="Добавить реакцию">${REACT_ICON_SVG}</button>`;
         html += `<button type="button" class="msg-act-reply" title="Ответить">${REPLY_ICON_SVG}</button>`;
