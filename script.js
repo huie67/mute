@@ -6357,7 +6357,7 @@ function buildOffCallRows(users) {
                 const a = m.online ? getProfileData(m.username).activity : null;
                 const nm = `<span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>`;
                 if (a) return `<div class="voice-user-main">${nm}<span class="voice-user-activity" title="Играет в ${escapeHtml(a.name)}">${escapeHtml(a.name)}</span></div>`;
-                return nm + `<span class="offcall-sub">${m.online ? 'в сети' : 'не в сети'}</span>`;
+                return nm;
             })()}
         `;
         row.classList.add('clickable');
@@ -6465,7 +6465,16 @@ function updateVoiceUsersList(users = connectedUsers) {
             divider.className = 'voice-offcall-divider';
             divider.textContent = `Не в звонке — ${offRows.length}`;
             voiceUsersContainer.appendChild(divider);
-            offRows.forEach(r => voiceUsersContainer.appendChild(r));
+            const onlineRows = offRows.filter(r => !r.classList.contains('offline'));
+            const offlineRows = offRows.filter(r => r.classList.contains('offline'));
+            [['В сети', onlineRows], ['Не в сети', offlineRows]].forEach(([title, rows]) => {
+                if (!rows.length) return;
+                const sub = document.createElement('div');
+                sub.className = 'voice-offcall-sub';
+                sub.textContent = `${title} — ${rows.length}`;
+                voiceUsersContainer.appendChild(sub);
+                rows.forEach(r => voiceUsersContainer.appendChild(r));
+            });
         }
     }
 }

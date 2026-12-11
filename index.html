@@ -4074,6 +4074,11 @@
         /* Индикатор связи всегда у правого края строки, а не сразу за ником */
         .voice-user-row .voice-user-name { flex: 1 1 0; }
         .voice-user-row > .net-quality { margin-left: auto; }
+        /* Подразделы списка «Не в звонке» */
+        .voice-offcall-sub { font-size: 10.5px; font-weight: 600; color: var(--text-faint); letter-spacing: .3px; margin: 6px 0 2px; padding-left: 2px; }
+        /* Аватарка — у самого левого края, индикатор связи — у самого правого */
+        .voice-user-row, .voice-user-row.clickable { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+        .voice-user-row.clickable:hover { box-shadow: -6px 0 0 var(--bg-raised), 6px 0 0 var(--bg-raised); }
 
         /* Ссылки в сообщениях чата */
         .msg-text a.msg-link { color: var(--accent); text-decoration: none; word-break: break-all; cursor: pointer; }
