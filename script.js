@@ -3503,6 +3503,11 @@ function renderPlaylistSettingsList() {
         sec.append(head, body);
         playlistSettingsList.appendChild(sec);
     });
+    const plSum = document.getElementById('playlist-summary');
+    if (plSum) {
+        const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return (m > 10 && m < 15) ? c : d === 1 ? a : (d >= 2 && d <= 4) ? b : c; };
+        plSum.textContent = `${playlistFolders.length} ${plural(playlistFolders.length, 'плейлист', 'плейлиста', 'плейлистов')} · ${playlistTracks.length} ${plural(playlistTracks.length, 'трек', 'трека', 'треков')}`;
+    }
 }
 
 function renamePlaylistFolder(folderId) {
@@ -12247,6 +12252,11 @@ function renderSoundpad() {
             sec.append(head, body);
             spEl.list.appendChild(sec);
         });
+    }
+    const spSum = document.getElementById('sp-summary');
+    if (spSum) {
+        const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return (m > 10 && m < 15) ? c : d === 1 ? a : (d >= 2 && d <= 4) ? b : c; };
+        spSum.textContent = `${sp.groups.length} ${plural(sp.groups.length, 'раздел', 'раздела', 'разделов')} · ${sp.sounds.length} ${plural(sp.sounds.length, 'звук', 'звука', 'звуков')}`;
     }
     if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%'; }
     spRenderPop();

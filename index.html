@@ -4707,6 +4707,129 @@
         /* Окна подтверждения: кнопки по центру, одинаковой ширины */
         .ui-confirm-card .be-actions, .be-confirm-box .be-actions { justify-content: center; gap: 10px; margin-top: 8px; }
         .ui-confirm-card .be-actions button, .be-confirm-box .be-actions button { flex: 1 1 0; min-width: 110px; max-width: 170px; padding-left: 14px; padding-right: 14px; }
+    
+        /* =====================================================================
+           Настройки → «Плейлист» и «Саундпад»: один общий дизайн
+           (карточки-разделы, ровные строки, круглая кнопка воспроизведения)
+           ===================================================================== */
+        .media-tab .sp-hint { margin: 0; line-height: 1.5; }
+
+        /* строка настройки: подпись слева, переключатель/ползунок справа */
+        .media-tab .media-opt { padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); gap: 14px; }
+        .media-opt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        .media-opt-text b { font-size: 13.5px; font-weight: 600; color: var(--text); }
+        .media-opt-text small { font-size: 12px; color: var(--text-muted); }
+        .media-opt-ctl { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+        .media-opt-ctl input[type="range"] { width: 170px; }
+        .media-opt-val { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+
+        /* панель кнопок над списком */
+        .media-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+        .media-toolbar .media-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+        .media-toolbar .media-btn svg { flex: none; }
+        .media-summary { margin-left: auto; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .media-summary:empty { display: none; }
+
+        /* список */
+        .media-tab .sp-list, .media-tab .playlist-settings-list { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+
+        /* раздел / плейлист — карточка */
+        .media-tab .sp-section {
+            margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden;
+            transition: border-color var(--t-fast, .12s) var(--ease, ease), background-color var(--t-fast, .12s) var(--ease, ease);
+        }
+        .media-tab .sp-section + .sp-section { border-top: 1px solid var(--line); margin-top: 0; padding-top: 0; }
+        .media-tab .sp-section.drop-target { border-color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+        .media-tab .sp-sec-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 6px; background: none; }
+        .media-tab .sp-sec-head:hover { background: none; }
+        .media-tab .sp-section:not(.collapsed) > .sp-sec-head { border-bottom: 1px solid var(--line); }
+        .media-tab .sp-sec-toggle {
+            flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; border-radius: 8px;
+            background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer;
+        }
+        .media-tab .sp-sec-toggle:hover { background: var(--surface-hover); }
+        .media-tab .sp-sec-toggle svg { color: var(--text-muted); }
+        .media-tab .sp-sec-count {
+            flex: none; min-width: 20px; padding: 1px 8px; border-radius: 999px; text-align: center;
+            background: var(--btn); color: var(--text-muted); font-size: 11.5px; font-weight: 600;
+        }
+        .media-tab .pl-active-tag { padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: .03em; }
+
+        /* кнопки раздела: «+ Звуки / Треки», переименовать, удалить */
+        .media-tab .sp-sec-btn {
+            height: 28px; min-width: 28px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer;
+        }
+        .media-tab .sp-sec-btn:hover { background: var(--btn-hover, var(--surface-hover)); color: var(--text); border: 0; }
+        .media-tab .sp-sec-head > .sp-sec-btn:nth-child(2) { background: var(--accent-soft); color: var(--accent); padding: 0 10px; }
+        .media-tab .sp-sec-head > .sp-sec-btn:nth-child(2):hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); }
+        .media-tab .sp-sec-btn.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); border: 0; }
+        .media-tab .sp-sec-btn:disabled { opacity: .35; pointer-events: none; }
+
+        .media-tab .sp-sec-body { padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+        .media-tab .sp-sec-empty { padding: 14px 10px; text-align: center; color: var(--text-muted); font-size: 12.5px; background: none; border: 0; }
+
+        /* строка звука / трека */
+        .media-tab .sp-row {
+            position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr) 130px auto auto; align-items: center; gap: 10px;
+            min-height: 46px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; box-shadow: none;
+            transition: background-color var(--t-fast, .12s) var(--ease, ease);
+        }
+        .media-tab .sp-row.pl-row { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+        .media-tab .sp-row:hover { background: var(--surface-hover); }
+        .media-tab .sp-row.playing { background: var(--accent-soft); box-shadow: none; border: 0; }
+        .media-tab .sp-row.playing::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--accent); }
+        .media-tab .sp-row.dragging { opacity: .45; }
+        .media-tab .sp-grip { cursor: grab; color: var(--text-faint); padding: 2px; opacity: .55; transition: opacity var(--t-fast, .12s); }
+        .media-tab .sp-row:hover .sp-grip { opacity: 1; }
+
+        /* круглая кнопка воспроизведения */
+        .media-tab .sp-play {
+            width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+            border: 0; border-radius: 50%; background: var(--btn); color: var(--text); cursor: pointer;
+            transition: background-color var(--t-fast, .12s), color var(--t-fast, .12s), transform .1s;
+        }
+        .media-tab .sp-play svg { width: 12px; height: 12px; display: block; }
+        .media-tab .sp-play:hover { background: var(--accent); color: #fff; border: 0; transform: none; }
+        .media-tab .sp-row.playing .sp-play { background: var(--accent); color: #fff; border: 0; }
+        .media-tab .sp-play:active { transform: scale(.94); }
+
+        /* название */
+        .media-tab .sp-name-wrap { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+        .media-tab .sp-name {
+            width: 100%; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent;
+            color: var(--text); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis;
+        }
+        .media-tab .sp-name:hover { border-color: var(--line); }
+        .media-tab .sp-name:focus { border-color: var(--accent); background: var(--bg-input); outline: none; }
+        .media-tab .sp-name-static { padding: 3px 6px; font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .media-tab .sp-dur { padding-left: 7px; font-size: 11.5px; color: var(--text-muted); }
+
+        /* горячая клавиша */
+        .media-tab .sp-keys { display: inline-flex; align-items: center; gap: 2px; }
+        .media-tab .sp-key {
+            min-width: 78px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
+            background: var(--bg-input); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+        }
+        .media-tab .sp-key:hover { border-color: var(--line); background: var(--btn); }
+        .media-tab .sp-key.empty { border-style: dashed; background: transparent; color: var(--text-muted); font-weight: 500; }
+        .media-tab .sp-key.recording { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+
+        /* иконки-действия */
+        .media-tab .sp-del, .media-tab .sp-key-clear {
+            width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+            border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer;
+        }
+        .media-tab .sp-del svg, .media-tab .sp-key-clear svg { width: 13px; height: 13px; display: block; }
+        .media-tab .sp-key-clear:hover { background: var(--btn); color: var(--text); border: 0; }
+        .media-tab .sp-del:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); border: 0; }
+
+        @media (max-width: 720px) {
+            .media-tab .sp-row { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+            .media-tab .sp-row > input[type="range"] { display: none; }
+            .media-opt-ctl input[type="range"] { width: 120px; }
+        }
+
     </style>
 </head>
 <body>
@@ -5579,36 +5702,42 @@
                 </div>
             </div>
 
-            <div class="settings-tab-panel" data-tab-panel="playlist">
+            <div class="settings-tab-panel media-tab" data-tab-panel="playlist">
                 <div class="settings-section">
                     <div class="settings-section-title">Воспроизведение</div>
-                    <p class="profile-hint">Играет выбранный плейлист: нажмите на любой трек, и его плейлист станет текущим. Треки хранятся только на этом устройстве, до 20 МБ на файл.</p>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="playlist-shuffle-check"> Перемешивать треки только в текущем плейлисте
+                    <p class="sp-hint">Играет выбранный плейлист: нажмите на любой трек, и его плейлист станет текущим. Треки хранятся только на этом устройстве, до 20 МБ на файл.</p>
+                    <label class="sp-opt media-opt">
+                        <span class="media-opt-text"><b>Перемешивать треки</b><small>Только внутри текущего плейлиста</small></span>
+                        <input type="checkbox" id="playlist-shuffle-check">
                     </label>
                 </div>
                 <div class="settings-section">
                     <div class="settings-section-title">Мои треки</div>
-                    <div class="sp-toolbar">
-                        <button type="button" class="btn-primary" id="playlist-folder-new-btn">+ Новый плейлист</button>
+                    <div class="media-toolbar">
+                        <button type="button" class="btn-primary media-btn" id="playlist-folder-new-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Новый плейлист</span></button>
+                        <span class="media-summary" id="playlist-summary"></span>
                     </div>
                     <input type="file" id="playlist-file-input" accept="audio/*" multiple style="display:none;">
                     <div class="playlist-settings-list" id="playlist-settings-list"></div>
                 </div>
             </div>
 
-            <div class="settings-tab-panel" data-tab-panel="soundpad">
+            <div class="settings-tab-panel media-tab" data-tab-panel="soundpad">
                 <div class="settings-section">
                     <div class="settings-section-title">Воспроизведение</div>
                     <p class="sp-hint">Нажмите на звук или его горячую клавишу — его услышат участники канала и вы сами. Если вы заглушили микрофон или наушники, другим звук не передаётся.</p>
-                    <div class="sp-opt"><span>Общая громкость саундпада</span><span style="display:inline-flex;align-items:center;gap:8px;"><input type="range" id="sp-master-slider" min="0" max="100" step="1" value="100"><span id="sp-master-value" style="min-width:38px;text-align:right;">100%</span></span></div>
+                    <div class="sp-opt media-opt">
+                        <span class="media-opt-text"><b>Общая громкость</b><small>Для всех звуков саундпада</small></span>
+                        <span class="media-opt-ctl"><input type="range" id="sp-master-slider" min="0" max="100" step="1" value="100"><span id="sp-master-value" class="media-opt-val">100%</span></span>
+                    </div>
                 </div>
                 <div class="settings-section">
                     <div class="settings-section-title">Мои звуки</div>
-                    <div class="sp-toolbar">
-                        <button type="button" class="btn-primary" id="sp-section-new-btn">+ Новый раздел</button>
+                    <div class="media-toolbar">
+                        <button type="button" class="btn-primary media-btn" id="sp-section-new-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Новый раздел</span></button>
                         <input type="file" id="sp-file-input" accept="audio/*" multiple style="display:none;">
-                        <button type="button" class="btn-secondary" id="sp-stopall-btn">Остановить все</button>
+                        <button type="button" class="btn-secondary media-btn" id="sp-stopall-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Остановить все</span></button>
+                        <span class="media-summary" id="sp-summary"></span>
                     </div>
                     <div class="sp-list" id="sp-list"></div>
                 </div>
