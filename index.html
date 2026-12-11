@@ -4832,16 +4832,14 @@
 
     
         /* ---- Правки: кнопка старта, «+» в настройках, перестановка строк ---- */
+        .playlist-ctrl-btn { border-radius: 10px; }
         .playlist-ctrl-btn.playlist-play-btn {
-            width: 36px; height: 36px;
-            background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent));
-            color: #fff;
-            box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgba(255,255,255,0.28);
-            transition: filter 0.15s ease, box-shadow 0.15s ease;
+            width: 40px; height: 40px; border-radius: 10px;
+            background: var(--accent); color: #fff; box-shadow: none; filter: none;
         }
-        .playlist-ctrl-btn.playlist-play-btn:hover { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)); filter: brightness(1.1); box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,0.3); }
-        .playlist-ctrl-btn.playlist-play-btn:active { filter: brightness(0.95); }
-        .playlist-ctrl-btn.playlist-play-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+        .playlist-ctrl-btn.playlist-play-btn:hover,
+        .playlist-ctrl-btn.playlist-play-btn:active { background: var(--accent); box-shadow: none; filter: brightness(1.12); }
+        .playlist-ctrl-btn.playlist-play-btn svg { width: 18px; height: 18px; }
         .playlist-ctrl-btn.playlist-play-btn .icon-play { margin-left: 2px; }
         .playlist-ctrl-btn.playlist-play-btn.is-playing .icon-pause { margin-left: 0; }
         .sp-sec-btn { min-width: 28px; }
@@ -4995,7 +4993,6 @@
                         <div class="playlist-widget-controls">
                             <button class="playlist-ctrl-btn" id="playlist-prev-btn" type="button" title="Предыдущий трек"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2" height="16"></rect></svg></button>
                             <button class="playlist-ctrl-btn playlist-play-btn" id="playlist-playpause-btn" type="button" title="Пуск/Пауза"><svg class="icon-play" viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg><svg class="icon-pause" viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg></button>
-                            <button class="playlist-ctrl-btn playlist-stop-btn" id="playlist-stop-btn" type="button" title="Стоп"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"></rect></svg></button>
                             <button class="playlist-ctrl-btn" id="playlist-next-btn" type="button" title="Следующий трек"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2" height="16"></rect></svg></button>
                             <button class="playlist-ctrl-btn" id="playlist-volume-btn" type="button" title="Громкость плейлиста (только у вас)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg></button>
                         </div>

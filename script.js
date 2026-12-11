@@ -593,7 +593,6 @@ const playlistTrackNameEl = document.getElementById('playlist-track-name');
 const playlistTrackSubEl = document.getElementById('playlist-track-sub');
 const playlistPrevBtn = document.getElementById('playlist-prev-btn');
 const playlistPlayPauseBtn = document.getElementById('playlist-playpause-btn');
-const playlistStopBtn = document.getElementById('playlist-stop-btn');
 const playlistNextBtn = document.getElementById('playlist-next-btn');
 const playlistFileInput = document.getElementById('playlist-file-input');
 const playlistFolderSelect = document.getElementById('playlist-folder-select');
@@ -3326,7 +3325,6 @@ function updatePlaylistWidget() {
     playlistPrevBtn.disabled = noTracks;
     playlistNextBtn.disabled = noTracks;
     playlistPlayPauseBtn.disabled = noTracks;
-    if (playlistStopBtn) playlistStopBtn.disabled = noTracks || playlistCurrentIndex === -1;
 }
 
 const PL_ICON = {
@@ -3336,7 +3334,6 @@ const PL_ICON = {
     trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>',
     play: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>',
     pause: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.3"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.3"></rect></svg>',
-    stop: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"></rect></svg>',
     x: '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>',
     grip: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg>'
 };
@@ -3401,17 +3398,6 @@ function reorderPlaylistTrack(dragId, targetId, after) {
     playlistTracks.splice(after ? ti + 1 : ti, 0, track);
     playlistCurrentIndex = curId ? playlistTrackIndexInFolder(playlistActiveFolderId, curId) : -1;
     savePlaylistMeta(playlistTracks);
-    refreshPlaylistUi();
-}
-
-// Остановка плейлиста: пауза и возврат в начало трека (трек остаётся выбранным)
-function stopPlaylist() {
-    if (playlistCurrentIndex === -1) return;
-    playlistAudio.pause();
-    try { playlistAudio.currentTime = 0; } catch (e) { /* ignore */ }
-    playlistSeek.value = '0';
-    updateSeekFill(playlistSeek);
-    playlistTimeCurrent.textContent = formatPlaylistTime(0);
     refreshPlaylistUi();
 }
 
@@ -3494,18 +3480,7 @@ function buildPlaylistTrackRow(track, folder, index) {
     remove.innerHTML = PL_ICON.trash;
     remove.addEventListener('click', () => removePlaylistTrack(track.id));
 
-    if (isCurrent) {
-        // Стоп есть только у текущего трека
-        const stop = document.createElement('button');
-        stop.className = 'sp-del pl-row-stop';
-        stop.type = 'button';
-        stop.title = 'Стоп';
-        stop.innerHTML = PL_ICON.stop;
-        stop.addEventListener('click', stopPlaylist);
-        row.append(grip, play, nameWrap, stop, remove);
-    } else {
-        row.append(grip, play, nameWrap, remove);
-    }
+    row.append(grip, play, nameWrap, remove);
     return row;
 }
 
@@ -3754,7 +3729,6 @@ playlistAudio.addEventListener('pause', () => { if (!playlistTrackLoading && lis
 playlistAudio.addEventListener('seeked', () => { if (listenSession && listenSession.role === 'host') sendListenStateToGuest(); });
 
 playlistPlayPauseBtn.addEventListener('click', togglePlaylistPlayPause);
-if (playlistStopBtn) playlistStopBtn.addEventListener('click', stopPlaylist);
 playlistPrevBtn.addEventListener('click', playlistPrevTrack);
 playlistNextBtn.addEventListener('click', playlistNextTrack);
 
