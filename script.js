@@ -593,6 +593,7 @@ const playlistTrackNameEl = document.getElementById('playlist-track-name');
 const playlistTrackSubEl = document.getElementById('playlist-track-sub');
 const playlistPrevBtn = document.getElementById('playlist-prev-btn');
 const playlistPlayPauseBtn = document.getElementById('playlist-playpause-btn');
+const playlistStopBtn = document.getElementById('playlist-stop-btn');
 const playlistNextBtn = document.getElementById('playlist-next-btn');
 const playlistFileInput = document.getElementById('playlist-file-input');
 const playlistFolderSelect = document.getElementById('playlist-folder-select');
@@ -3325,6 +3326,7 @@ function updatePlaylistWidget() {
     playlistPrevBtn.disabled = noTracks;
     playlistNextBtn.disabled = noTracks;
     playlistPlayPauseBtn.disabled = noTracks;
+    if (playlistStopBtn) playlistStopBtn.disabled = noTracks || playlistCurrentIndex === -1;
 }
 
 const PL_ICON = {
@@ -3333,6 +3335,8 @@ const PL_ICON = {
     edit: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>',
     trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>',
     play: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>',
+    pause: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.3"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.3"></rect></svg>',
+    stop: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"></rect></svg>',
     x: '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>',
     grip: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg>'
 };
@@ -3384,14 +3388,43 @@ function movePlaylistTrackToFolder(trackId, folderId) {
     refreshPlaylistUi();
 }
 
+// Перестановка трека внутри плейлиста (и между плейлистами): ставим перед/после целевого трека
+function reorderPlaylistTrack(dragId, targetId, after) {
+    const track = playlistTracks.find(t => t.id === dragId);
+    const target = playlistTracks.find(t => t.id === targetId);
+    if (!track || !target || track === target) return;
+    if (track.folderId !== target.folderId) movePlaylistTrackToFolder(dragId, target.folderId);
+    const curId = (getActivePlaylistTracks()[playlistCurrentIndex] || {}).id;
+    playlistTracks = playlistTracks.filter(t => t !== track);
+    const ti = playlistTracks.indexOf(target);
+    track.folderId = target.folderId;
+    playlistTracks.splice(after ? ti + 1 : ti, 0, track);
+    playlistCurrentIndex = curId ? playlistTrackIndexInFolder(playlistActiveFolderId, curId) : -1;
+    savePlaylistMeta(playlistTracks);
+    refreshPlaylistUi();
+}
+
+// Остановка плейлиста: пауза и возврат в начало трека (трек остаётся выбранным)
+function stopPlaylist() {
+    if (playlistCurrentIndex === -1) return;
+    playlistAudio.pause();
+    try { playlistAudio.currentTime = 0; } catch (e) { /* ignore */ }
+    playlistSeek.value = '0';
+    updateSeekFill(playlistSeek);
+    playlistTimeCurrent.textContent = formatPlaylistTime(0);
+    refreshPlaylistUi();
+}
+
 function buildPlaylistTrackRow(track, folder, index) {
     const isCurrentFolder = folder.id === playlistActiveFolderId;
+    const isCurrent = isCurrentFolder && index === playlistCurrentIndex;
+    const isPlayingNow = isCurrent && !playlistAudio.paused;
     const row = document.createElement('div');
-    row.className = 'sp-row pl-row' + (isCurrentFolder && index === playlistCurrentIndex ? ' playing' : '');
+    row.className = 'sp-row pl-row' + (isCurrent ? ' playing' : '');
 
     const grip = document.createElement('span');
     grip.className = 'sp-grip';
-    grip.title = 'Перетащите в другой плейлист';
+    grip.title = 'Перетащите, чтобы поменять порядок или перенести в другой плейлист';
     grip.draggable = true;
     grip.innerHTML = PL_ICON.grip;
     grip.addEventListener('dragstart', (e) => {
@@ -3403,21 +3436,55 @@ function buildPlaylistTrackRow(track, folder, index) {
         playlistDragTrackId = null;
         row.classList.remove('dragging');
         document.querySelectorAll('.sp-section.drop-target').forEach(el => el.classList.remove('drop-target'));
+        document.querySelectorAll('.sp-row.drop-above, .sp-row.drop-below').forEach(el => el.classList.remove('drop-above', 'drop-below'));
+    });
+    // Бросок на другую строку = поставить трек выше/ниже неё
+    row.addEventListener('dragover', (e) => {
+        if (!playlistDragTrackId || playlistDragTrackId === track.id) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const below = e.clientY > r.top + r.height / 2;
+        row.classList.toggle('drop-below', below);
+        row.classList.toggle('drop-above', !below);
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
+    row.addEventListener('drop', (e) => {
+        if (!playlistDragTrackId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const below = row.classList.contains('drop-below');
+        row.classList.remove('drop-above', 'drop-below');
+        const id = playlistDragTrackId;
+        playlistDragTrackId = null;
+        document.querySelectorAll('.sp-section.drop-target').forEach(el => el.classList.remove('drop-target'));
+        reorderPlaylistTrack(id, track.id, below);
     });
 
+    // Кнопка: играть / пауза (у текущего трека во время игры — значок паузы)
     const play = document.createElement('button');
     play.className = 'sp-play';
     play.type = 'button';
-    play.title = 'Играть';
-    play.innerHTML = PL_ICON.play;
-    play.addEventListener('click', () => playTrackFromFolder(folder.id, track.id));
+    play.title = isPlayingNow ? 'Пауза' : 'Играть';
+    play.innerHTML = isPlayingNow ? PL_ICON.pause : PL_ICON.play;
+    play.addEventListener('click', () => {
+        if (isCurrent) togglePlaylistPlayPause();
+        else playTrackFromFolder(folder.id, track.id);
+    });
 
     const nameWrap = document.createElement('div');
     nameWrap.className = 'sp-name-wrap';
-    const name = document.createElement('div');
-    name.className = 'sp-name-static';
-    name.textContent = stripExt(track.name);
-    name.title = stripExt(track.name);
+    // Название можно менять прямо в списке (как у звуков)
+    const name = document.createElement('input');
+    name.type = 'text'; name.className = 'sp-name'; name.maxLength = 60;
+    name.value = stripExt(track.name);
+    name.title = 'Нажмите, чтобы переименовать';
+    name.addEventListener('change', () => {
+        track.name = name.value.trim() || 'Трек';
+        name.value = track.name;
+        savePlaylistMeta(playlistTracks);
+        updatePlaylistWidget();
+    });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
     nameWrap.appendChild(name);
 
     const remove = document.createElement('button');
@@ -3427,7 +3494,18 @@ function buildPlaylistTrackRow(track, folder, index) {
     remove.innerHTML = PL_ICON.trash;
     remove.addEventListener('click', () => removePlaylistTrack(track.id));
 
-    row.append(grip, play, nameWrap, remove);
+    if (isCurrent) {
+        // Стоп есть только у текущего трека
+        const stop = document.createElement('button');
+        stop.className = 'sp-del pl-row-stop';
+        stop.type = 'button';
+        stop.title = 'Стоп';
+        stop.innerHTML = PL_ICON.stop;
+        stop.addEventListener('click', stopPlaylist);
+        row.append(grip, play, nameWrap, stop, remove);
+    } else {
+        row.append(grip, play, nameWrap, remove);
+    }
     return row;
 }
 
@@ -3463,7 +3541,8 @@ function renderPlaylistSettingsList() {
 
         const addBtn = document.createElement('button');
         addBtn.type = 'button'; addBtn.className = 'sp-sec-btn'; addBtn.title = 'Добавить треки в этот плейлист';
-        addBtn.innerHTML = PL_ICON.plus + '<span>Треки</span>';
+        addBtn.setAttribute('aria-label', 'Добавить треки');
+        addBtn.innerHTML = PL_ICON.plus;
         addBtn.addEventListener('click', () => {
             playlistAddTargetFolderId = folder.id;
             if (folder.collapsed) { folder.collapsed = false; savePlaylistFolders(); }
@@ -3485,7 +3564,7 @@ function renderPlaylistSettingsList() {
         if (!tracks.length) {
             const empty = document.createElement('div');
             empty.className = 'sp-sec-empty';
-            empty.textContent = 'Пусто. Нажмите «Треки», чтобы добавить файлы, или перетащите сюда трек из другого плейлиста.';
+            empty.textContent = 'Пусто. Нажмите «+», чтобы добавить файлы, или перетащите сюда трек из другого плейлиста.';
             body.appendChild(empty);
         }
         tracks.forEach((track, i) => body.appendChild(buildPlaylistTrackRow(track, folder, i)));
@@ -3675,6 +3754,7 @@ playlistAudio.addEventListener('pause', () => { if (!playlistTrackLoading && lis
 playlistAudio.addEventListener('seeked', () => { if (listenSession && listenSession.role === 'host') sendListenStateToGuest(); });
 
 playlistPlayPauseBtn.addEventListener('click', togglePlaylistPlayPause);
+if (playlistStopBtn) playlistStopBtn.addEventListener('click', stopPlaylist);
 playlistPrevBtn.addEventListener('click', playlistPrevTrack);
 playlistNextBtn.addEventListener('click', playlistNextTrack);
 
@@ -12093,7 +12173,7 @@ const spEl = {
     popSettings: document.getElementById('sp-pop-settings')
 };
 const SP_ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>';
-const SP_ICON_STOP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg>';
+const SP_ICON_STOP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.3"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.3"></rect></svg>';
 const SP_ICON_X = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
 const SP_ICON_TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
 
@@ -12115,7 +12195,7 @@ function spBuildRow(s) {
     row.dataset.id = s.id;
 
     const grip = document.createElement('span');
-    grip.className = 'sp-grip'; grip.title = 'Перетащите в другой раздел'; grip.draggable = true;
+    grip.className = 'sp-grip'; grip.title = 'Перетащите, чтобы поменять порядок или перенести в другой раздел'; grip.draggable = true;
     grip.innerHTML = SP_ICON_GRIP;
     grip.addEventListener('dragstart', (e) => {
         spDragId = s.id;
@@ -12126,6 +12206,7 @@ function spBuildRow(s) {
         spDragId = null;
         row.classList.remove('dragging');
         document.querySelectorAll('.sp-section.drop-target').forEach((el) => el.classList.remove('drop-target'));
+        document.querySelectorAll('.sp-row.drop-above, .sp-row.drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
     });
 
     const play = document.createElement('button');
@@ -12181,6 +12262,33 @@ function spBuildRow(s) {
     del.innerHTML = SP_ICON_TRASH;
     del.addEventListener('click', () => spRemove(s.id));
 
+    // Бросок на другую строку = поставить звук выше/ниже неё (в том числе в другом разделе)
+    row.addEventListener('dragover', (e) => {
+        if (!spDragId || spDragId === s.id) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const below = e.clientY > r.top + r.height / 2;
+        row.classList.toggle('drop-below', below);
+        row.classList.toggle('drop-above', !below);
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
+    row.addEventListener('drop', (e) => {
+        if (!spDragId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const below = row.classList.contains('drop-below');
+        row.classList.remove('drop-above', 'drop-below');
+        const snd = spFindSound(spDragId);
+        spDragId = null;
+        document.querySelectorAll('.sp-section.drop-target').forEach((el) => el.classList.remove('drop-target'));
+        if (!snd || snd === s) return;
+        sp.sounds = sp.sounds.filter((x) => x !== snd);
+        const ti = sp.sounds.indexOf(s);
+        snd.groupId = s.groupId;
+        sp.sounds.splice(below ? ti + 1 : ti, 0, snd);
+        spSave(); renderSoundpad();
+    });
+
     row.append(grip, play, nameWrap, vol, keys, del);
     return row;
 }
@@ -12208,7 +12316,8 @@ function renderSoundpad() {
 
             const addBtn = document.createElement('button');
             addBtn.type = 'button'; addBtn.className = 'sp-sec-btn'; addBtn.title = 'Добавить звуки в этот раздел';
-            addBtn.innerHTML = SP_ICON_PLUS + '<span>Звуки</span>';
+            addBtn.setAttribute('aria-label', 'Добавить звуки');
+            addBtn.innerHTML = SP_ICON_PLUS;
             addBtn.addEventListener('click', () => {
                 spAddTarget = g.id;
                 if (g.collapsed) { g.collapsed = false; spSave(); }
@@ -12230,7 +12339,7 @@ function renderSoundpad() {
             if (!sounds.length) {
                 const empty = document.createElement('div');
                 empty.className = 'sp-sec-empty';
-                empty.textContent = 'Пусто. Нажмите «Звуки», чтобы добавить файлы (mp3, wav, ogg, до 10 МБ), или перетащите сюда звук из другого раздела.';
+                empty.textContent = 'Пусто. Нажмите «+», чтобы добавить файлы (mp3, wav, ogg, до 10 МБ), или перетащите сюда звук из другого раздела.';
                 body.appendChild(empty);
             }
             sounds.forEach((s) => body.appendChild(spBuildRow(s)));
