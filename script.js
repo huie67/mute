@@ -6349,12 +6349,16 @@ function buildOffCallRows(users) {
         row.className = 'voice-user-row offcall' + (m.online ? '' : ' offline');
         rememberProfile(m.username, m);
         row.innerHTML = `
-            <div class="user-avatar-wrap">
+            <div class="user-avatar-wrap" data-user="${escapeHtml(m.username)}">
                 <img src="${m.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(m.username)}`}" class="user-avatar" alt="">
                 <span class="presence-dot${m.online ? ' online' : ''}" title="${m.online ? 'В сети' : 'Не в сети'}"></span>
             </div>
-            <span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>
-            <span class="offcall-sub">${(() => { const a = m.online ? getProfileData(m.username).activity : null; return a ? '' + escapeHtml(a.name) : (m.online ? 'в сети' : 'не в сети'); })()}</span>
+            ${(() => {
+                const a = m.online ? getProfileData(m.username).activity : null;
+                const nm = `<span class="voice-user-name" title="@${escapeHtml(m.username)}" style="color:${getUserColor(m.username)}">${escapeHtml(shownName(m.username))}</span>`;
+                if (a) return `<div class="voice-user-main">${nm}<span class="voice-user-activity" title="Играет в ${escapeHtml(a.name)}">${escapeHtml(a.name)}</span></div>`;
+                return nm + `<span class="offcall-sub">${m.online ? 'в сети' : 'не в сети'}</span>`;
+            })()}
         `;
         row.classList.add('clickable');
         row.title = 'Открыть профиль';
@@ -6397,6 +6401,7 @@ function buildVoiceUserRow(id, user, interactive = true) {
     const avWrap = row.querySelector('.user-avatar-wrap');
     if (avWrap && user.username) {
         avWrap.classList.add('profile-link');
+        avWrap.dataset.user = user.username;
         avWrap.title = 'Открыть профиль';
         avWrap.addEventListener('click', (e) => { e.stopPropagation(); openProfileCard(user.username, user.avatar || ''); });
     }
@@ -8899,7 +8904,7 @@ const HOVER_NONE = window.matchMedia ? window.matchMedia('(hover: none)') : { ma
 
 // --- Карточка профиля по наведению на ник / аватарку / @упоминание (через ~0,5 с) ---
 (function setupProfileHover() {
-    const SEL = '.msg-sender[data-user], .msg-avatar[data-user], .mention[data-user]';
+    const SEL = '.msg-sender[data-user], .msg-avatar[data-user], .mention[data-user], .user-avatar-wrap[data-user]';
     const OPEN_DELAY = 500, CLOSE_DELAY = 250;
     let openTimer = null, closeTimer = null, hoverAnchor = null;
     const clearOpen = () => { clearTimeout(openTimer); openTimer = null; };
@@ -8910,12 +8915,14 @@ const HOVER_NONE = window.matchMedia ? window.matchMedia('(hover: none)') : { ma
         closeTimer = setTimeout(() => { if (isPopover() && !profileCardEl._pinned) closeProfileCard(); }, CLOSE_DELAY);
     };
     function avatarFor(el) {
-        const imgEl = el.matches('.msg-avatar') ? el.querySelector('img')
+        const imgEl = el.matches('.msg-avatar, .user-avatar-wrap') ? el.querySelector('img')
             : (el.matches('.msg-sender') ? el.closest('.chat-message')?.querySelector('.msg-avatar img') : null);
         return imgEl ? imgEl.src : '';
     }
-    messagesDiv.addEventListener('mouseover', (e) => {
+    // Слушаем весь документ: аватарки есть и в чате, и в списках участников
+    document.addEventListener('mouseover', (e) => {
         if (HOVER_NONE.matches) return;
+        if (profileCardEl && profileCardEl.contains(e.target)) return;
         const el = e.target.closest(SEL);
         if (!el || !el.dataset.user) return;
         if (e.relatedTarget && el.contains(e.relatedTarget)) return;
@@ -8929,8 +8936,8 @@ const HOVER_NONE = window.matchMedia ? window.matchMedia('(hover: none)') : { ma
             openProfileCard(el.dataset.user, avatarFor(el), { anchor: el });
         }, OPEN_DELAY);
     });
-    messagesDiv.addEventListener('mouseout', (e) => {
-        const el = e.target.closest(SEL);
+    document.addEventListener('mouseout', (e) => {
+        const el = e.target.closest && e.target.closest(SEL);
         if (!el) return;
         if (e.relatedTarget && el.contains(e.relatedTarget)) return;
         if (hoverAnchor === el) hoverAnchor = null;
@@ -10852,10 +10859,36 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
         syncSwatches();
         modal.style.display = 'flex';
     }
-    function closeEditor() { closeTextBox(false); modal.style.display = 'none'; }
+    function closeEditor() {
+        closeTextBox(false);
+        modal.style.display = 'none';
+        modal.querySelector('.be-confirm')?.remove();
+    }
+    // Есть ли несохранённый рисунок: что-то нарисовано (история длиннее исходного снимка) или набирается текст
+    function editorDirty() { return undoStack.length > 1 || !!textBox; }
+    function requestClose() {
+        if (modal.querySelector('.be-confirm')) return;
+        if (!editorDirty()) { closeEditor(); return; }
+        const card = modal.querySelector('.banner-editor-card');
+        const box = document.createElement('div');
+        box.className = 'be-confirm';
+        box.innerHTML = '<div class="be-confirm-box" role="alertdialog" aria-label="Выйти без сохранения">'
+            + '<b>Выйти без сохранения?</b><span>Нарисованный баннер не будет сохранён.</span>'
+            + '<div class="be-actions"><button type="button" class="btn-secondary" data-act="stay">Остаться</button>'
+            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Выйти без сохранения</button></div></div>';
+        box.addEventListener('mousedown', (e) => e.stopPropagation());
+        box.addEventListener('click', (e) => {
+            const act = e.target.closest('[data-act]')?.dataset.act;
+            if (act === 'leave') closeEditor();
+            else if (act === 'stay') box.remove();
+        });
+        box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); box.remove(); } });
+        (card || modal).appendChild(box);
+        box.querySelector('[data-act="stay"]').focus();
+    }
 
     document.getElementById('banner-draw-btn')?.addEventListener('click', openEditor);
-    document.getElementById('be-cancel').addEventListener('click', closeEditor);
+    document.getElementById('be-cancel').addEventListener('click', requestClose);
     document.getElementById('be-apply').addEventListener('click', () => {
         closeTextBox(true);
         // Итог = фон + рисунок, склеенные в одну картинку
@@ -10888,10 +10921,10 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
         const k = e.key.toLowerCase();
         if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
         else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
-        else if (k === 'escape') { closeEditor(); }
+        else if (k === 'escape') { requestClose(); }
     });
     modal.tabIndex = -1;
-    modal.addEventListener('mousedown', (e) => { if (e.target === modal) closeEditor(); });
+    modal.addEventListener('mousedown', (e) => { if (e.target === modal) requestClose(); });
     // горячие клавиши ловим, когда редактор открыт
     document.addEventListener('keydown', (e) => {
         if (modal.style.display === 'flex' && !modal.contains(document.activeElement)) modal.focus();
@@ -13050,9 +13083,9 @@ async function syncMyGifsFromServer() {
         try { return f && f.contentDocument && f.contentDocument.body ? f : null; } catch (e) { return null; }
     };
     const AMOUNT_KEY = 'mute_snow_amount';
-    let enabled = false, amount = 130;
+    let enabled = true, amount = 130;
     try {
-        enabled = localStorage.getItem(SNOW_KEY) === '1';
+        enabled = localStorage.getItem(SNOW_KEY) !== '0';
         const am = parseInt(localStorage.getItem(AMOUNT_KEY), 10);
         if (am >= 10 && am <= 400) amount = am;
     } catch (e) { /* ignore */ }
