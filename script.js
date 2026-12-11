@@ -10964,7 +10964,7 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
         box.innerHTML = '<div class="be-confirm-box" role="alertdialog" aria-label="Выйти без сохранения">'
             + '<b>Выйти без сохранения?</b><span>Нарисованный баннер не будет сохранён.</span>'
             + '<div class="be-actions"><button type="button" class="btn-secondary" data-act="stay">Остаться</button>'
-            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Просто выйти</button></div></div>';
+            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Выйти</button></div></div>';
         box.addEventListener('mousedown', (e) => e.stopPropagation());
         box.addEventListener('click', (e) => {
             const act = e.target.closest('[data-act]')?.dataset.act;

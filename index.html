@@ -4682,6 +4682,26 @@
         .ui-confirm-card .be-actions button:active, .be-confirm-box .be-actions button:active {
             box-shadow: none !important; outline: none !important; text-shadow: none !important;
         }
+    
+
+        /* Все окна: кнопки без свечения и теней (как в окне подтверждения) */
+        .modal-overlay .modal-card button, .modal-overlay .modal-card button:hover,
+        .modal-overlay .modal-card button:focus, .modal-overlay .modal-card button:focus-visible,
+        .modal-overlay .modal-card button:active,
+        .be-actions .btn-primary:hover:not(:disabled), .be-actions .btn-secondary:hover:not(:disabled) {
+            box-shadow: none !important; text-shadow: none !important;
+        }
+        .modal-overlay .modal-card button:focus:not(:focus-visible) { outline: none; }
+
+        /* Ползунки и таймлайны: пока не наведён курсор — только тонкая линия, «пимпочка» появляется при наведении/перетаскивании */
+        input[type="range"]::-webkit-slider-thumb { opacity: 0; transition: opacity .14s var(--ease), transform .12s var(--ease); }
+        input[type="range"]:hover::-webkit-slider-thumb,
+        input[type="range"]:focus-visible::-webkit-slider-thumb,
+        input[type="range"]:active::-webkit-slider-thumb { opacity: 1; }
+        input[type="range"]::-moz-range-thumb { opacity: 0; transition: opacity .14s var(--ease); }
+        input[type="range"]:hover::-moz-range-thumb,
+        input[type="range"]:focus-visible::-moz-range-thumb,
+        input[type="range"]:active::-moz-range-thumb { opacity: 1; }
     </style>
 </head>
 <body>
