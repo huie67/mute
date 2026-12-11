@@ -107,12 +107,12 @@ createServerAvatarFile?.addEventListener('change', () => {
     const file = createServerAvatarFile.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-        alert('Можно загружать только изображения');
+        uiAlert('Можно загружать только изображения');
         createServerAvatarFile.value = '';
         return;
     }
     if (file.size > 8 * 1024 * 1024) {
-        alert('Файл слишком большой (максимум 8 МБ)');
+        uiAlert('Файл слишком большой (максимум 8 МБ)');
         createServerAvatarFile.value = '';
         return;
     }
@@ -306,13 +306,13 @@ function renderServerMembers(members) {
             }
             // Модератор не может выгнать другого модератора — только владелец.
             if (iAmOwner || !m.isAdmin) {
-                actions.appendChild(srvBtn('Выгнать', 'danger', () => {
-                    if (!confirm(`Исключить «${m.username}» с сервера?`)) return;
+                actions.appendChild(srvBtn('Выгнать', 'danger', async () => {
+                    if (!(await uiConfirm({ title: 'Выгнать участника?', text: `«${m.username}» будет исключён с сервера. Он сможет зайти снова по коду или ссылке.`, confirmText: 'Выгнать', danger: true }))) return;
                     socket.emit('kick server member', { code: currentServerInfo.code, username: m.username });
                 }));
                 // «В ЧС»: выгнать и закрыть возможность вернуться на сервер.
-                actions.appendChild(srvBtn('В ЧС', 'danger', () => {
-                    if (!confirm(`Добавить «${m.username}» в чёрный список? Он будет исключён и не сможет зайти на сервер, пока вы не уберёте его из списка.`)) return;
+                actions.appendChild(srvBtn('В ЧС', 'danger', async () => {
+                    if (!(await uiConfirm({ title: 'Добавить в чёрный список?', text: `«${m.username}» будет исключён и не сможет зайти на сервер, пока вы не уберёте его из списка.`, confirmText: 'В чёрный список', danger: true }))) return;
                     socket.emit('ban server member', { code: currentServerInfo.code, username: m.username });
                 }, 'Добавить в чёрный список: выгнать и не пускать обратно'));
             }
@@ -556,7 +556,7 @@ socket.on('kicked from server', ({ code, name } = {}) => {
         screenBtn.title = 'Сначала подключитесь к голосовому каналу';
     }
 
-    alert(`Вас исключили с сервера «${name || code}».`);
+    uiAlert(`Вас исключили с сервера «${name || code}».`);
 });
 
 serverInfoAvatarUrl?.addEventListener('input', () => {
@@ -569,12 +569,12 @@ serverInfoAvatarFile?.addEventListener('change', () => {
     const file = serverInfoAvatarFile.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-        alert('Можно загружать только изображения');
+        uiAlert('Можно загружать только изображения');
         serverInfoAvatarFile.value = '';
         return;
     }
     if (file.size > 8 * 1024 * 1024) {
-        alert('Файл слишком большой (максимум 8 МБ)');
+        uiAlert('Файл слишком большой (максимум 8 МБ)');
         serverInfoAvatarFile.value = '';
         return;
     }
@@ -1334,7 +1334,7 @@ document.addEventListener('DOMContentLoaded', () => {
         upd.disabled = false;
     });
     if (rst) rst.addEventListener('click', async () => {
-        if (!confirm('Проводник перезапустится: на пару секунд пропадут панель задач и рабочий стол. Окна программ не закроются. Продолжить?')) return;
+        if (!(await uiConfirm({ title: 'Перезапустить Проводник?', text: 'На пару секунд пропадут панель задач и рабочий стол. Окна программ не закроются.', confirmText: 'Перезапустить' }))) return;
         try { await window.__TAURI__.core.invoke('restart_explorer'); } catch (e) { showToast('Не удалось перезапустить Проводник: ' + e, 6000); }
     });
 });
@@ -1689,7 +1689,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!obj || obj.app !== 'mute' || typeof obj.data !== 'object' || !obj.data) throw new Error('это не файл настроек Mute');
                 const entries = Object.entries(obj.data).filter(([k, v]) => isExportableSettingKey(k) && typeof v === 'string');
                 if (!entries.length) throw new Error('в файле нет настроек');
-                if (!confirm('Загрузить настройки (' + entries.length + ')? Текущие будут заменены, страница перезагрузится.')) return;
+                if (!(await uiConfirm({ title: 'Загрузить настройки?', text: 'Настроек в файле: ' + entries.length + '. Текущие будут заменены, страница перезагрузится.', confirmText: 'Загрузить' }))) return;
                 entries.forEach(([k, v]) => localStorage.setItem(k, v));
                 showToast('Настройки загружены, перезагружаю…', 2500);
                 setTimeout(() => location.reload(), 1200);
@@ -2942,7 +2942,7 @@ function setupCustomSoundControls(key, els) {
             // на сам аудиофайл, чтобы не забить хранилище одним звуком уведомления.
             const MAX_SIZE = 2 * 1024 * 1024;
             if (file.size > MAX_SIZE) {
-                alert('Файл слишком большой (максимум 2 МБ). Выберите более короткий звук.');
+                uiAlert('Файл слишком большой (максимум 2 МБ). Выберите более короткий звук.');
                 els.fileInput.value = '';
                 return;
             }
@@ -2951,14 +2951,14 @@ function setupCustomSoundControls(key, els) {
                 const dataUrl = reader.result;
                 const ok = saveNotifySettings({ [cfg.customKey]: dataUrl, [cfg.nameKey]: file.name });
                 if (!ok) {
-                    alert('Не удалось сохранить звук — возможно, он слишком большой для локального хранилища браузера.');
+                    uiAlert('Не удалось сохранить звук — возможно, он слишком большой для локального хранилища браузера.');
                     return;
                 }
                 delete notifyAudioCache[key]; // пересоздаём Audio с новым src при следующем проигрывании
                 refreshLabel();
                 playNotifySound(key, getSoundVolume(key));
             };
-            reader.onerror = () => alert('Не удалось прочитать файл.');
+            reader.onerror = () => uiAlert('Не удалось прочитать файл.');
             reader.readAsDataURL(file);
             els.fileInput.value = '';
         });
@@ -3511,7 +3511,7 @@ function renamePlaylistFolder(folderId) {
     const clean = String(prompt('Новое название плейлиста:', folder.name) || '').trim().slice(0, 40);
     if (!clean || clean === folder.name) return;
     if (playlistFolders.some(f => f.id !== folderId && f.name.toLowerCase() === clean.toLowerCase())) {
-        alert('Плейлист с таким названием уже существует.');
+        uiAlert('Плейлист с таким названием уже существует.');
         return;
     }
     folder.name = clean;
@@ -3537,7 +3537,7 @@ function createPlaylistFolder() {
     const clean = String(name || '').trim().slice(0, 40);
     if (!clean) return;
     if (playlistFolders.some(f => f.name.toLowerCase() === clean.toLowerCase())) {
-        alert('Плейлист с таким названием уже существует.');
+        uiAlert('Плейлист с таким названием уже существует.');
         return;
     }
     // Новый плейлист просто появляется в списке; текущая музыка не прерывается
@@ -3546,13 +3546,14 @@ function createPlaylistFolder() {
     refreshPlaylistUi();
 }
 
-function deletePlaylistFolder(folderId) {
+async function deletePlaylistFolder(folderId) {
     if (playlistFolders.length <= 1) {
-        alert('Нельзя удалить последний плейлист.');
+        uiAlert('Нельзя удалить последний плейлист.');
         return;
     }
     const folder = playlistFolders.find(f => f.id === folderId);
-    if (!folder || !confirm(`Удалить плейлист «${folder.name}» вместе со всеми его треками?`)) return;
+    if (!folder) return;
+    if (!(await uiConfirm({ title: 'Удалить плейлист?', text: `Плейлист «${folder.name}» будет удалён вместе со всеми его треками.`, confirmText: 'Удалить', danger: true }))) return;
     const wasActive = folder.id === playlistActiveFolderId;
     const ids = new Set(playlistTracks.filter(t => t.folderId === folder.id).map(t => t.id));
     playlistTracks = playlistTracks.filter(t => t.folderId !== folder.id);
@@ -3599,7 +3600,7 @@ async function playPlaylistTrack(index) {
     try {
         const blob = await playlistDbGet(track.id);
         if (!blob) {
-            alert('Не удалось загрузить этот трек — возможно, он был удалён в другом окне.');
+            uiAlert('Не удалось загрузить этот трек — возможно, он был удалён в другом окне.');
             return;
         }
         if (playlistCurrentObjectUrl) URL.revokeObjectURL(playlistCurrentObjectUrl);
@@ -3748,7 +3749,7 @@ async function addPlaylistTracks(files, targetFolderId) {
     const folderId = (targetFolderId && playlistFolders.some(f => f.id === targetFolderId)) ? targetFolderId : playlistActiveFolderId;
     for (const file of Array.from(files || [])) {
         if (file.size > PLAYLIST_MAX_TRACK_SIZE) {
-            alert(`Файл «${file.name}» слишком большой (максимум 20 МБ).`);
+            uiAlert(`Файл «${file.name}» слишком большой (максимум 20 МБ).`);
             continue;
         }
         const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -3763,7 +3764,7 @@ async function addPlaylistTracks(files, targetFolderId) {
             savePlaylistMeta(playlistTracks);
         } catch (e) {
             console.warn('[Плейлист] Не удалось сохранить трек:', e);
-            alert(`Не удалось сохранить трек «${file.name}».`);
+            uiAlert(`Не удалось сохранить трек «${file.name}».`);
         }
     }
     refreshPlaylistUi();
@@ -4411,7 +4412,7 @@ socket.on('username protected', ({ requested, assignedUsername }) => {
         localWrapName.style.color = getUserColor(assignedUsername);
     }
 
-    alert(`Ник «${requested}» уже занят (аккаунтом или другим участником, который сейчас онлайн). Вам временно присвоен ник «${assignedUsername}». Если это ваш аккаунт — войдите через вкладку «Вход».`);
+    uiAlert(`Ник «${requested}» уже занят (аккаунтом или другим участником, который сейчас онлайн). Вам временно присвоен ник «${assignedUsername}». Если это ваш аккаунт — войдите через вкладку «Вход».`);
 });
 
 // ---------- Восстановление после разрыва соединения ----------
@@ -4744,7 +4745,7 @@ async function initMediaStream(deviceId = null, silent = false) {
         }
     } catch (e) {
         console.error('[Ошибка] Доступ к микрофону:', e);
-        if (!silent) alert('Не удалось получить доступ к микрофону. Проверьте разрешения.');
+        if (!silent) uiAlert('Не удалось получить доступ к микрофону. Проверьте разрешения.');
     }
 }
 
@@ -5551,10 +5552,10 @@ serverInfoRemovePasswordBtn?.addEventListener('click', () => {
     serverInfoRemovePasswordBtn.style.display = 'none';
 });
 
-document.getElementById('server-info-delete')?.addEventListener('click', () => {
+document.getElementById('server-info-delete')?.addEventListener('click', async () => {
     if (!currentServerInfo) return;
-    const sure = confirm(`Удалить сервер «${currentServerInfo.name || currentServerInfo.code}» навсегда? Это действие необратимо, все участники потеряют к нему доступ.`);
-    if (!sure) return;
+    const sure = await uiConfirm({ title: 'Удалить сервер?', text: `Сервер «${currentServerInfo.name || currentServerInfo.code}» будет удалён навсегда. Это действие необратимо, все участники потеряют к нему доступ.`, confirmText: 'Удалить навсегда', danger: true });
+    if (!sure || !currentServerInfo) return;
     socket.emit('delete custom room', { code: currentServerInfo.code });
 });
 
@@ -6626,7 +6627,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
         if (listenSession && listenSession.peerId === peerId) {
             endListenSession(false);
         } else if (!playlistTracks.length) {
-            alert('Сначала добавьте хотя бы один трек в свой плейлист (Настройки → Плейлист).');
+            uiAlert('Сначала добавьте хотя бы один трек в свой плейлист (Настройки → Плейлист).');
         } else {
             sendListenInvite(peerId, username);
         }
@@ -6790,7 +6791,7 @@ let activeVideoStream = null;
 
 screenBtn.addEventListener('click', () => {
     if (!currentUser.room) {
-        alert('Сначала подключитесь к голосовому каналу');
+        uiAlert('Сначала подключитесь к голосовому каналу');
         return;
     }
     if (!activeVideoStream) {
@@ -7143,7 +7144,7 @@ async function openDesktopSourcePicker(opts) {
         sources = await invoke('list_capture_sources');
     } catch (e) {
         console.error('list_capture_sources', e);
-        alert('Не удалось получить список окон: ' + e);
+        uiAlert('Не удалось получить список окон: ' + e);
         return;
     }
 
@@ -7257,7 +7258,7 @@ function startDesktopCapture(match, opts) {
         const fail = (msg) => {
             cleanup();
             console.error('[capture]', msg);
-            if (!/NotAllowed|AbortError/.test(String(msg))) alert('Не удалось начать демонстрацию: ' + msg);
+            if (!/NotAllowed|AbortError/.test(String(msg))) uiAlert('Не удалось начать демонстрацию: ' + msg);
             resolve(false);
         };
 
@@ -7611,7 +7612,7 @@ window.toggleFullscreen = function(btn) {
     if (!document.fullscreenElement) {
         wrapper.requestFullscreen().then(() => {
             refreshDemoAudioGains();
-        }).catch(err => alert(err.message));
+        }).catch(err => uiAlert(err.message));
     } else {
         document.exitFullscreen().then(() => {
             refreshDemoAudioGains();
@@ -9813,7 +9814,7 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
 // не хватило бы — после перезахода/другого устройства id меняется), поэтому здесь
 // достаточно отправить id и дождаться подтверждающего события 'delete message'.
 // Универсальное подтверждение вместо нативного confirm(): resolve(true) — подтвердили, false — отмена/Esc/клик мимо.
-function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false } = {}) {
+function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false, hideCancel = false } = {}) {
     return new Promise((resolve) => {
         const prevFocus = document.activeElement;
         const overlay = document.createElement('div');
@@ -9825,7 +9826,7 @@ function uiConfirm({ title = 'Подтвердите действие', text = '
                 ${text ? `<p class="ui-confirm-text">${escapeHtml(text)}</p>` : ''}
                 ${preview ? `<blockquote class="ui-confirm-preview">${escapeHtml(preview)}</blockquote>` : ''}
                 <div class="be-actions">
-                    <button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>
+                    ${hideCancel ? '' : `<button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>`}
                     <button type="button" class="btn-primary${danger ? ' btn-danger' : ''}" data-act="ok">${escapeHtml(confirmText)}</button>
                 </div>
             </div>`;
@@ -9848,6 +9849,11 @@ function uiConfirm({ title = 'Подтвердите действие', text = '
         document.body.appendChild(overlay);
         overlay.querySelector('[data-act="ok"]').focus();
     });
+}
+
+// Замена нативного uiAlert(): своё окно с одной кнопкой
+function uiAlert(text, title = 'Внимание') {
+    return uiConfirm({ title, text: String(text == null ? '' : text), confirmText: 'Понятно', hideCancel: true });
 }
 
 window.deleteMyMessage = async function(id) {
@@ -10526,12 +10532,12 @@ profileAvatarFileInput.addEventListener('change', () => {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-        alert('Можно загружать только изображения');
+        uiAlert('Можно загружать только изображения');
         profileAvatarFileInput.value = '';
         return;
     }
     if (file.size > 8 * 1024 * 1024) {
-        alert('Файл слишком большой (максимум 8 МБ)');
+        uiAlert('Файл слишком большой (максимум 8 МБ)');
         profileAvatarFileInput.value = '';
         return;
     }
@@ -10545,7 +10551,7 @@ profileAvatarFileInput.addEventListener('change', () => {
 saveProfileBtn.addEventListener('click', async () => {
     const newUsername = profileUsernameInput.value.trim();
     if (!newUsername) {
-        alert('Введите никнейм');
+        uiAlert('Введите никнейм');
         return;
     }
 
@@ -10630,7 +10636,7 @@ saveProfileBtn.addEventListener('click', async () => {
         settingsModal.style.display = 'none';
     } catch (err) {
         console.error('[Ошибка] Сохранение профиля:', err);
-        alert(err.message || 'Не удалось сохранить профиль');
+        uiAlert(err.message || 'Не удалось сохранить профиль');
     } finally {
         saveProfileBtn.disabled = false;
         saveProfileBtn.innerText = 'Сохранить профиль';
@@ -10958,7 +10964,7 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
         box.innerHTML = '<div class="be-confirm-box" role="alertdialog" aria-label="Выйти без сохранения">'
             + '<b>Выйти без сохранения?</b><span>Нарисованный баннер не будет сохранён.</span>'
             + '<div class="be-actions"><button type="button" class="btn-secondary" data-act="stay">Остаться</button>'
-            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Выйти без сохранения</button></div></div>';
+            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Просто выйти</button></div></div>';
         box.addEventListener('mousedown', (e) => e.stopPropagation());
         box.addEventListener('click', (e) => {
             const act = e.target.closest('[data-act]')?.dataset.act;
@@ -12054,7 +12060,8 @@ async function spAddFiles(files) {
 }
 async function spRemove(id) {
     const snd = spFindSound(id);
-    if (!snd || !confirm(`Удалить звук «${snd.name}»?`)) return;
+    if (!snd) return;
+    if (!(await uiConfirm({ title: 'Удалить звук?', text: `Звук «${snd.name}» будет удалён.`, confirmText: 'Удалить', danger: true }))) return;
     if (spPlaying.has(id)) spPlaying.get(id).stop();
     sp.sounds = sp.sounds.filter((s) => s.id !== id);
     spBuffers.delete(id);
@@ -12248,7 +12255,7 @@ function renderSoundpad() {
 function spCreateSection() {
     const clean = String(prompt('Название нового раздела:') || '').trim().slice(0, 30);
     if (!clean) return;
-    if (sp.groups.some((g) => g.name.toLowerCase() === clean.toLowerCase())) { alert('Раздел с таким названием уже существует.'); return; }
+    if (sp.groups.some((g) => g.name.toLowerCase() === clean.toLowerCase())) { uiAlert('Раздел с таким названием уже существует.'); return; }
     const g = { id: 'grp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: clean, collapsed: false };
     sp.groups.push(g);
     spSave();
@@ -12261,20 +12268,20 @@ function spRenameSection(id) {
     if (!g) return;
     const clean = String(prompt('Новое название раздела:', g.name) || '').trim().slice(0, 30);
     if (!clean || clean === g.name) return;
-    if (sp.groups.some((x) => x.id !== id && x.name.toLowerCase() === clean.toLowerCase())) { alert('Раздел с таким названием уже существует.'); return; }
+    if (sp.groups.some((x) => x.id !== id && x.name.toLowerCase() === clean.toLowerCase())) { uiAlert('Раздел с таким названием уже существует.'); return; }
     g.name = clean;
     spSave();
     renderSoundpad();
 }
 async function spDeleteSection(id) {
-    if (sp.groups.length <= 1) { alert('Нельзя удалить последний раздел.'); return; }
+    if (sp.groups.length <= 1) { uiAlert('Нельзя удалить последний раздел.'); return; }
     const g = sp.groups.find((x) => x.id === id);
     if (!g) return;
     const doomed = sp.sounds.filter((s) => s.groupId === g.id);
     const msg = doomed.length
         ? `Удалить раздел «${g.name}» вместе со всеми звуками в нём (${doomed.length})?`
         : `Удалить пустой раздел «${g.name}»?`;
-    if (!confirm(msg)) return;
+    if (!(await uiConfirm({ title: 'Удалить раздел?', text: msg, confirmText: 'Удалить', danger: true }))) return;
     for (const s of doomed) {
         if (spPlaying.has(s.id)) spPlaying.get(s.id).stop();
         spBuffers.delete(s.id);

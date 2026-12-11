@@ -4672,6 +4672,16 @@
         .chat-message.own-message > .msg-part > .chat-image-wrap { display: block; }
         .chat-message.own-message > .msg-part::before { left: 0; right: auto; }
         .chat-message.own-message.fade-in, .chat-message.own-message > .msg-part.fade-in { transform-origin: left bottom; }
+    
+
+        /* Окна подтверждения: без свечения и фокус-кольца под кнопками */
+        .ui-confirm-card .be-actions button, .be-confirm-box .be-actions button,
+        .ui-confirm-card .be-actions button:hover, .be-confirm-box .be-actions button:hover,
+        .ui-confirm-card .be-actions button:focus, .be-confirm-box .be-actions button:focus,
+        .ui-confirm-card .be-actions button:focus-visible, .be-confirm-box .be-actions button:focus-visible,
+        .ui-confirm-card .be-actions button:active, .be-confirm-box .be-actions button:active {
+            box-shadow: none !important; outline: none !important; text-shadow: none !important;
+        }
     </style>
 </head>
 <body>
