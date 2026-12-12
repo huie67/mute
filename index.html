@@ -177,7 +177,7 @@
             transition: background 0.2s, transform 0.1s;
         }
         .btn-primary:hover { background: var(--accent-hover); }
-        .btn-primary:active { transform: scale(0.98); }
+        .btn-primary:active {  }
         .btn-primary:disabled {
             background: var(--border);
             color: var(--text-faint);
@@ -218,7 +218,7 @@
             transition: background 0.2s, transform 0.1s;
         }
         .btn-secondary:hover { background: var(--bg-elevated-hover); }
-        .btn-secondary:active { transform: scale(0.98); }
+        .btn-secondary:active {  }
 
         .auth-tabs {
             display: flex;
@@ -1996,7 +1996,7 @@
             padding: 0;
             transition: transform 0.15s ease, border-color 0.15s ease;
         }
-        .theme-preset-btn:hover { transform: scale(1.12); }
+        .theme-preset-btn:hover {  }
         .theme-preset-btn.active { border-color: var(--text); }
         .theme-actions-row {
             display: flex;
@@ -2921,7 +2921,7 @@
             box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent);
             transition: transform 0.12s ease;
         }
-        .sp-play:hover { transform: scale(1.07); }
+        .sp-play:hover {  }
         .sp-name:hover { border-color: var(--border-soft); }
         .sp-key {
             border: 1px solid var(--border); border-radius: 7px; font-weight: 600; font-size: 11.5px;
@@ -2957,8 +2957,8 @@
             background: color-mix(in srgb, var(--bg-elevated) 80%, transparent);
             transition: background 0.12s ease, transform 0.08s ease;
         }
-        .sp-pad:hover { transform: translateY(-1px); }
-        .sp-pad:active { transform: scale(0.97); }
+        .sp-pad:hover {  }
+        .sp-pad:active {  }
         .sp-pad.playing { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
         .sp-pad small {
             align-self: flex-start; margin-top: auto; padding: 0 6px; border-radius: 5px; opacity: 1;
@@ -3100,7 +3100,7 @@
                 color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
         }
         .btn-primary:active, .btn-secondary:active, .btn-inline:active, .btn-file-label:active,
-        .icon-btn:active, .btn-danger-ghost:active, .btn-secondary-ghost:active { transform: scale(0.97); }
+        .icon-btn:active, .btn-danger-ghost:active, .btn-secondary-ghost:active {  }
 
         /* Вторичные кнопки получают рамку, как у кнопок саундпада. Рамка рисуется через outline
            с отрицательным отступом, поэтому размер и отступы кнопок (в т.ч. .btn-sm) не меняются. */
@@ -3191,7 +3191,7 @@
         .btn-file-label:hover { background: var(--surface-hover); border-color: var(--line-strong); }
         .action-btn, .icon-btn { background: var(--surface); border-radius: var(--radius-sm); }
         .action-btn:not(.active):hover, .icon-btn:not(.active):hover { background: var(--surface-hover); }
-        .action-btn:active, .icon-btn:active { transform: scale(0.96); }
+        .action-btn:active, .icon-btn:active {  }
         .icon-btn:disabled:active { transform: none; }
 
         /* Поля ввода */
@@ -3237,7 +3237,7 @@
         .sidebar-item { border-radius: var(--radius-sm); }
         .sidebar-item:hover { background: var(--surface); color: var(--text); }
         .sidebar-section h3 { color: var(--text-muted); font-weight: 700; letter-spacing: 0.08em; }
-        .server-icon:hover { transform: translateY(-1px); }
+        .server-icon:hover {  }
         .server-icon.active { box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent); }
         .servers-rail { gap: 10px; }
 
@@ -3329,7 +3329,7 @@
         .msg-reply-quote:hover { background: var(--surface-hover); }
         .reaction-chip { border: 1px solid transparent; background: var(--btn); height: 24px; border-radius: 12px; transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
         .reaction-chip:hover { background: var(--btn-hover); }
-        .reaction-chip:active { transform: scale(0.95); }
+        .reaction-chip:active {  }
         .reaction-chip.mine { border-color: var(--accent); background: var(--accent-soft); }
         .chat-file { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
         .chat-file:hover { background: var(--surface-hover); border-color: var(--accent); }
@@ -4215,8 +4215,8 @@
 
         /* Подсказки @ в поле ввода */
         .mention-item { transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-        .mention-item:hover { transform: translateX(3px); }
-        .mention-item:active { transform: scale(0.97); }
+        .mention-item:hover {  }
+        .mention-item:active {  }
         .mention-avatar { transition: transform var(--t-fast) var(--ease); }
         .mention-item:hover .mention-avatar { transform: scale(1.12); }
 
@@ -4226,27 +4226,27 @@
                         transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
         }
         .bottom-actions .icon-btn svg, .attach-btn svg, .playlist-ctrl-btn svg {
-            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: transform 0.22s var(--ease);
         }
-        .bottom-actions .icon-btn:not(:disabled):hover { transform: translateY(-2px); }
+        .bottom-actions .icon-btn:not(:disabled):hover {  }
         .bottom-actions .icon-btn:not(:disabled):hover svg,
         .attach-btn:not(:disabled):hover svg,
-        .playlist-ctrl-btn:not(:disabled):hover svg { transform: scale(1.18); }
-        .bottom-actions .icon-btn:not(:disabled):active { transform: translateY(0) scale(0.9); }
+        .playlist-ctrl-btn:not(:disabled):hover svg {  }
+        .bottom-actions .icon-btn:not(:disabled):active {  }
         .bottom-actions .icon-btn:not(:disabled):active svg,
         .attach-btn:not(:disabled):active svg,
-        .playlist-ctrl-btn:not(:disabled):active svg { transform: scale(0.85); }
-        .attach-btn:not(:disabled):active, .playlist-ctrl-btn:not(:disabled):active { transform: scale(0.9); }
+        .playlist-ctrl-btn:not(:disabled):active svg {  }
+        .attach-btn:not(:disabled):active, .playlist-ctrl-btn:not(:disabled):active {  }
         /* шестерёнка настроек поворачивается */
-        #settings-btn:hover svg { transform: rotate(60deg) scale(1.12); }
-        #settings-btn:active svg { transform: rotate(90deg) scale(0.88); }
+        #settings-btn:hover svg { transform: rotate(60deg); }
+        #settings-btn:active svg { transform: rotate(90deg); }
         /* Кнопки в окнах и шапке: те же пружинистые нажатия */
-        .btn-primary:not(:disabled):hover, .btn-secondary:not(:disabled):hover { transform: translateY(-1px); }
-        .btn-primary:not(:disabled):active, .btn-secondary:not(:disabled):active { transform: scale(0.96); }
-        .titlebar-btn:active { transform: scale(0.88); }
-        .sidebar-item:active { transform: scale(0.98); }
-        .reaction-chip:hover { transform: translateY(-1px) scale(1.05); }
-        .reaction-chip:active { transform: scale(0.92); }
+        .btn-primary:not(:disabled):hover, .btn-secondary:not(:disabled):hover {  }
+        .btn-primary:not(:disabled):active, .btn-secondary:not(:disabled):active {  }
+        .titlebar-btn:active {  }
+        .sidebar-item:active {  }
+        .reaction-chip:hover {  }
+        .reaction-chip:active {  }
 
         /* Остальные кнопки: наведение — лёгкий подъём/масштаб иконки, нажатие — «вдавливание» */
         .sound-icon-btn, .btn-secondary-ghost, .btn-danger-ghost, .btn-file-label, .btn-inline,
@@ -4258,32 +4258,32 @@
         }
         .sound-icon-btn svg, .stream-kind-btn svg, .srv-copy-btn svg, .server-add-btn svg, .gif-btn svg, .emoji-btn svg,
         .emoji-btn-icon svg, .fullscreen-btn svg, .demo-volume-btn svg, .msg-actions button svg, .settings-tab svg, .titlebar-btn svg {
-            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: transform 0.22s var(--ease);
         }
         .sound-icon-btn:not(:disabled):hover, .btn-secondary-ghost:not(:disabled):hover, .btn-file-label:hover,
         .btn-inline:not(:disabled):hover, .stream-kind-btn:not(:disabled):hover, .panel-bottom-btn:not(:disabled):hover,
         .listen-invite-btn:not(:disabled):hover, .srv-copy-btn:hover, .call-action-btn:not(:disabled):hover,
-        .keybind-btn:hover, .gif-btn:hover, .gif-btn-label:hover { transform: translateY(-1px); }
-        .btn-danger-ghost:not(:disabled):hover { transform: translateY(-1px); }
+        .keybind-btn:hover, .gif-btn:hover, .gif-btn-label:hover {  }
+        .btn-danger-ghost:not(:disabled):hover {  }
         .sound-icon-btn:not(:disabled):hover svg, .stream-kind-btn:not(:disabled):hover svg, .srv-copy-btn:hover svg,
         .gif-btn:hover svg, .emoji-btn:hover svg, .emoji-btn-icon:hover svg, .fullscreen-btn:hover svg,
-        .demo-volume-btn:hover svg, .msg-actions button:hover svg, .settings-tab:hover svg, .titlebar-btn:hover svg { transform: scale(1.18); }
-        .server-add-btn:hover svg { transform: rotate(90deg) scale(1.15); }
+        .demo-volume-btn:hover svg, .msg-actions button:hover svg, .settings-tab:hover svg, .titlebar-btn:hover svg {  }
+        .server-add-btn:hover svg { transform: rotate(90deg); }
         .sound-icon-btn:not(:disabled):active, .btn-secondary-ghost:not(:disabled):active, .btn-file-label:active,
         .btn-inline:not(:disabled):active, .stream-kind-btn:not(:disabled):active, .panel-bottom-btn:not(:disabled):active,
         .listen-invite-btn:not(:disabled):active, .srv-copy-btn:active, .call-action-btn:not(:disabled):active,
         .keybind-btn:active, .gif-btn:active, .gif-btn-label:active, .emoji-btn:active, .emoji-btn-icon:active,
         .fullscreen-btn:active, .demo-volume-btn:active, .msg-actions button:active, .server-icon:active,
-        .server-add-btn:active, .settings-tab:active { transform: scale(0.92); }
-        .sound-icon-btn:not(:disabled):active svg, .msg-actions button:active svg, .emoji-btn:active svg { transform: scale(0.82); }
-        .emoji-cell:hover { transform: scale(1.25); }
-        .emoji-cell:active { transform: scale(0.88); }
-        .emoji-tab:hover { transform: translateY(-1px); }
-        .emoji-tab:active { transform: scale(0.9); }
-        .msg-actions .msg-delete-btn:hover svg { transform: scale(1.18) rotate(-10deg); }
-        .server-icon:hover { transform: translateY(-2px) scale(1.06); }
-        .titlebar-btn-close:hover svg { transform: rotate(90deg) scale(1.1); }
-        .settings-tab:hover { transform: translateX(2px); }
+        .server-add-btn:active, .settings-tab:active {  }
+        .sound-icon-btn:not(:disabled):active svg, .msg-actions button:active svg, .emoji-btn:active svg {  }
+        .emoji-cell:hover {  }
+        .emoji-cell:active {  }
+        .emoji-tab:hover {  }
+        .emoji-tab:active {  }
+        .msg-actions .msg-delete-btn:hover svg { transform: rotate(-10deg); }
+        .server-icon:hover {  }
+        .titlebar-btn-close:hover svg { transform: rotate(90deg); }
+        .settings-tab:hover {  }
         @keyframes ui-badge-pop { from { transform: scale(0.4); } to { transform: scale(1); } }
         .unread-count-badge { animation: ui-badge-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
@@ -4358,8 +4358,8 @@
         .call-action-btn:not(.btn-danger):not(:disabled):hover svg path:nth-of-type(2) { animation: call-wave 0.7s ease-in-out infinite; }
         .call-action-btn:not(.btn-danger):not(:disabled):hover svg path:nth-of-type(3) { animation: call-wave 0.7s ease-in-out 0.15s infinite; }
         .call-action-btn.btn-danger:not(:disabled):hover { box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 45%, transparent); }
-        .call-action-btn.btn-danger:not(:disabled):hover svg { transform: rotate(-12deg) scale(1.1); transition: transform 0.2s var(--ease); }
-        .call-action-btn:not(:disabled):active { transform: scale(0.88); }
+        .call-action-btn.btn-danger:not(:disabled):hover svg { transform: rotate(-12deg); transition: transform 0.2s var(--ease); }
+        .call-action-btn:not(:disabled):active {  }
 
         /* =====================================================================
            Новый вид чата: сообщения-«пузыри»
@@ -4373,7 +4373,7 @@
         .chat-message .msg-avatar {
             left: 2px; top: 2px; width: 32px; height: 32px;
             box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 8%, transparent);
-            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s var(--ease);
+            transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
         }
         .chat-message:hover .msg-avatar { transform: scale(1.08); box-shadow: 0 0 0 2px var(--accent-soft); }
 
@@ -4529,13 +4529,13 @@
         .dw-tool, .dw-act { height: 30px; min-width: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
             border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
             transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
-        .dw-tool:hover, .dw-act:hover:not(:disabled) { background: var(--btn); color: var(--text); transform: translateY(-1px); }
-        .dw-tool:active, .dw-act:active:not(:disabled) { transform: scale(0.92); }
+        .dw-tool:hover, .dw-act:hover:not(:disabled) { background: var(--btn); color: var(--text);  }
+        .dw-tool:active, .dw-act:active:not(:disabled) {  }
         .dw-tool.active { background: var(--accent); color: #fff; }
         .dw-act:disabled { opacity: 0.35; cursor: not-allowed; }
         .dw-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; flex: 0 0 22px;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), border-color var(--t-fast) var(--ease); }
-        .dw-swatch:hover { transform: scale(1.18); }
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); transition: transform 0.18s var(--ease), border-color var(--t-fast) var(--ease); }
+        .dw-swatch:hover {  }
         .dw-swatch.active { border-color: var(--text); transform: scale(1.15); }
         .dw-color-input { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
         .dw-size { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
@@ -4544,8 +4544,8 @@
         .dw-spacer { flex: 1; }
         .dw-send { height: 38px; padding: 0 18px; border: 0; border-radius: 11px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer;
             display: inline-flex; align-items: center; gap: 7px; transition: transform 0.18s var(--ease), box-shadow 0.2s var(--ease), filter var(--t-fast) var(--ease); }
-        .dw-send:hover { transform: translateY(-1px); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
-        .dw-send:active { transform: scale(0.95); }
+        .dw-send:hover {  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
+        .dw-send:active {  }
         .dw-send:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
         @media (prefers-reduced-motion: reduce) { .dw-toolbar, .dw-canvas { animation: none !important; } }
 
@@ -4570,23 +4570,23 @@
         .be-tools { gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
         .be-tool { width: auto; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 9px;
             transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
-        .be-tool:hover { background: var(--btn); color: var(--text); transform: translateY(-1px); }
-        .be-tool:active { transform: scale(0.92); }
+        .be-tool:hover { background: var(--btn); color: var(--text);  }
+        .be-tool:active {  }
         .be-tool.active { background: var(--accent); color: #fff; }
-        .be-tool svg { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
-        .be-tool:hover svg { transform: scale(1.12); }
+        .be-tool svg { transition: transform 0.22s var(--ease); }
+        .be-tool:hover svg {  }
         .be-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; max-width: 100%; }
         .be-swatch { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
-            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color var(--t-fast) var(--ease); }
-        .be-swatch:hover { transform: scale(1.18); }
+            transition: transform 0.18s var(--ease), border-color var(--t-fast) var(--ease); }
+        .be-swatch:hover {  }
         .be-swatch.active { outline: none; border-color: var(--text); transform: scale(1.15); }
         .be-opt:has(input[type="range"]) { gap: 8px; padding: 0 12px; height: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
         .be-opt input[type="color"] { width: 28px; height: 28px; border: 0; border-radius: 50%; }
         .be-history { gap: 4px; }
         .be-history .btn-file-label { height: 32px; min-width: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text-muted); border-radius: 9px; font-weight: 600;
             transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 0.18s var(--ease); }
-        .be-history .btn-file-label:hover:not(:disabled) { background: var(--btn); color: var(--text); transform: translateY(-1px); }
-        .be-history .btn-file-label:active:not(:disabled) { transform: scale(0.92); }
+        .be-history .btn-file-label:hover:not(:disabled) { background: var(--btn); color: var(--text);  }
+        .be-history .btn-file-label:active:not(:disabled) {  }
         .be-canvas-wrap { border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
         .be-actions .btn-primary { border-radius: 11px; font-weight: 700; }
         .be-actions .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 50%, transparent); filter: brightness(1.08); }
@@ -4595,19 +4595,19 @@
         /* Ряд кнопок у поля ввода (смайлики, GIF, рисование, скрепка): одинаковые анимации */
         .chat-input-area .attach-btn {
             transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
-                        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s var(--ease);
+                        transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
         }
         .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label {
-            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), border-color var(--t-fast) var(--ease);
+            transition: transform 0.22s var(--ease), border-color var(--t-fast) var(--ease);
         }
-        .chat-input-area .attach-btn:not(:disabled):hover { transform: translateY(-2px); }
+        .chat-input-area .attach-btn:not(:disabled):hover {  }
         .chat-input-area .attach-btn:not(:disabled):hover svg,
-        .chat-input-area .attach-btn:not(:disabled):hover .gif-btn-label { transform: scale(1.18); }
-        .chat-input-area #draw-btn:hover svg { transform: scale(1.18) rotate(-14deg); }
-        .chat-input-area .attach-btn:not(:disabled):active { transform: translateY(0) scale(0.88); }
+        .chat-input-area .attach-btn:not(:disabled):hover .gif-btn-label {  }
+        .chat-input-area #draw-btn:hover svg { transform: rotate(-14deg); }
+        .chat-input-area .attach-btn:not(:disabled):active {  }
         .chat-input-area .attach-btn:not(:disabled):active svg,
-        .chat-input-area .attach-btn:not(:disabled):active .gif-btn-label { transform: scale(0.85); }
-        .chat-input-area #draw-btn:active svg { transform: scale(0.85) rotate(8deg); }
+        .chat-input-area .attach-btn:not(:disabled):active .gif-btn-label {  }
+        .chat-input-area #draw-btn:active svg { transform: rotate(8deg); }
         @media (prefers-reduced-motion: reduce) {
             .chat-input-area .attach-btn, .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label { transition: none !important; transform: none !important; }
         }
@@ -4792,7 +4792,7 @@
         .media-tab .sp-play svg { width: 12px; height: 12px; display: block; }
         .media-tab .sp-play:hover { background: var(--accent); color: #fff; border: 0; transform: none; }
         .media-tab .sp-row.playing .sp-play { background: var(--accent); color: #fff; border: 0; }
-        .media-tab .sp-play:active { transform: scale(.94); }
+        .media-tab .sp-play:active {  }
 
         /* название */
         .media-tab .sp-name-wrap { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
@@ -4841,9 +4841,9 @@
         .media-tab .sp-play svg { width: 16px; height: 16px; }
         .media-tab .sp-play:hover,
         .media-tab .sp-row.playing .sp-play:hover { background: var(--btn); color: var(--text); transform: none; }
-        .media-tab .sp-play:hover svg { transform: scale(1.18); }
-        .media-tab .sp-play svg { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
-        .media-tab .sp-play:active svg { transform: scale(0.85); }
+        .media-tab .sp-play:hover svg {  }
+        .media-tab .sp-play svg { transition: transform 0.22s var(--ease); }
+        .media-tab .sp-play:active svg {  }
         .sp-sec-btn { min-width: 28px; }
         .sp-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
         .sp-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
