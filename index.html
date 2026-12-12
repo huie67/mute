@@ -4890,7 +4890,7 @@
 
         /* ---- Небольшие анимации значков в рядах кнопок (плавные повороты, без прыжков) ---- */
         .bottom-actions .icon-btn svg, .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label,
-        .sp-pop-icon svg, .playlist-ctrl-btn svg {
+        .sp-pop-icon svg  {
             transform-origin: center; transition: transform 0.28s var(--ease);
         }
         #mute-btn:not(:disabled):hover svg { transform: rotate(-14deg); }
@@ -4904,10 +4904,9 @@
         #sp-pop-settings:hover svg { transform: rotate(60deg); }
         #sp-pop-vol:hover svg { transform: rotate(-10deg); }
         #sp-pop-stop:hover svg { transform: rotate(90deg); }
-        #playlist-prev-btn:not(:disabled):hover svg { transform: rotate(-12deg); }
-        #playlist-next-btn:not(:disabled):hover svg { transform: rotate(12deg); }
-        #playlist-volume-btn:not(:disabled):hover svg { transform: rotate(-10deg); }
-        #playlist-playpause-btn:not(:disabled):hover svg { transform: rotate(8deg); }
+    
+        /* Попап громкости саундпада (как у плеера) */
+        .user-volume-popover.sp-volume-popover { z-index: 3100; }
     </style>
 </head>
 <body>
@@ -6183,10 +6182,6 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
                 </button>
             </div>
-        </div>
-        <div class="sp-pop-volrow" id="sp-pop-volrow" hidden>
-            <input type="range" id="sp-pop-vol-slider" min="0" max="100" step="1" value="100" aria-label="Громкость саундпада">
-            <span id="sp-pop-vol-val">100%</span>
         </div>
         <div id="sp-pop-grid"></div>
     </div>

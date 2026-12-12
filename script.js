@@ -3291,6 +3291,7 @@ function setPlaylistVolumePercent(percent) {
     try { localStorage.setItem(PLAYLIST_VOLUME_KEY, String(clamped)); } catch (e) { /* ignore */ }
     if (playlistVolumeRangeEl) playlistVolumeRangeEl.value = clamped;
     if (listenSessionVolume) listenSessionVolume.value = clamped;
+    try { playlistVolumeBtn.innerHTML = volumeIconSvg(clamped, 13); } catch (e) { /* ignore */ }
 }
 // listenGuestAudio объявлен чуть ниже по файлу — обёртка на случай вызова раньше инициализации
 function listenGuestAudioVolumeSafeSet(percent) {
@@ -3299,6 +3300,7 @@ function listenGuestAudioVolumeSafeSet(percent) {
     }
 }
 let playlistVolumePercent = loadPlaylistVolumePercent();
+try { playlistVolumeBtn.innerHTML = volumeIconSvg(playlistVolumePercent, 13); } catch (e) { /* ignore */ }
 playlistAudio.volume = playlistVolumeToGain(playlistVolumePercent);
 let playlistVolumeRangeEl = null; // ссылка на ползунок внутри попапа громкости плейлиста, пока он открыт
 
@@ -12211,10 +12213,7 @@ const spEl = {
     grid: document.getElementById('sp-pop-grid'),
     popStop: document.getElementById('sp-pop-stop'),
     popSettings: document.getElementById('sp-pop-settings'),
-    popVol: document.getElementById('sp-pop-vol'),
-    popVolRow: document.getElementById('sp-pop-volrow'),
-    popVolSlider: document.getElementById('sp-pop-vol-slider'),
-    popVolVal: document.getElementById('sp-pop-vol-val')
+    popVol: document.getElementById('sp-pop-vol')
 };
 const SP_ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>';
 const SP_ICON_STOP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.3"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.3"></rect></svg>';
@@ -12412,7 +12411,7 @@ function renderSoundpad() {
         spSum.textContent = `${sp.groups.length} ${plural(sp.groups.length, 'раздел', 'раздела', 'разделов')} · ${sp.sounds.length} ${plural(sp.sounds.length, 'звук', 'звука', 'звуков')}`;
     }
     if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%'; }
-    if (spEl.popVolSlider) { spEl.popVolSlider.value = String(sp.master); spEl.popVolSlider.style.setProperty('--fill', sp.master + '%'); if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%'; }
+    spUpdateVolIcon();
     spRenderPop();
 }
 
@@ -12468,6 +12467,63 @@ async function spDeleteSection(id) {
 }
 
 // Быстрая панель: те же разделы (общее состояние «свёрнуто/развёрнуто»), пустые не показываем
+// Иконка динамика по уровню громкости: 0 — выключен, до 33 — без волн, до 66 — одна волна, выше — две
+function volumeIconSvg(pct, size = 16) {
+    const p = Number(pct) || 0;
+    const body = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>';
+    let extra;
+    if (p <= 0) extra = '<line x1="16" y1="9" x2="22" y2="15"></line><line x1="22" y1="9" x2="16" y2="15"></line>';
+    else if (p <= 33) extra = '';
+    else if (p <= 66) extra = '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>';
+    else extra = '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}${extra}</svg>`;
+}
+function spUpdateVolIcon() {
+    if (spEl.popVol) spEl.popVol.innerHTML = volumeIconSvg(sp.master, 16);
+}
+function spCloseVolPop() {
+    const p = document.getElementById('sp-volume-popover');
+    if (p) p.remove();
+    document.removeEventListener('mousedown', spOnDocDownVolPop, true);
+}
+function spOnDocDownVolPop(e) {
+    const p = document.getElementById('sp-volume-popover');
+    if (p && !p.contains(e.target) && !(spEl.popVol && spEl.popVol.contains(e.target))) spCloseVolPop();
+}
+function spToggleVolPop() {
+    if (document.getElementById('sp-volume-popover')) { spCloseVolPop(); return; }
+    const pop = document.createElement('div');
+    pop.id = 'sp-volume-popover';
+    pop.className = 'user-volume-popover sp-volume-popover fade-in';
+    pop.innerHTML = `
+        <div class="user-volume-popover-title">Громкость саундпада</div>
+        <input type="range" id="sp-volume-range" min="0" max="100" step="1" value="${sp.master}">
+        <div class="user-volume-popover-value">${sp.master}%</div>
+        <span class="profile-hint">Только у вас — общая громкость всех звуков</span>
+    `;
+    document.body.appendChild(pop);
+    const r = spEl.popVol.getBoundingClientRect();
+    const popW = 220;
+    pop.style.left = `${Math.max(8, Math.min(r.right - popW, window.innerWidth - popW - 8))}px`;
+    if (r.bottom + 8 + pop.offsetHeight < window.innerHeight - 8) pop.style.top = `${r.bottom + 8}px`;
+    else pop.style.bottom = `${window.innerHeight - r.top + 8}px`;
+    const range = pop.querySelector('#sp-volume-range');
+    const label = pop.querySelector('.user-volume-popover-value');
+    range.style.setProperty('--fill', sp.master + '%');
+    range.addEventListener('input', () => {
+        sp.master = Number(range.value);
+        range.style.setProperty('--fill', sp.master + '%');
+        label.textContent = sp.master + '%';
+        spApplyLiveVolumes();
+        spUpdateVolIcon();
+        if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); }
+        if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%';
+        spSave();
+    });
+    range.addEventListener('click', (ev) => ev.stopPropagation());
+    setTimeout(() => document.addEventListener('mousedown', spOnDocDownVolPop, true), 0);
+}
+
 function spRenderPop() {
     if (!spEl.grid) return;
     spEl.grid.innerHTML = '';
@@ -12541,6 +12597,7 @@ function spPositionPop() {
 }
 function spTogglePop(force) {
     if (!spEl.pop) return;
+    spCloseVolPop();
     const open = typeof force === 'boolean' ? force : spEl.pop.hidden;
     spEl.pop.hidden = !open;
     if (spEl.btn) spEl.btn.classList.toggle('active', open);
@@ -12552,6 +12609,7 @@ function spTogglePop(force) {
     document.addEventListener('mousedown', (e) => {
         if (!spEl.pop || spEl.pop.hidden) return;
         if (spEl.pop.contains(e.target) || (spEl.btn && spEl.btn.contains(e.target))) return;
+        if (e.target.closest && e.target.closest('#sp-volume-popover')) return;
         spTogglePop(false);
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && spEl.pop && !spEl.pop.hidden && !keybindRecording) spTogglePop(false); });
@@ -12570,27 +12628,13 @@ function spTogglePop(force) {
         spEl.master.style.setProperty('--fill', sp.master + '%');
         spApplyLiveVolumes();
         if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%';
-        if (spEl.popVolSlider) { spEl.popVolSlider.value = String(sp.master); spEl.popVolSlider.style.setProperty('--fill', sp.master + '%'); }
-        if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%';
+        spUpdateVolIcon();
+        const vr = document.getElementById('sp-volume-range');
+        if (vr) { vr.value = String(sp.master); vr.style.setProperty('--fill', sp.master + '%'); const vv = document.querySelector('#sp-volume-popover .user-volume-popover-value'); if (vv) vv.textContent = sp.master + '%'; }
         spSave();
     });
-    // Громкость прямо в быстрой панели (общая — та же, что и в настройках)
-    if (spEl.popVol && spEl.popVolRow) {
-        spEl.popVol.addEventListener('click', () => {
-            spEl.popVolRow.hidden = !spEl.popVolRow.hidden;
-            spEl.popVol.classList.toggle('active', !spEl.popVolRow.hidden);
-            if (typeof spPositionPop === 'function') spPositionPop();
-        });
-    }
-    if (spEl.popVolSlider) spEl.popVolSlider.addEventListener('input', () => {
-        sp.master = Number(spEl.popVolSlider.value);
-        spEl.popVolSlider.style.setProperty('--fill', sp.master + '%');
-        spApplyLiveVolumes();
-        if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%';
-        if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); }
-        if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%';
-        spSave();
-    });
+    // Громкость прямо в быстрой панели: попап, как у плеера
+    if (spEl.popVol) spEl.popVol.addEventListener('click', (e) => { e.stopPropagation(); spToggleVolPop(); });
     spSyncKeybindActions();
     renderSoundpad();
     syncGlobalShortcuts();
