@@ -4875,6 +4875,39 @@
         .ui-prompt-error { min-height: 16px; margin-top: -6px; font-size: 12.5px; color: var(--danger); }
         .ui-prompt-card .be-actions { margin-top: 2px; }
         .ui-prompt-card .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+    
+        /* ---- Быстрая панель саундпада: кнопка старта как везде, строка громкости ---- */
+        .sp-pad .sp-pad-ico, .sp-pad:hover .sp-pad-ico, .sp-pad.playing .sp-pad-ico {
+            width: 28px; height: 28px; border-radius: var(--radius-sm);
+            background: transparent; color: var(--text-muted); border: 0;
+        }
+        .sp-pad .sp-pad-ico svg { width: 16px; height: 16px; }
+        .sp-pad:hover .sp-pad-ico, .sp-pad.playing .sp-pad-ico { color: var(--text); }
+        .sp-pop-icon.active { background: var(--btn-hover); color: var(--accent); }
+        .sp-pop-volrow { display: flex; align-items: center; gap: 10px; margin: 2px 2px 8px; }
+        .sp-pop-volrow input[type="range"] { flex: 1; min-width: 0; }
+        .sp-pop-volrow span { flex: none; min-width: 38px; text-align: right; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+        /* ---- Небольшие анимации значков в рядах кнопок (плавные повороты, без прыжков) ---- */
+        .bottom-actions .icon-btn svg, .chat-input-area .attach-btn svg, .chat-input-area .attach-btn .gif-btn-label,
+        .sp-pop-icon svg, .playlist-ctrl-btn svg {
+            transform-origin: center; transition: transform 0.28s var(--ease);
+        }
+        #mute-btn:not(:disabled):hover svg { transform: rotate(-14deg); }
+        #deafen-btn:not(:disabled):hover svg { transform: rotate(-12deg); }
+        #soundpad-btn:not(:disabled):hover svg { transform: rotate(90deg); }
+        #settings-btn:not(:disabled):hover svg { transform: rotate(60deg); }
+        .chat-input-area #emoji-btn:not(:disabled):hover svg { transform: rotate(14deg); }
+        .chat-input-area #gif-btn:not(:disabled):hover .gif-btn-label { transform: rotate(-8deg); }
+        .chat-input-area #draw-btn:not(:disabled):hover svg { transform: rotate(-14deg); }
+        .chat-input-area #attach-file-btn:not(:disabled):hover svg { transform: rotate(-22deg); }
+        #sp-pop-settings:hover svg { transform: rotate(60deg); }
+        #sp-pop-vol:hover svg { transform: rotate(-10deg); }
+        #sp-pop-stop:hover svg { transform: rotate(90deg); }
+        #playlist-prev-btn:not(:disabled):hover svg { transform: rotate(-12deg); }
+        #playlist-next-btn:not(:disabled):hover svg { transform: rotate(12deg); }
+        #playlist-volume-btn:not(:disabled):hover svg { transform: rotate(-10deg); }
+        #playlist-playpause-btn:not(:disabled):hover svg { transform: rotate(8deg); }
     </style>
 </head>
 <body>
@@ -6143,10 +6176,17 @@
                 <button type="button" class="sp-pop-icon" id="sp-pop-stop" title="Остановить все звуки">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
                 </button>
+                <button type="button" class="sp-pop-icon" id="sp-pop-vol" title="Громкость саундпада">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+                </button>
                 <button type="button" class="sp-pop-icon" id="sp-pop-settings" title="Настроить звуки">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
                 </button>
             </div>
+        </div>
+        <div class="sp-pop-volrow" id="sp-pop-volrow" hidden>
+            <input type="range" id="sp-pop-vol-slider" min="0" max="100" step="1" value="100" aria-label="Громкость саундпада">
+            <span id="sp-pop-vol-val">100%</span>
         </div>
         <div id="sp-pop-grid"></div>
     </div>

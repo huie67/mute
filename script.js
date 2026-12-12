@@ -12210,7 +12210,11 @@ const spEl = {
     pop: document.getElementById('soundpad-pop'),
     grid: document.getElementById('sp-pop-grid'),
     popStop: document.getElementById('sp-pop-stop'),
-    popSettings: document.getElementById('sp-pop-settings')
+    popSettings: document.getElementById('sp-pop-settings'),
+    popVol: document.getElementById('sp-pop-vol'),
+    popVolRow: document.getElementById('sp-pop-volrow'),
+    popVolSlider: document.getElementById('sp-pop-vol-slider'),
+    popVolVal: document.getElementById('sp-pop-vol-val')
 };
 const SP_ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg>';
 const SP_ICON_STOP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.3"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.3"></rect></svg>';
@@ -12408,6 +12412,7 @@ function renderSoundpad() {
         spSum.textContent = `${sp.groups.length} ${plural(sp.groups.length, 'раздел', 'раздела', 'разделов')} · ${sp.sounds.length} ${plural(sp.sounds.length, 'звук', 'звука', 'звуков')}`;
     }
     if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%'; }
+    if (spEl.popVolSlider) { spEl.popVolSlider.value = String(sp.master); spEl.popVolSlider.style.setProperty('--fill', sp.master + '%'); if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%'; }
     spRenderPop();
 }
 
@@ -12564,6 +12569,25 @@ function spTogglePop(force) {
         sp.master = Number(spEl.master.value);
         spEl.master.style.setProperty('--fill', sp.master + '%');
         spApplyLiveVolumes();
+        if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%';
+        if (spEl.popVolSlider) { spEl.popVolSlider.value = String(sp.master); spEl.popVolSlider.style.setProperty('--fill', sp.master + '%'); }
+        if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%';
+        spSave();
+    });
+    // Громкость прямо в быстрой панели (общая — та же, что и в настройках)
+    if (spEl.popVol && spEl.popVolRow) {
+        spEl.popVol.addEventListener('click', () => {
+            spEl.popVolRow.hidden = !spEl.popVolRow.hidden;
+            spEl.popVol.classList.toggle('active', !spEl.popVolRow.hidden);
+            if (typeof spPositionPop === 'function') spPositionPop();
+        });
+    }
+    if (spEl.popVolSlider) spEl.popVolSlider.addEventListener('input', () => {
+        sp.master = Number(spEl.popVolSlider.value);
+        spEl.popVolSlider.style.setProperty('--fill', sp.master + '%');
+        spApplyLiveVolumes();
+        if (spEl.popVolVal) spEl.popVolVal.textContent = sp.master + '%';
+        if (spEl.master) { spEl.master.value = String(sp.master); spEl.master.style.setProperty('--fill', sp.master + '%'); }
         if (spEl.masterVal) spEl.masterVal.textContent = sp.master + '%';
         spSave();
     });
