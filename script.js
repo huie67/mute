@@ -33,15 +33,8 @@ function applySinkToElement(el) {
 })();
 
 
-const loginContainer = document.getElementById('login-container');
+// Вход и регистрация вынесены в отдельную страницу login.html (login.js).
 const appContainer = document.getElementById('app-container');
-const usernameInput = document.getElementById('username');
-const passwordInput = document.getElementById('password-input');
-const avatarInput = document.getElementById('avatar-input');
-const avatarInputGroup = document.getElementById('avatar-input-group');
-const registerBtn = document.getElementById('register-btn');
-const authTabs = document.querySelectorAll('.auth-tab');
-const authError = document.getElementById('auth-error');
 
 const roomButtons = document.querySelectorAll('.room-btn');
 const connectRoomBtn = document.getElementById('connect-room-btn');
@@ -4290,12 +4283,13 @@ function clearProfileStorage() {
     try { localStorage.removeItem(PROFILE_STORAGE_KEY); } catch (e) { /* ignore */ }
 }
 
-// ---------- Вход: вкладки "Вход" / "Регистрация", пароль ----------
-let authMode = 'login'; // 'login' | 'register'
-
-function showAuthError(message) {
-    authError.textContent = message;
-    authError.style.display = message ? 'block' : 'none';
+// Отправляет на страницу входа (login.html); notice и ник показываются там над формой
+function goToLoginPage(notice, username) {
+    try {
+        if (notice) sessionStorage.setItem('mute_login_notice', notice);
+        if (username) sessionStorage.setItem('mute_login_user', username);
+    } catch (e) { /* ignore */ }
+    location.replace('login.html');
 }
 
 // ---------- Продление сессии (автовход) ----------
@@ -4369,101 +4363,12 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden && currentUser.token && Date.now() - lastTokenRefreshAt > 60 * 60 * 1000) refreshAuthToken();
 });
 
-function setAuthMode(mode) {
-    authMode = mode;
-    authTabs.forEach(tab => tab.classList.toggle('active', tab.dataset.tab === mode));
-    avatarInputGroup.style.display = mode === 'register' ? 'block' : 'none';
-    passwordInput.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
-    registerBtn.textContent = mode === 'register' ? 'Зарегистрироваться' : 'Войти';
-    showAuthError('');
-}
-
-authTabs.forEach(tab => {
-    tab.addEventListener('click', () => setAuthMode(tab.dataset.tab));
-});
-
-// Общая точка входа после успешной регистрации/логина — сохраняет токен и профиль,
-// заполняет поля и заходит в приложение.
-async function applyAuthSuccess(data) {
-    currentUser.username = data.username;
-    currentUser.avatar = data.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(data.username)}`;
-    currentUser.token = data.token || null;
-    if (data.displayName !== undefined) currentUser.displayName = data.displayName || '';
-    if (data.banner !== undefined) currentUser.banner = data.banner || '';
-    usernameInput.value = currentUser.username;
-    avatarInput.value = currentUser.avatar;
-
-    saveProfileToStorage();
-
-    // Тема с сервера (если уже сохранялась под этим аккаунтом) главнее локальной —
-    // это то, что синхронизирует цвет между устройствами при входе в тот же аккаунт.
-    if (data.theme && (data.theme.accent || data.theme.textMode || data.theme.bgColor)) {
-        const merged = {
-            accent: parseColorInput(data.theme.accent) || currentTheme.accent,
-            textMode: data.theme.textMode === 'dark' ? 'dark' : (data.theme.textMode === 'light' ? 'light' : currentTheme.textMode),
-            bgColor: parseColorInput(data.theme.bgColor) || currentTheme.bgColor
-        };
-        saveThemeToStorage(merged);
-        applyTheme(merged);
-    }
-
-    await completeLogin();
-}
-
-// Основная кнопка: в зависимости от вкладки либо логинит по паролю, либо регистрирует.
-registerBtn.addEventListener('click', async () => {
-    const username = usernameInput.value.trim();
-    const password = passwordInput.value;
-    showAuthError('');
-
-    if (!username) {
-        showAuthError('Введите ник');
-        return;
-    }
-    if (!password) {
-        showAuthError('Введите пароль');
-        return;
-    }
-
-    registerBtn.disabled = true;
-    const originalLabel = registerBtn.textContent;
-    registerBtn.textContent = authMode === 'register' ? 'Регистрируем...' : 'Входим...';
-
-    try {
-        const endpoint = authMode === 'register' ? '/auth/register' : '/auth/login';
-        const body = authMode === 'register'
-            ? { username, password, avatar: avatarInput.value.trim() }
-            : { username, password };
-
-        const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await res.json();
-
-        if (!res.ok) {
-            showAuthError(data.error || 'Что-то пошло не так');
-            return;
-        }
-
-        await applyAuthSuccess(data);
-    } catch (e) {
-        console.error('[Ошибка] Вход/регистрация:', e);
-        showAuthError('Не удалось связаться с сервером');
-    } finally {
-        registerBtn.disabled = false;
-        registerBtn.textContent = originalLabel;
-    }
-});
-
 // Сервер сообщает, что выбранный ник уже занят — либо зарегистрированным аккаунтом,
 // либо другим человеком, который прямо сейчас подключён под этим же именем — и подставил другой.
 socket.on('username protected', ({ requested, assignedUsername }) => {
     currentUser.username = assignedUsername;
     saveProfileToStorage();
 
-    if (usernameInput) usernameInput.value = assignedUsername;
     if (profileUsernameInput) profileUsernameInput.value = assignedUsername;
 
     const localWrapName = document.querySelector('#local-video-wrap .video-username');
@@ -4565,7 +4470,6 @@ socket.on('connect', () => {
 // как по клику "Войти в чат", так и автоматически при повторном открытии
 // сайта (профиль уже сохранён в браузере, повторно логиниться не нужно).
 async function completeLogin() {
-    loginContainer.style.display = 'none';
     appContainer.style.display = 'flex';
 
     await initMediaStream();
@@ -8684,6 +8588,7 @@ function ensureEmojiPicker() {
         const gifDel = e.target.closest('.my-gif-del');
         if (gifDel) { e.stopPropagation(); removeMyGif(gifDel.closest('.my-gif').dataset.id); return; }
         const gifItem = e.target.closest('.my-gif');
+        if (gifItem && gifItem.dataset.remoteUrl && emojiPickerState) { const ru = gifItem.dataset.remoteUrl, rn = gifItem.dataset.remoteName; closeEmojiPicker(); sendRemoteGif(ru, rn); return; }
         if (gifItem && emojiPickerState) {
             const g = myGifs.find((x) => x.id === gifItem.dataset.id);
             if (g) { closeEmojiPicker(); sendMyGif(g); }
@@ -10611,7 +10516,7 @@ logoutConfirmBtn.addEventListener('click', () => {
     closeLogoutConfirm();
     clearProfileStorage();
     saveLastRoom(null);
-    location.reload();
+    location.replace('login.html');
 });
 
 // Автовход: если профиль уже сохранён в этом браузере — сразу пропускаем экран регистрации.
@@ -10623,19 +10528,16 @@ logoutConfirmBtn.addEventListener('click', () => {
         currentUser.displayName = stored.displayName || '';
         currentUser.banner = stored.banner || '';
         currentUser.token = stored.token || null;
-        usernameInput.value = currentUser.username;
-        avatarInput.value = currentUser.avatar;
         // Автовход: перед запуском продлеваем токен. Если сервер его больше не признаёт (например,
         // истёк срок или аккаунт удалён), честно показываем экран входа с ником, а не делаем вид,
         // что вы в аккаунте, при том что часть настроек без токена не работает.
         if (currentUser.token) {
             const refreshed = await refreshAuthToken();
             if (refreshed === 'invalid') {
+                const lastName = currentUser.username;
                 currentUser.token = null;
                 clearProfileStorage();
-                setAuthMode('login');
-                showAuthError('Сессия истекла — войдите заново.');
-                passwordInput.focus();
+                goToLoginPage('Сессия истекла — войдите заново.', lastName);
                 return;
             }
         }
@@ -12911,8 +12813,145 @@ function buildGifAddControl() {
     return add;
 }
 
+// ---------- Поиск гифок в бесплатной библиотеке (Klipy; запросы идут через наш сервер) ----------
+let gifSource = 'mine';          // 'mine' — мои GIF, 'search' — поиск в библиотеке
+let gifSearchQuery = '';
+let gifSearchItems = [];
+let gifSearchPage = 1;
+let gifSearchHasNext = false;
+let gifSearchLoading = false;
+let gifSearchError = '';
+let gifSearchConfigured = true;
+let gifSearchReq = 0;
+let gifSearchTimer = null;
+let gifSearchLoaded = false;
+
+async function gifSearchLoad(reset) {
+    const my = ++gifSearchReq;
+    if (reset) { gifSearchPage = 1; gifSearchItems = []; gifSearchHasNext = false; }
+    gifSearchLoading = true; gifSearchError = '';
+    gifSearchRenderResults();
+    try {
+        const u = encodeURIComponent((currentUser && currentUser.username) || '');
+        const r = await fetch('/api/gifs?q=' + encodeURIComponent(gifSearchQuery.trim()) + '&page=' + gifSearchPage + '&u=' + u);
+        const d = await r.json().catch(() => ({}));
+        if (my !== gifSearchReq) return;   // пришёл устаревший ответ
+        if (!r.ok) throw new Error(d.error || 'Не удалось получить гифки');
+        gifSearchConfigured = d.configured !== false;
+        gifSearchItems = gifSearchItems.concat(d.items || []);
+        gifSearchHasNext = !!d.hasNext;
+        gifSearchLoaded = true;
+    } catch (e) {
+        if (my !== gifSearchReq) return;
+        gifSearchError = (e && e.message) || 'Не удалось получить гифки';
+    } finally {
+        if (my === gifSearchReq) { gifSearchLoading = false; gifSearchRenderResults(); }
+    }
+}
+
+function sendRemoteGif(url, name) {
+    if (!url || messageInput.disabled) return;
+    sendChatPayloadAndStick({ text: '', attachments: [{ kind: 'image', url, name: name || 'GIF', size: null }] });
+    messageInput.focus();
+}
+
+function gifSearchRenderResults() {
+    const box = document.getElementById('gif-search-results');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!gifSearchConfigured) {
+        const m = document.createElement('div');
+        m.className = 'emoji-empty';
+        m.textContent = 'Поиск гифок ещё не настроен: на сервере нужно задать KLIPY_API_KEY (бесплатный ключ на partner.klipy.com).';
+        box.appendChild(m);
+        return;
+    }
+    gifSearchItems.forEach((g) => {
+        const item = document.createElement('div');
+        item.className = 'my-gif';
+        item.dataset.remoteUrl = g.url;
+        item.dataset.remoteName = g.title || 'GIF';
+        item.title = g.title || 'GIF';
+        if (g.w && g.h) item.style.aspectRatio = g.w + ' / ' + g.h;
+        const img = document.createElement('img');
+        img.alt = g.title || 'GIF';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.draggable = false;
+        img.src = g.preview || g.url;
+        item.appendChild(img);
+        box.appendChild(item);
+    });
+    const note = document.createElement('div');
+    note.className = 'emoji-empty gif-search-note';
+    if (gifSearchLoading) note.textContent = 'Загрузка…';
+    else if (gifSearchError) note.textContent = gifSearchError;
+    else if (!gifSearchItems.length && gifSearchLoaded) note.textContent = 'Ничего не найдено';
+    else if (gifSearchHasNext) {
+        const more = document.createElement('button');
+        more.type = 'button'; more.className = 'gif-link-btn gif-more-btn'; more.textContent = 'Показать ещё';
+        more.addEventListener('click', () => { gifSearchPage += 1; gifSearchLoad(false); });
+        note.appendChild(more);
+    } else if (gifSearchItems.length) { note.textContent = 'Гифки от Klipy'; }
+    if (note.textContent || note.firstChild) box.appendChild(note);
+}
+
+function buildGifSearchPanel() {
+    const wrap = document.createElement('div');
+    wrap.className = 'gif-search-wrap';
+    const row = document.createElement('div');
+    row.className = 'gif-search-row';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'gif-link-input gif-search-input';
+    input.placeholder = 'Поиск гифок…';
+    input.maxLength = 80;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.value = gifSearchQuery;
+    input.addEventListener('input', () => {
+        gifSearchQuery = input.value;
+        clearTimeout(gifSearchTimer);
+        gifSearchTimer = setTimeout(() => gifSearchLoad(true), 350);   // ждём, пока человек допечатает
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifSearchTimer); gifSearchLoad(true); } });
+    row.appendChild(input);
+    const results = document.createElement('div');
+    results.id = 'gif-search-results';
+    results.className = 'gif-search-results';
+    wrap.append(row, results);
+    setTimeout(() => input.focus(), 0);
+    return wrap;
+}
+
+function buildGifSourceSwitch() {
+    const sw = document.createElement('div');
+    sw.className = 'gif-source-switch';
+    [['mine', 'Мои'], ['search', 'Поиск']].forEach(([id, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gif-source-btn' + (gifSource === id ? ' active' : '');
+        b.textContent = label;
+        b.addEventListener('click', () => {
+            if (gifSource === id) return;
+            gifSource = id;
+            gifAddMode = null;
+            refreshGifTabIfOpen();
+        });
+        sw.appendChild(b);
+    });
+    return sw;
+}
+
 function renderMyGifGrid(grid) {
     grid.innerHTML = '';
+    grid.appendChild(buildGifSourceSwitch());
+    if (gifSource === 'search') {
+        grid.appendChild(buildGifSearchPanel());
+        if (!gifSearchLoaded && !gifSearchLoading) gifSearchLoad(true);   // сначала показываем популярные
+        else gifSearchRenderResults();
+        return;
+    }
     grid.appendChild(buildGifAddControl());
 
     if (!myGifs.length) {

@@ -38,7 +38,7 @@ const path = require('path');
 function computeClientBuildId() {
     try {
         const h = crypto.createHash('sha1');
-        for (const f of ['index.html', 'script.js']) h.update(fs.readFileSync(path.join(__dirname, f)));
+        for (const f of ['index.html', 'script.js', 'styles.css']) h.update(fs.readFileSync(path.join(__dirname, f)));
         return h.digest('hex').slice(0, 12);
     } catch (e) {
         return String(Date.now());
@@ -754,8 +754,18 @@ app.get('/download', async (req, res) => {
 
 // В сообщение можно положить только ссылку на НАШ Cloudinary: иначе клиент мог бы
 // прислать любую строку (в том числе javascript:...) и она попала бы в разметку чата.
+// Гифки из бесплатной библиотеки Klipy (замена закрытому Tenor API) лежат на их CDN — разрешаем только его.
+function isKlipyUrl(u) {
+    if (typeof u !== 'string' || u.length > 1000) return false;
+    try {
+        const p = new URL(u);
+        return p.protocol === 'https:' && /^(?:[a-z0-9-]+\.)*klipy\.(?:com|co)$/i.test(p.hostname);
+    } catch (e) { return false; }
+}
+
 function isTrustedUploadUrl(u) {
     if (typeof u !== 'string' || u.length > 1000) return false;
+    if (isKlipyUrl(u)) return true;
     try {
         const p = new URL(u);
         return p.protocol === 'https:'
@@ -763,6 +773,69 @@ function isTrustedUploadUrl(u) {
             && p.pathname.toLowerCase().startsWith(`/${String(process.env.CLOUDINARY_CLOUD_NAME || '').trim().toLowerCase()}/`);
     } catch (e) { return false; }
 }
+
+// ---------- Поиск гифок: бесплатная библиотека Klipy ----------
+// Tenor API закрыт 30.06.2026, Klipy — бесплатная замена с похожим API. Ключ берётся на partner.klipy.com
+// и задаётся переменной окружения KLIPY_API_KEY. Ключ остаётся на сервере, клиент ходит сюда.
+const gifCache = new Map();
+const GIF_CACHE_TTL = 5 * 60 * 1000;
+const gifHits = new Map();
+function gifRateLimited(ip) {
+    const now = Date.now();
+    const arr = (gifHits.get(ip) || []).filter(t => now - t < 60000);
+    arr.push(now);
+    gifHits.set(ip, arr);
+    if (gifHits.size > 5000) gifHits.clear();
+    return arr.length > 40;
+}
+function pickKlipyFile(file, order) {
+    for (const size of order) {
+        const g = file && file[size] && file[size].gif;
+        if (g && isKlipyUrl(g.url)) return { url: g.url, w: Number(g.width) || 0, h: Number(g.height) || 0 };
+    }
+    return null;
+}
+app.get('/api/gifs', async (req, res) => {
+    const key = cleanEnvValue(process.env.KLIPY_API_KEY);
+    if (!key) return res.json({ configured: false, items: [], hasNext: false });
+    if (gifRateLimited(req.ip || 'x')) return res.status(429).json({ error: 'Слишком много запросов, подождите минуту' });
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const page = Math.min(50, Math.max(1, parseInt(req.query.page, 10) || 1));
+    const cacheKey = `${q.toLowerCase()}|${page}`;
+    const cached = gifCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < GIF_CACHE_TTL) return res.json(cached.data);
+    try {
+        const url = new URL(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/gifs/${q ? 'search' : 'trending'}`);
+        if (q) url.searchParams.set('q', q);
+        url.searchParams.set('page', String(page));
+        url.searchParams.set('per_page', '24');
+        const cust = String(req.query.u || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'anon';
+        url.searchParams.set('customer_id', `mute-${cust}`);
+        const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!r.ok) {
+            console.error('Klipy ответил', r.status);
+            return res.status(502).json({ error: `Библиотека гифок ответила ${r.status}` });
+        }
+        const j = await r.json();
+        const list = j && j.data && Array.isArray(j.data.data) ? j.data.data : [];
+        const items = list
+            .filter(g => g && g.file && g.type !== 'ad')
+            .map(g => {
+                const preview = pickKlipyFile(g.file, ['xs', 'sm', 'md', 'hd']);
+                const full = pickKlipyFile(g.file, ['md', 'sm', 'hd', 'xs']);
+                if (!preview || !full) return null;
+                return { id: String(g.slug || g.id || full.url).slice(0, 120), title: String(g.title || 'GIF').slice(0, 80), preview: preview.url, url: full.url, w: full.w, h: full.h };
+            })
+            .filter(Boolean);
+        const data = { configured: true, items, hasNext: !!(j && j.data && j.data.has_next) };
+        if (gifCache.size > 300) gifCache.clear();
+        gifCache.set(cacheKey, { at: Date.now(), data });
+        res.json(data);
+    } catch (err) {
+        console.error('Поиск гифок:', err && err.message);
+        res.status(502).json({ error: 'Не удалось получить гифки' });
+    }
+});
 
 // ---------- Аккаунты: регистрация/вход по паролю ----------
 // JWT нужен, чтобы после входа клиент мог доказать серверу, что он — действительно
