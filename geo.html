@@ -1172,6 +1172,17 @@ button:active:not(:disabled) { transform: scale(.98); }
 .lobby-invite input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .lobby-invite button { padding: 0 18px; background: var(--accent); color: #fff; white-space: nowrap; }
 .lobby-invite button:disabled { opacity: .6; cursor: default; }
+.lobby-invite { position: relative; }
+.invite-list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; max-height: 264px; overflow-y: auto; padding: 4px; background: var(--bg-card, var(--bg-elevated)); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: none; }
+.invite-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; transition: background-color .12s ease; }
+.invite-item:hover, .invite-item.active { background: var(--bg-elevated-hover, rgba(255,255,255,.07)); }
+.invite-item.offline { opacity: .5; cursor: default; }
+.invite-item.offline:hover { background: transparent; }
+.invite-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; background: var(--bg-input); }
+.invite-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.invite-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.invite-tag { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.invite-empty { padding: 10px 12px; font-size: 13px; color: var(--text-muted, #9ca3af); }
 #lobby .lobby-card > div[style*="font-size: 20px"] { font-size: 24px !important; margin-bottom: 16px !important; }
 #lobby .lobby-card > div[style*="font-size:13px"] { font-size: 14px !important; margin-bottom: 16px !important; }
 #lobby .city-box { margin-bottom: 16px; }
@@ -1571,22 +1582,110 @@ function buildLobbySlots() {
 buildLobbySlots();
 
 // Приглашение игрока по юзернейму (только хост)
-async function _doInvite() {
+const _invitedNames = new Set();
+async function _doInvite(nameOverride) {
   const inp = document.getElementById("lobbyInviteInput");
   const btn = document.getElementById("lobbyInviteBtn");
-  const name = (inp.value || "").trim();
+  const name = String(typeof nameOverride === "string" ? nameOverride : (inp.value || "")).trim();
   if (!name) return;
   btn.disabled = true;
   try {
     const r = await inviteUser(name);
     showProfileToast("", "Приглашение отправлено", r && r.username ? r.username : name, "#22c55e");
+    _invitedNames.add((r && r.username ? r.username : name).toLowerCase());
     inp.value = "";
   } catch (e) {
     showProfileToast("", "Не удалось пригласить", (e && e.message) || "Ошибка", "#e74c3c");
   } finally { btn.disabled = false; }
+  _renderInviteList();
 }
-document.getElementById("lobbyInviteBtn").addEventListener("click", _doInvite);
-document.getElementById("lobbyInviteInput").addEventListener("keydown", e => { if (e.key === "Enter") _doInvite(); });
+document.getElementById("lobbyInviteBtn").addEventListener("click", () => { _doInvite(); });
+
+// Список тех, кого можно пригласить (как подсказка @ в чате Mute): участники сервера, онлайн сверху
+const _inviteListEl = document.createElement("div");
+_inviteListEl.className = "invite-list";
+_inviteListEl.id = "lobbyInviteList";
+document.getElementById("lobbyInviteBox").appendChild(_inviteListEl);
+let _inviteItems = [], _inviteActive = 0;
+function _inviteCandidates() {
+  try {
+    const b = window.parent && window.parent.muteGameBridge;
+    return b && typeof b.members === "function" ? b.members() : [];
+  } catch (e) { return []; }
+}
+function _renderInviteList() {
+  const inp = document.getElementById("lobbyInviteInput");
+  if (document.activeElement !== inp) { _inviteListEl.style.display = "none"; return; }
+  const q = (inp.value || "").trim().replace(/^@/, "").toLowerCase();
+  _inviteItems = _inviteCandidates()
+    .filter(m => m.username.toLowerCase().includes(q))
+    .sort((a, b) => (a.online !== b.online) ? (a.online ? -1 : 1) : a.username.localeCompare(b.username, "ru"))
+    .slice(0, 8);
+  _inviteListEl.innerHTML = "";
+  if (!_inviteItems.length) {
+    if (_inviteCandidates().length) { _inviteListEl.style.display = "none"; return; }
+    const e = document.createElement("div");
+    e.className = "invite-empty";
+    e.textContent = "Список участников пуст — введите юзернейм вручную";
+    _inviteListEl.appendChild(e);
+    _inviteListEl.style.display = "block";
+    return;
+  }
+  _inviteActive = Math.min(_inviteActive, _inviteItems.length - 1);
+  _inviteItems.forEach((m, i) => {
+    const row = document.createElement("div");
+    row.className = "invite-item" + (i === _inviteActive ? " active" : "") + (m.online ? "" : " offline");
+    const av = document.createElement("img");
+    av.className = "invite-avatar";
+    av.alt = "";
+    av.src = m.avatar || ("https://api.dicebear.com/7.x/identicon/svg?seed=" + encodeURIComponent(m.username));
+    const nm = document.createElement("span");
+    nm.className = "invite-name";
+    nm.style.color = nickColor(m.username);
+    nm.textContent = m.username;
+    const dot = document.createElement("span");
+    dot.className = "invite-dot";
+    dot.style.background = m.online ? "#3ba55d" : "#6b7280";
+    dot.title = m.online ? "В сети" : "Не в сети";
+    row.append(av, nm);
+    if (_invitedNames.has(m.username.toLowerCase())) {
+      const tag = document.createElement("span");
+      tag.className = "invite-tag";
+      tag.textContent = "Приглашён";
+      row.appendChild(tag);
+    }
+    row.appendChild(dot);
+    if (!m.online) row.title = "Не в сети — пригласить нельзя";
+    // mousedown, а не click: срабатывает раньше blur поля ввода
+    row.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      if (m.online) _doInvite(m.username);
+    });
+    _inviteListEl.appendChild(row);
+  });
+  _inviteListEl.style.display = "block";
+}
+(function () {
+  const inp = document.getElementById("lobbyInviteInput");
+  inp.addEventListener("focus", () => { _inviteActive = 0; _renderInviteList(); });
+  inp.addEventListener("input", () => { _inviteActive = 0; _renderInviteList(); });
+  inp.addEventListener("blur", () => { setTimeout(() => { _inviteListEl.style.display = "none"; }, 120); });
+  inp.addEventListener("keydown", (e) => {
+    const open = _inviteListEl.style.display === "block" && _inviteItems.length;
+    if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      _inviteActive = (_inviteActive + (e.key === "ArrowDown" ? 1 : -1) + _inviteItems.length) % _inviteItems.length;
+      _renderInviteList();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const pick = open && (inp.value || "").trim() ? _inviteItems[_inviteActive] : null;
+      if (pick && pick.online) _doInvite(pick.username);
+      else _doInvite();
+    } else if (e.key === "Escape") {
+      _inviteListEl.style.display = "none";
+    }
+  });
+})();
 
 let oppMarkers = {}; // role -> CustomHTMLOverlay
 let oppLines = {};   // role -> Polyline

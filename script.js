@@ -13189,6 +13189,20 @@ async function syncMyGifsFromServer() {
         on(event, cb) { socket.on(event, cb); bridgeListeners.push([event, cb]); },
         profile() {
             return { displayName: currentUser.displayName || currentUser.username, photoURL: currentUser.avatar || '' };
+        },
+        // Кого можно пригласить: участники текущего сервера (как в подсказке @упоминаний в чате)
+        members() {
+            const me = String(currentUser.username || '').toLowerCase();
+            const seen = new Set();
+            const out = [];
+            (getMentionCandidates() || []).forEach((m) => {
+                if (!m || !m.username) return;
+                const key = m.username.toLowerCase();
+                if (key === me || seen.has(key)) return;
+                seen.add(key);
+                out.push({ username: m.username, avatar: m.avatar || '', online: !!m.online });
+            });
+            return out;
         }
     };
 
