@@ -7782,7 +7782,7 @@ function broadcastMuteState() {
     if (currentUser.room) {
         socket.emit('mute state', { micMuted: isMuted, deafened: isDeafened });
     }
-    if (myPeerId) {
+    if (myPeerId && (currentUser.room || connectedUsers[myPeerId])) {
         if (!connectedUsers[myPeerId]) {
             connectedUsers[myPeerId] = { username: currentUser.username, avatar: currentUser.avatar };
         }
@@ -10737,8 +10737,10 @@ saveProfileBtn.addEventListener('click', async () => {
         saveProfileToStorage();
 
         // Обновляем себя локально сразу, не дожидаясь ответа сервера
-        if (myPeerId) {
-            connectedUsers[myPeerId] = { username: currentUser.username, avatar: currentUser.avatar };
+        // Только если вы реально в голосовом канале: иначе вас «закидывало» в список ГС, хотя вы не подключены
+        if (myPeerId && currentUser.room && connectedUsers[myPeerId]) {
+            connectedUsers[myPeerId].username = currentUser.username;
+            connectedUsers[myPeerId].avatar = currentUser.avatar;
         }
         updateVoiceUsersList();
 
@@ -13692,6 +13694,18 @@ async function syncMyGifsFromServer() {
             flakes.forEach(f => { f.ph += rnd(-1, 1); f.x += rnd(-12, 12); });
         }
     }
+
+    // --- наведение мыши: снег осыпается с иконки/кнопки, на которую навели (сама кнопка при этом не двигается) ---
+    document.addEventListener('mouseover', (e) => {
+        if (!enabled) return;
+        const t = e.target;
+        if (!t || !t.closest) return;
+        for (const L of ledges) {
+            if (L.cover || !L.el || !L.el.contains(t)) continue;
+            if (e.relatedTarget && L.el.contains(e.relatedTarget)) continue;   // мышь уже была над этим элементом
+            shedGeo({ cols: L.cols, d: L.d, left: L.left, top: L.top, colW: L.colW }, 0.5);
+        }
+    }, true);
 
     // --- цикл ---
     let last = performance.now(), tCollect = 0, tMeasure = 0, tSettle = 0, wind = 0, windT = 0, running = false;
