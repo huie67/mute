@@ -3564,15 +3564,15 @@ function renderPlaylistSettingsList() {
     }
 }
 
-function renamePlaylistFolder(folderId) {
+async function renamePlaylistFolder(folderId) {
     const folder = playlistFolders.find(f => f.id === folderId);
     if (!folder) return;
-    const clean = String(prompt('Новое название плейлиста:', folder.name) || '').trim().slice(0, 40);
+    const clean = await uiPrompt({
+        title: 'Переименовать плейлист', text: 'Новое название для плейлиста', value: folder.name, maxLength: 40,
+        icon: PL_ICON.edit || '', confirmText: 'Сохранить',
+        validate: (v) => playlistFolders.some(f => f.id !== folderId && f.name.toLowerCase() === v.toLowerCase()) ? 'Плейлист с таким названием уже существует' : ''
+    });
     if (!clean || clean === folder.name) return;
-    if (playlistFolders.some(f => f.id !== folderId && f.name.toLowerCase() === clean.toLowerCase())) {
-        uiAlert('Плейлист с таким названием уже существует.');
-        return;
-    }
     folder.name = clean;
     savePlaylistFolders();
     refreshPlaylistUi();
@@ -3591,14 +3591,13 @@ function renderPlaylistFolders() {
     if (playlistFolderDeleteBtn) playlistFolderDeleteBtn.disabled = playlistFolders.length <= 1;
 }
 
-function createPlaylistFolder() {
-    const name = prompt('Название нового плейлиста:');
-    const clean = String(name || '').trim().slice(0, 40);
+async function createPlaylistFolder() {
+    const clean = await uiPrompt({
+        title: 'Новый плейлист', text: 'Придумайте название для плейлиста', placeholder: 'Например, Для работы', maxLength: 40,
+        icon: PL_ICON.plus || '', confirmText: 'Создать',
+        validate: (v) => playlistFolders.some(f => f.name.toLowerCase() === v.toLowerCase()) ? 'Плейлист с таким названием уже существует' : ''
+    });
     if (!clean) return;
-    if (playlistFolders.some(f => f.name.toLowerCase() === clean.toLowerCase())) {
-        uiAlert('Плейлист с таким названием уже существует.');
-        return;
-    }
     // Новый плейлист просто появляется в списке; текущая музыка не прерывается
     playlistFolders.push({ id: `folder_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: clean, collapsed: false });
     savePlaylistFolders();
@@ -9910,6 +9909,73 @@ function uiConfirm({ title = 'Подтвердите действие', text = '
     });
 }
 
+// Замена нативного prompt(): окно ввода текста в стиле приложения.
+// Возвращает строку или null (отмена / Esc / клик мимо). validate(value) -> текст ошибки или ''.
+function uiPrompt({ title = 'Введите значение', text = '', value = '', placeholder = '', maxLength = 40, confirmText = 'Сохранить', cancelText = 'Отмена', icon = '', validate = null } = {}) {
+    return new Promise((resolve) => {
+        const prevFocus = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay ui-confirm-overlay';
+        overlay.style.display = 'flex';
+        overlay.innerHTML = `
+            <div class="modal-card ui-confirm-card ui-prompt-card fade-in" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+                <div class="ui-prompt-head">
+                    ${icon ? `<span class="ui-prompt-icon">${icon}</span>` : ''}
+                    <div class="ui-prompt-titles">
+                        <h3>${escapeHtml(title)}</h3>
+                        ${text ? `<p class="ui-confirm-text">${escapeHtml(text)}</p>` : ''}
+                    </div>
+                </div>
+                <div class="ui-prompt-field">
+                    <input type="text" class="ui-prompt-input" maxlength="${maxLength}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
+                    <span class="ui-prompt-count"></span>
+                </div>
+                <div class="ui-prompt-error" role="alert"></div>
+                <div class="be-actions">
+                    <button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>
+                    <button type="button" class="btn-primary" data-act="ok">${escapeHtml(confirmText)}</button>
+                </div>
+            </div>`;
+        const input = overlay.querySelector('.ui-prompt-input');
+        const count = overlay.querySelector('.ui-prompt-count');
+        const errEl = overlay.querySelector('.ui-prompt-error');
+        const okBtn = overlay.querySelector('[data-act="ok"]');
+        input.value = value;
+        const check = () => {
+            const v = input.value.trim();
+            count.textContent = `${input.value.length}/${maxLength}`;
+            let err = '';
+            if (v && validate) err = validate(v) || '';
+            errEl.textContent = err;
+            overlay.classList.toggle('has-error', !!err);
+            okBtn.disabled = !v || !!err;
+            return !okBtn.disabled;
+        };
+        const done = (val) => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {}
+            resolve(val);
+        };
+        const submit = () => { if (check()) done(input.value.trim()); };
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+            else if (e.key === 'Enter' && !e.target.closest('[data-act="cancel"]')) { e.preventDefault(); e.stopPropagation(); submit(); }
+        };
+        input.addEventListener('input', check);
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) done(null); });
+        overlay.addEventListener('click', (e) => {
+            const act = e.target.closest('[data-act]')?.dataset.act;
+            if (act === 'ok') submit(); else if (act === 'cancel') done(null);
+        });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(overlay);
+        check();
+        input.focus();
+        input.select();
+    });
+}
+
 // Замена нативного uiAlert(): своё окно с одной кнопкой
 function uiAlert(text, title = 'Внимание') {
     return uiConfirm({ title, text: String(text == null ? '' : text), confirmText: 'Понятно', hideCancel: true });
@@ -11504,9 +11570,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 b.className = 'pc-chip';
                 b.style.cssText = 'cursor:pointer;border:0;color:inherit;';
                 b.textContent = exe;
-                b.addEventListener('click', () => {
+                b.addEventListener('click', async () => {
                     const base = exe.replace(/\.exe$/, '');
-                    const name = (prompt('Название игры для ' + exe, base) || '').trim();
+                    const name = await uiPrompt({ title: 'Название игры', text: 'Как показывать ' + exe + ' в статусе', value: base, maxLength: 48, confirmText: 'Добавить' });
                     if (!name) return;
                     const o = getCustomGames(); o[exe] = name.slice(0, 48);
                     setCustomGames(o);
@@ -12345,10 +12411,13 @@ function renderSoundpad() {
     spRenderPop();
 }
 
-function spCreateSection() {
-    const clean = String(prompt('Название нового раздела:') || '').trim().slice(0, 30);
+async function spCreateSection() {
+    const clean = await uiPrompt({
+        title: 'Новый раздел', text: 'Придумайте название для раздела звуков', placeholder: 'Например, Мемы', maxLength: 30,
+        icon: SP_ICON_PLUS, confirmText: 'Создать',
+        validate: (v) => sp.groups.some((g) => g.name.toLowerCase() === v.toLowerCase()) ? 'Раздел с таким названием уже существует' : ''
+    });
     if (!clean) return;
-    if (sp.groups.some((g) => g.name.toLowerCase() === clean.toLowerCase())) { uiAlert('Раздел с таким названием уже существует.'); return; }
     const g = { id: 'grp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: clean, collapsed: false };
     sp.groups.push(g);
     spSave();
@@ -12356,12 +12425,15 @@ function spCreateSection() {
     const el = spEl.list && spEl.list.querySelector(`.sp-section[data-group="${g.id}"]`);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-function spRenameSection(id) {
+async function spRenameSection(id) {
     const g = sp.groups.find((x) => x.id === id);
     if (!g) return;
-    const clean = String(prompt('Новое название раздела:', g.name) || '').trim().slice(0, 30);
+    const clean = await uiPrompt({
+        title: 'Переименовать раздел', text: 'Новое название для раздела', value: g.name, maxLength: 30,
+        icon: PL_ICON.edit || '', confirmText: 'Сохранить',
+        validate: (v) => sp.groups.some((x) => x.id !== id && x.name.toLowerCase() === v.toLowerCase()) ? 'Раздел с таким названием уже существует' : ''
+    });
     if (!clean || clean === g.name) return;
-    if (sp.groups.some((x) => x.id !== id && x.name.toLowerCase() === clean.toLowerCase())) { uiAlert('Раздел с таким названием уже существует.'); return; }
     g.name = clean;
     spSave();
     renderSoundpad();
