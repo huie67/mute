@@ -6422,7 +6422,6 @@ function buildOffCallRows(users) {
             })()}
         `;
         row.classList.add('clickable');
-        row.title = 'Открыть профиль';
         row.addEventListener('click', () => openProfileCard(m.username, m.avatar || ''));
         return row;
     });
@@ -6463,7 +6462,6 @@ function buildVoiceUserRow(id, user, interactive = true) {
     if (avWrap && user.username) {
         avWrap.classList.add('profile-link');
         avWrap.dataset.user = user.username;
-        avWrap.title = 'Открыть профиль';
         avWrap.addEventListener('click', (e) => { e.stopPropagation(); openProfileCard(user.username, user.avatar || ''); });
     }
     // Громкость каждого собеседника можно менять только у себя — по клику на его

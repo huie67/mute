@@ -4907,6 +4907,21 @@
     
         /* Попап громкости саундпада (как у плеера) */
         .user-volume-popover.sp-volume-popover { z-index: 3100; }
+    
+        /* ---- Без подложек при наведении на людей ---- */
+        .voice-user-row:hover, .voice-user-row.clickable:hover, .srv-member:hover {
+            background: transparent !important; box-shadow: none !important;
+        }
+
+        /* ---- Без свечений и светящихся обводок ---- */
+        .user-avatar.speaking, .user-avatar.speaking:hover { border-color: transparent !important; box-shadow: none !important; }
+        .sp-pad.playing, .sp-pad.playing:hover { box-shadow: none !important; border-color: transparent !important; }
+        .sp-row.playing { box-shadow: none !important; }
+        .server-icon.active { box-shadow: none !important; }
+        .call-action-btn:not(:disabled) { animation: none !important; }
+        .call-action-btn:not(:disabled):hover, .call-action-btn.btn-danger:not(:disabled):hover { box-shadow: none !important; }
+        .dw-send:hover, .be-actions .btn-primary:hover:not(:disabled) { box-shadow: none !important; }
+        .msg-text .mention-me[data-user]:hover { box-shadow: inset 0 0 0 1px var(--mc) !important; }
     </style>
 </head>
 <body>
