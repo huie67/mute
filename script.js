@@ -33,6 +33,9 @@ function applySinkToElement(el) {
 })();
 
 
+// Иконки кнопок «добавить GIF в коллекцию» (нужны и в чате, и в пикере)
+const GIF_ICON_PLUS_SM = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>';
+const GIF_ICON_CHECK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>';
 // Вход и регистрация вынесены в отдельную страницу login.html (login.js).
 const appContainer = document.getElementById('app-container');
 
@@ -8587,6 +8590,17 @@ function ensureEmojiPicker() {
         // Раздел GIF: убрать из коллекции / добавить свой / отправить
         const gifDel = e.target.closest('.my-gif-del');
         if (gifDel) { e.stopPropagation(); removeMyGif(gifDel.closest('.my-gif').dataset.id); return; }
+        const gifSave = e.target.closest('.my-gif-save');
+        if (gifSave) {
+            e.stopPropagation();
+            const it = gifSave.closest('.my-gif');
+            if (it && it.dataset.remoteUrl) {
+                addGifToCollection(it.dataset.remoteUrl, it.dataset.remoteName).then((ok) => {
+                    if (ok) { gifSave.classList.add('saved'); gifSave.innerHTML = GIF_ICON_CHECK; }
+                });
+            }
+            return;
+        }
         const gifItem = e.target.closest('.my-gif');
         if (gifItem && gifItem.dataset.remoteUrl && emojiPickerState) { const ru = gifItem.dataset.remoteUrl, rn = gifItem.dataset.remoteName; closeEmojiPicker(); sendRemoteGif(ru, rn); return; }
         if (gifItem && emojiPickerState) {
@@ -8970,6 +8984,16 @@ messagesDiv.addEventListener('click', (e) => {
 
     const chip = e.target.closest('.reaction-chip');
     if (chip) { toggleReaction(part.dataset.id, chip.dataset.emoji); return; }
+
+    const gifSaveBtn = e.target.closest('.chat-gif-save');
+    if (gifSaveBtn) {
+        e.stopPropagation();
+        const nm = gifSaveBtn.dataset.name;
+        addGifToCollection(gifSaveBtn.dataset.url, nm && nm !== 'image' ? nm : '').then((ok) => {
+            if (ok) { gifSaveBtn.classList.add('saved'); gifSaveBtn.innerHTML = GIF_ICON_CHECK; gifSaveBtn.title = 'Уже в коллекции'; }
+        });
+        return;
+    }
 
     const chatImg = e.target.closest('img.chat-image');
     if (chatImg) { openImageLightbox(chatImg.currentSrc || chatImg.src); return; }
@@ -9616,12 +9640,17 @@ function buildAttachmentsHtml(list) {
     const images = list.filter(a => a.kind === 'image');
     const files = list.filter(a => a.kind !== 'image');
     const img = (a) => `<img src="${escapeHtml(a.url)}" class="chat-image" alt="Изображение" loading="lazy" decoding="async">`;
+    // На GIF в чате — кнопка «в мою коллекцию»
+    const isGif = (a) => /\.gif(?:[?#]|$)/i.test(String(a.url || ''));
+    const saveBtn = (a) => isGif(a)
+        ? `<button type="button" class="chat-gif-save" data-url="${escapeHtml(a.url)}" data-name="${escapeHtml(a.name || '')}" title="Добавить в мои GIF">${GIF_ICON_PLUS_SM}</button>`
+        : '';
     let html = '';
     if (images.length === 1) {
-        html += `<div class="chat-image-wrap">${img(images[0])}</div>`;
+        html += `<div class="chat-image-wrap"><span class="chat-img-box">${img(images[0])}${saveBtn(images[0])}</span></div>`;
     } else if (images.length > 1) {
         html += `<div class="chat-gallery gallery-${Math.min(images.length, 4)}">` +
-            images.map(a => `<div class="chat-gallery-cell">${img(a)}</div>`).join('') + '</div>';
+            images.map(a => `<div class="chat-gallery-cell">${img(a)}${saveBtn(a)}</div>`).join('') + '</div>';
     }
     files.forEach(a => { html += buildFileCardHtml(a.url, a.name, a.size); });
     return html;
@@ -12879,7 +12908,12 @@ function gifSearchRenderResults() {
         img.decoding = 'async';
         img.draggable = false;
         img.src = g.preview || g.url;
-        item.appendChild(img);
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'my-gif-save' + (myGifs.some((x) => x.url === g.url) ? ' saved' : '');
+        save.title = 'Добавить в мою коллекцию';
+        save.innerHTML = save.classList.contains('saved') ? GIF_ICON_CHECK : GIF_ICON_PLUS_SM;
+        item.append(img, save);
         box.appendChild(item);
     });
     const note = document.createElement('div');
@@ -13037,6 +13071,33 @@ async function addMyGifFromUrl(raw) {
 
 function refreshGifTabIfOpen() {
     if (isGifTabOpen()) renderEmojiGrid();
+}
+
+// Добавляет GIF в личную коллекцию по готовой ссылке (из поиска или из чата).
+// Ссылки нашего Cloudinary и Klipy сервер принимает как есть, остальные он сам скачивает (addMyGifFromUrl).
+function isDirectGifHost(url) {
+    try {
+        const h = new URL(url).hostname.toLowerCase();
+        return h === 'res.cloudinary.com' || /(^|\.)klipy\.(com|co)$/.test(h);
+    } catch (e) { return false; }
+}
+async function addGifToCollection(url, name) {
+    url = String(url || '').trim();
+    if (!/^https:\/\//i.test(url)) { showToast('Не удалось добавить этот GIF'); return false; }
+    if (myGifs.some((g) => g.url === url)) { showToast('Этот GIF уже в вашей коллекции'); return true; }
+    if (myGifs.length >= MY_GIFS_MAX) { showToast(`В коллекции не больше ${MY_GIFS_MAX} GIF`); return false; }
+    if (!isDirectGifHost(url)) return addMyGifFromUrl(url);
+    myGifs.unshift({
+        id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        url,
+        name: String(name || '').trim().slice(0, 60) || gifNameFromUrl(url),
+        at: Date.now()
+    });
+    saveMyGifsLocal();
+    scheduleMyGifsPush();
+    showToast('GIF добавлен в вашу коллекцию');
+    refreshGifTabIfOpen();
+    return true;
 }
 
 function sendMyGif(g) {
