@@ -1,4 +1,4 @@
-// Серверная часть игр в Mute: команда /geo в чате, приглашения участникам голосового канала
+// Серверная часть игр в Mute: команды /game, /geo, /chess в чате, приглашения участникам голосового канала
 // и мини-хранилище вместо Firebase (то, что ждёт mute-backend.js: game:whoami, game:mapsKey, game:rtdb:*).
 //
 //   rooms/*            — комнаты игры, живут в памяти сервера
@@ -118,23 +118,27 @@ function attachSocket(io, socket, ctx) {
         return false;
     }
 
-    // Команда /geo в чате. Возвращает true, если текст был командой (тогда как сообщение он не отправляется).
-    function handleChatCommand(text) {
-        if (!/^\/(geo|гео)(\s|$)/i.test(String(text || '').trim())) return false;
+    // Игры, которые можно запустить. Команды чата -> игра.
+    const GAMES = { geo: 'GeoGame', chess: 'Шахматы' };
+    const COMMANDS = [
+        { re: /^\/(game|games|игра|игры)(\s|$)/i, picker: true },
+        { re: /^\/(geo|гео)(\s|$)/i, game: 'geo' },
+        { re: /^\/(chess|шахматы)(\s|$)/i, game: 'chess' },
+    ];
+
+    // Запуск игры для хоста: приглашения получают все, кто сейчас в его голосовом канале
+    function startSession(game) {
         const me = username();
-        if (!me) { socket.emit('chat notice', 'Сначала войдите в Mute.'); return true; }
+        if (!me) { socket.emit('chat notice', 'Сначала войдите в Mute.'); return false; }
+        if (!GAMES[game]) { socket.emit('chat notice', 'Неизвестная игра.'); return false; }
         const voiceRoom = ctx.getVoiceRoom();
         const members = voiceRoom && ctx.rooms[voiceRoom] ? ctx.rooms[voiceRoom] : null;
-        if (!members) {
-            socket.emit('chat notice', 'Чтобы запустить игру, зайдите в голосовой канал: приглашение получат все, кто в нём.');
-            return true;
-        }
         // Предыдущую игру этого хоста закрываем
         for (const s of [...sessions.values()]) if (s.hostSocketId === socket.id) cancelSession(io, s, 'Хост запустил новую игру');
 
         const seen = new Set([me.toLowerCase()]);
         const invitees = [];
-        for (const [sid, u] of Object.entries(members)) {
+        for (const [sid, u] of Object.entries(members || {})) {
             if (!u || !u.username || sid === socket.id) continue;
             const key = u.username.toLowerCase();
             if (seen.has(key) || !io.sockets.sockets.has(sid)) continue;
@@ -142,12 +146,28 @@ function attachSocket(io, socket, ctx) {
             invitees.push({ username: u.username, socketId: sid });
         }
         const id = 'g' + Date.now().toString(36) + (++sessionCounter);
-        sessions.set(id, { id, host: me, hostSocketId: socket.id, voiceRoom, code: null, invitees });
+        sessions.set(id, { id, game, host: me, hostSocketId: socket.id, voiceRoom: voiceRoom || null, code: null, invitees });
         setTimeout(() => sessions.delete(id), 3 * 60 * 60 * 1000).unref?.();
-        socket.emit('game:launch', { sessionId: id, invited: invitees.length });
-        if (!invitees.length) socket.emit('chat notice', 'В голосовом канале кроме вас никого нет — игра откроется, но приглашать некого.');
+        socket.emit('game:launch', { sessionId: id, invited: invitees.length, game });
+        if (!members) socket.emit('chat notice', 'Вы не в голосовом канале — игра откроется без приглашений, друзей можно позвать по юзернейму внутри игры.');
+        else if (!invitees.length) socket.emit('chat notice', 'В голосовом канале кроме вас никого нет — игра откроется, но приглашать некого.');
         return true;
     }
+
+    // Команды в чате: /game (экран выбора), /geo, /chess. Возвращает true, если текст был командой
+    // (тогда как сообщение он не отправляется).
+    function handleChatCommand(text) {
+        const t = String(text || '').trim();
+        const cmd = COMMANDS.find((c) => c.re.test(t));
+        if (!cmd) return false;
+        if (!username()) { socket.emit('chat notice', 'Сначала войдите в Mute.'); return true; }
+        if (cmd.picker) socket.emit('game:picker');
+        else startSession(cmd.game);
+        return true;
+    }
+
+    // Игра выбрана на экране /game
+    socket.on('game:start', ({ game } = {}) => { if (username()) startSession(String(game || '')); });
 
     // Хост создал комнату в игре — рассылаем приглашения
     socket.on('game:room', ({ sessionId, code } = {}) => {
@@ -157,7 +177,7 @@ function attachSocket(io, socket, ctx) {
         const d = socket.data || {};
         for (const inv of s.invitees) {
             const sock = io.sockets.sockets.get(inv.socketId);
-            if (sock) sock.emit('game:invite', { sessionId: s.id, code: s.code, from: d.displayName || d.username, fromUsername: d.username, avatar: d.avatar || '' });
+            if (sock) sock.emit('game:invite', { sessionId: s.id, game: s.game || 'geo', code: s.code, from: d.displayName || d.username, fromUsername: d.username, avatar: d.avatar || '' });
         }
     });
 
@@ -199,7 +219,7 @@ function attachSocket(io, socket, ctx) {
                 const d = socket.data || {};
                 for (const tg of targets) {
                     if (!s.invitees.some((i) => i.socketId === tg.sid)) s.invitees.push({ username: tg.u, socketId: tg.sid });
-                    tg.sk.emit('game:invite', { sessionId: s.id, code: s.code, from: d.displayName || d.username, fromUsername: d.username, avatar: d.avatar || '' });
+                    tg.sk.emit('game:invite', { sessionId: s.id, game: s.game || 'geo', code: s.code, from: d.displayName || d.username, fromUsername: d.username, avatar: d.avatar || '' });
                 }
                 return reply({ ok: true, username: targets[0].u });
             }
@@ -211,7 +231,7 @@ function attachSocket(io, socket, ctx) {
                 if (!hostUid || hostUid !== uid()) return reply({ error: 'not_host' });
                 for (const s of [...sessions.values()]) if (s.code === code) cancelSession(io, s, '');
                 const id = 'g' + Date.now().toString(36) + (++sessionCounter);
-                sessions.set(id, { id, host: username(), hostSocketId: socket.id, voiceRoom: null, code, invitees: [] });
+                sessions.set(id, { id, game: String(payload.game || 'geo'), host: username(), hostSocketId: socket.id, voiceRoom: null, code, invitees: [] });
                 setTimeout(() => sessions.delete(id), 3 * 60 * 60 * 1000).unref?.();
                 return reply({ ok: true });
             }

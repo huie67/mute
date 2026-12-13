@@ -13275,7 +13275,7 @@ async function syncMyGifsFromServer() {
 
 
 // =====================================================================
-// ИГРЫ В MUTE: команда /geo в чате → приглашение всем в голосовом канале
+// ИГРЫ В MUTE: /game открывает экран выбора, /geo и /chess запускают игру сразу
 // =====================================================================
 (function setupMuteGames() {
     const style = document.createElement('style');
@@ -13337,7 +13337,15 @@ async function syncMyGifsFromServer() {
     .gc-ok:hover{filter:brightness(.9)}`;
     document.head.appendChild(style);
 
-    let gameOverlay = null;     // { el, iframe, sessionId, isHost }
+    const SVG = (inner) => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+    const GAMES = {
+        picker: { title: 'Игры', url: '/games.html', icon: SVG('<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.7" r=".9" fill="currentColor"/>') },
+        geo:    { title: 'GeoGame', url: '/geo.html', icon: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>') },
+        chess:  { title: 'Шахматы', url: '/chess.html', icon: SVG('<text x="12" y="19.5" text-anchor="middle" font-size="21" stroke="none" fill="currentColor" font-family="Segoe UI Symbol,Noto Sans Symbols 2,Apple Symbols,DejaVu Sans,sans-serif">\u265E\uFE0E</text>') },
+    };
+    const gameInfo = (g) => GAMES[g] || GAMES.geo;
+
+    let gameOverlay = null;     // { el, iframe, icon, sessionId, isHost, game }  (game === 'picker' — экран выбора)
     const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
 
     window.muteGameBridge = {
@@ -13409,7 +13417,7 @@ async function syncMyGifsFromServer() {
         overlay.onclick = (e) => { if (e.target === overlay) close(); };
     }
 
-    function openGame(query, sessionId, isHost) {
+    function openGame(game, query, sessionId, isHost) {
         if (gameOverlay) return false;
         const host = document.querySelector('.main-content');
         const rail = document.getElementById('servers-rail');
@@ -13418,7 +13426,7 @@ async function syncMyGifsFromServer() {
         el.id = 'game-overlay';
         const iframe = document.createElement('iframe');
         iframe.setAttribute('allow', 'fullscreen; geolocation');
-        iframe.src = '/geo.html?' + query;
+        iframe.src = gameInfo(game).url + (query ? '?' + query : '');
         const close = document.createElement('button');
         close.id = 'game-overlay-close';
         close.textContent = '✕ Выйти из игры';
@@ -13429,14 +13437,32 @@ async function syncMyGifsFromServer() {
         const icon = document.createElement('div');
         icon.id = 'game-server-icon';
         icon.className = 'server-icon';
-        icon.title = 'GeoGame';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>';
+        icon.title = gameInfo(game).title;
+        icon.innerHTML = gameInfo(game).icon;
         icon.onclick = () => setGameVisible(el.style.display === 'none');
         rail.appendChild(icon);
 
-        gameOverlay = { el, iframe, icon, sessionId, isHost };
+        gameOverlay = { el, iframe, icon, sessionId, isHost, game };
         setGameVisible(true);
         return true;
+    }
+
+    // Экран выбора уже открыт как «канал» — выбранная игра заменяет его в том же окне и на той же иконке
+    function replacePicker(game, query, sessionId, isHost) {
+        const g = gameOverlay;
+        if (!g || g.game !== 'picker') return false;
+        g.game = game; g.sessionId = sessionId; g.isHost = isHost;
+        g.el.classList.remove('in-game');
+        g.iframe.src = gameInfo(game).url + (query ? '?' + query : '');
+        g.icon.title = gameInfo(game).title;
+        g.icon.innerHTML = gameInfo(game).icon;
+        setGameVisible(true);
+        return true;
+    }
+    // Запускает игру: заменяет экран выбора или открывает новое окно
+    function enterGame(game, query, sessionId, isHost) {
+        if (gameOverlay) return replacePicker(game, query, sessionId, isHost);
+        return openGame(game, query, sessionId, isHost);
     }
 
     // graceful=false: просим игру выйти из комнаты и ждём её ответа (или 1.5 с)
@@ -13453,6 +13479,7 @@ async function syncMyGifsFromServer() {
             if (g.isHost) socket.emit('game:closed', { sessionId: g.sessionId });
         };
         if (done) return finish();
+        if (g.game === 'picker') return finish();
         try { g.iframe.contentWindow.postMessage({ type: 'mute-game-close' }, location.origin); } catch (e) {}
         setTimeout(finish, 1500);
     }
@@ -13465,6 +13492,9 @@ async function syncMyGifsFromServer() {
             socket.emit('game:room', { sessionId: gameOverlay.sessionId, code: e.data.code });
         } else if (e.data.type === 'mute-game-closed') {
             closeGame(true);
+        } else if (e.data.type === 'mute-game-pick' && gameOverlay && gameOverlay.game === 'picker') {
+            // На экране выбора нажали на игру: сервер создаст сессию и пришлёт game:launch
+            if (GAMES[e.data.game] && e.data.game !== 'picker') socket.emit('game:start', { game: e.data.game });
         }
     });
 
@@ -13485,8 +13515,18 @@ async function syncMyGifsFromServer() {
     }
 
     // Хост: сервер принял /geo — открываем игру и создаём комнату
-    socket.on('game:launch', ({ sessionId, invited } = {}) => {
-        if (!openGame('mode=create', sessionId, true)) {
+    socket.on('game:picker', () => {
+        if (gameOverlay) {
+            if (gameOverlay.game === 'picker') setGameVisible(true);
+            else showToast('Игра уже открыта');
+            return;
+        }
+        openGame('picker', '', null, false);
+    });
+
+    socket.on('game:launch', ({ sessionId, invited, game } = {}) => {
+        game = GAMES[game] ? game : 'geo';
+        if (!enterGame(game, 'mode=create', sessionId, true)) {
             socket.emit('game:closed', { sessionId });
             showToast('Игра уже открыта');
             return;
@@ -13504,9 +13544,10 @@ async function syncMyGifsFromServer() {
         const el = document.querySelector(`.game-invite[data-session="${sessionId}"]`);
         if (el) el.remove();
     }
-    socket.on('game:invite', ({ sessionId, code, from, fromUsername } = {}) => {
+    socket.on('game:invite', ({ sessionId, code, from, fromUsername, game } = {}) => {
         if (!sessionId || !code) return;
-        if (gameOverlay) { socket.emit('game:invite:respond', { sessionId, accepted: false }); return; }
+        game = GAMES[game] ? game : 'geo';
+        if (gameOverlay && gameOverlay.game !== 'picker') { socket.emit('game:invite:respond', { sessionId, accepted: false }); return; }
         removeInvite(sessionId);
         const card = document.createElement('div');
         card.className = 'game-invite';
@@ -13515,11 +13556,11 @@ async function syncMyGifsFromServer() {
         head.className = 'game-invite-head';
         const icon = document.createElement('div');
         icon.className = 'game-invite-icon';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>';
+        icon.innerHTML = gameInfo(game).icon;
         const textWrap = document.createElement('div');
         const title = document.createElement('div');
         title.className = 'game-invite-title';
-        title.textContent = 'Приглашение в GeoGame';
+        title.textContent = 'Приглашение в ' + gameInfo(game).title;
         const sub = document.createElement('div');
         sub.className = 'game-invite-sub';
         const nameEl = document.createElement('b');
@@ -13535,7 +13576,7 @@ async function syncMyGifsFromServer() {
         const no = document.createElement('button'); no.className = 'gi-no'; no.textContent = 'Отклонить';
         yes.onclick = () => {
             card.remove();
-            if (openGame(`mode=join&code=${encodeURIComponent(code)}`, sessionId, false)) {
+            if (enterGame(game, `mode=join&code=${encodeURIComponent(code)}`, sessionId, false)) {
                 socket.emit('game:invite:respond', { sessionId, accepted: true });
             }
         };

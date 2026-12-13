@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игры</title>
+<style>
+  :root{
+    --bg-app:#0f1117; --bg-card:#181b22; --bg-elevated:#1f2430; --text:#f3f4f6; --text-muted:#9ca3af;
+    --border:#232733; --accent:#6366f1; --accent-hover:#4f46e5;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg-app);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{display:flex;flex-direction:column;overflow:auto}
+  header{display:flex;align-items:center;gap:14px;padding:22px 28px 6px}
+  header h1{margin:0;font-size:24px;font-weight:700;letter-spacing:.2px}
+  header p{margin:2px 0 0;color:var(--text-muted);font-size:14px}
+  .head-ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);flex-shrink:0}
+  #close{margin-left:auto;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+  #close:hover{background:var(--bg-card);color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;padding:22px 28px 28px}
+  .card{position:relative;display:flex;flex-direction:column;gap:14px;text-align:left;padding:0;border:1px solid var(--border);border-radius:20px;background:var(--bg-card);color:inherit;font:inherit;cursor:pointer;overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+  .card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+  .card:active{transform:translateY(-1px) scale(.99)}
+  .card[disabled]{opacity:.55;pointer-events:none}
+  .art{height:140px;display:flex;align-items:center;justify-content:center;color:#fff}
+  .art.geo{background:radial-gradient(circle at 30% 20%,#3b82f6,#0e7490 55%,#064e3b)}
+  .art.chess{background:conic-gradient(from 45deg,#2b2f3a 25%,#3c4252 0 50%,#2b2f3a 0 75%,#3c4252 0) 0 0/46px 46px}
+  .art svg{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+  .body{padding:0 18px 18px}
+  .body h2{margin:0 0 4px;font-size:18px}
+  .body p{margin:0 0 12px;color:var(--text-muted);font-size:13.5px}
+  .tag{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--bg-elevated);color:var(--text-muted);font-size:12px;font-weight:600}
+  .hint{padding:0 28px 24px;color:var(--text-muted);font-size:13px}
+  .hint b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-ic">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.7" r=".9" fill="currentColor"/></svg>
+  </div>
+  <div><h1>Игры</h1><p>Выберите игру — приглашение получат все, кто в вашем голосовом канале</p></div>
+  <button id="close" type="button">✕ Закрыть</button>
+</header>
+
+<div class="grid">
+  <button class="card" type="button" data-game="geo">
+    <div class="art geo">
+      <svg viewBox="0 0 24 24" width="84" height="84" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg>
+    </div>
+    <div class="body"><h2>GeoGame</h2><p>Угадывайте место на карте мира по панораме. Побеждает тот, кто ближе.</p><span class="tag">2–10 игроков</span></div>
+  </button>
+
+  <button class="card" type="button" data-game="chess">
+    <div class="art chess">
+      <span style="font-size:96px;line-height:1;font-family:\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'Apple Symbols\',\'DejaVu Sans\',sans-serif;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))">&#9822;&#xFE0E;</span>
+    </div>
+    <div class="body"><h2>Шахматы</h2><p>Классическая партия один на один: все правила, рокировка, ничья и реванш.</p><span class="tag">2 игрока</span></div>
+  </button>
+</div>
+<div class="hint">Не в голосовом канале? Игра всё равно откроется — позвать друга можно по юзернейму внутри игры.</div>
+
+<script>
+  // Подтягиваем тему Mute (окно того же origin)
+  try {
+    const cs = getComputedStyle(window.parent.document.body);
+    ['--bg-app','--bg-card','--bg-elevated','--text','--text-muted','--border','--accent','--accent-hover'].forEach((v) => {
+      const x = cs.getPropertyValue(v).trim();
+      if (x) document.documentElement.style.setProperty(v, x);
+    });
+  } catch (e) {}
+
+  const post = (m) => { try { window.parent.postMessage(m, location.origin); } catch (e) {} };
+  const cards = [...document.querySelectorAll('.card')];
+  cards.forEach((c) => c.addEventListener('click', () => {
+    cards.forEach((x) => (x.disabled = true));
+    post({ type: 'mute-game-pick', game: c.dataset.game });
+    // если сервер не ответил — снова даём выбрать
+    setTimeout(() => cards.forEach((x) => (x.disabled = false)), 5000);
+  }));
+  document.getElementById('close').addEventListener('click', () => post({ type: 'mute-game-closed' }));
+</script>
+</body>
+</html>

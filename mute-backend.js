@@ -13,7 +13,7 @@ if (!bridge) {
   const show = () => {
     const d = document.createElement('div');
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#14161c;color:#e8eaf0;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px';
-    d.textContent = 'Игра запускается из Mute: зайдите в голосовой канал и напишите в чате команду /geo — всем, кто в канале, придёт приглашение.';
+    d.textContent = 'Игра запускается из Mute: зайдите в голосовой канал и напишите в чате команду /game — всем, кто в канале, придёт приглашение.';
     document.body.appendChild(d);
   };
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
@@ -139,6 +139,6 @@ export async function inviteUser(username) {
 }
 
 // Хост вышел, а игра продолжилась: новый хост регистрирует себя как хоста приглашений
-export async function becomeHostSession(code) {
-  return await need().request('game:becomeHost', { code });
+export async function becomeHostSession(code, game) {
+  return await need().request('game:becomeHost', { code, game });
 }
