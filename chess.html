@@ -19,7 +19,7 @@
     --shadow:0 14px 44px rgba(0,0,0,.42);
     --sq-l:color-mix(in srgb,var(--accent) 10%,#e6e8f2);
     --sq-d:color-mix(in srgb,var(--accent) 52%,#262a3d);
-    --bs:min(calc(100vh - 110px),calc(100vw - 580px),780px);
+    --bs:max(260px,min(calc(100vh - 110px),calc(100vw - 580px),780px));
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg-app);color:var(--text);overflow:hidden;
@@ -131,9 +131,13 @@
   .box{background:color-mix(in srgb,var(--bg-card) 90%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
   #movesBox{flex:1;min-height:0;display:flex;flex-direction:column}
   #movesBox h4{margin:0;padding:12px 16px 8px;font-size:12px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-  #moves{flex:1;overflow:auto;padding:0 8px 8px;display:grid;grid-template-columns:32px 1fr 1fr;align-content:start;gap:2px 4px}
+  #moves{flex:1;overflow:auto;padding:0 8px 8px;display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);align-content:start;gap:2px 2px}
   #moves .n{color:var(--text-faint);text-align:right;padding:5px 6px 5px 0;font-variant-numeric:tabular-nums}
-  #moves .m{padding:5px 8px;border-radius:7px;cursor:pointer;font-weight:600}
+  #moves .m{display:flex;align-items:center;gap:5px;min-width:0;padding:5px 7px;border-radius:7px;cursor:pointer;font-weight:600;white-space:nowrap;overflow:hidden}
+  #moves .m svg{width:19px;height:19px;flex:none;margin:0}
+  #moves .m .cap{display:flex;align-items:center;gap:3px;margin-left:auto;padding-left:6px;opacity:.95}
+  #moves .m .cap::before{content:'×';color:var(--text-muted);font-weight:700}
+  #moves .m.cur .cap::before{color:rgba(255,255,255,.8)}
   #moves .m:hover{background:var(--surface-hover)} #moves .m.cur{background:var(--accent);color:#fff}
   #moves .empty{grid-column:1/-1;padding:6px 8px;color:var(--text-faint)}
   #offer{display:none;padding:12px;gap:10px;flex-direction:column;border-color:var(--accent)}
@@ -164,13 +168,13 @@
   .modal h3{margin:0;font-size:18px} .modal p{margin:-8px 0 0;color:var(--text-muted);font-size:13px}
   .modal .row button{flex:1;padding:12px;font-size:14px}
 
-  @media (max-width:980px){
-    :root{--bs:min(calc(100vw - 24px),calc(100vh - 330px),620px)}
-    #play.on{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 12px;overflow:auto}
-    #hp,#panel,#hudTop,#stage{position:static;transform:none}
-    #hp{flex-direction:row;gap:8px;width:var(--bs);flex-wrap:wrap} .hp-card{flex:1;min-width:150px;width:auto}
-    #panel{width:var(--bs);height:auto} #movesBox{max-height:140px}
-    #hudTop{order:-1}
+  /* Раскладка не меняется: слева игроки, по центру доска, справа ходы. В узком окне всё просто уменьшается */
+  @media (max-width:900px){
+    :root{--bs:max(220px,min(calc(100vh - 100px),calc(100vw - 420px)))}
+    .hp-card{width:150px;padding:5px 8px 5px 5px;gap:6px} .hp-av{width:28px;height:28px}
+    #hp{left:10px;top:10px} #panel{right:10px;top:10px;bottom:10px;width:190px}
+    #hudTop{font-size:12px;padding:6px 12px}
+    #moves .m{padding:4px 4px;gap:3px;font-size:12px} #moves .m svg{width:16px;height:16px} #moves .m .cap{padding-left:2px;gap:1px}
   }
 </style>
 </head>
@@ -567,6 +571,21 @@ function material(state) {
   return { lost, diff: score.w - score.b };
 }
 
+// Ход без латинских букв фигур: иконка фигуры + клетка (+ иконка съеденной фигуры)
+function moveHtml(i) {
+  const mvv = game.moves[i], before = game.states[i];
+  const piece = before.b[mvv.from], color = E.colorOf(piece);
+  if (mvv.castle) return miniSvg(color, 'K') + `<span>${mvv.castle === 'K' ? 'O-O' : 'O-O-O'}</span>`;
+  let txt = game.sans[i].replace(/^[KQRBN]/, '').replace('x', '').replace(/=[QRBN]/, '');
+  let html = miniSvg(color, piece.toUpperCase()) + `<span>${txt}</span>`;
+  if (mvv.promo) html += '<span style="color:var(--text-muted)">→</span>' + miniSvg(color, mvv.promo.toUpperCase());
+  if (mvv.cap) {
+    const capPiece = mvv.ep ? (color === 'w' ? 'p' : 'P') : before.b[mvv.to];
+    html += `<span class="cap">${miniSvg(E.colorOf(capPiece), capPiece.toUpperCase())}</span>`;
+  }
+  return html;
+}
+
 function render() {
   const last = game.states.length - 1;
   const idx = viewIdx === null ? last : Math.max(0, Math.min(last, viewIdx));
@@ -624,7 +643,7 @@ function render() {
     if (i % 2 === 0) { const n = document.createElement('div'); n.className = 'n'; n.textContent = (i / 2 + 1) + '.'; mv.appendChild(n); }
     const m = document.createElement('div');
     m.className = 'm' + (i + 1 === idx ? ' cur' : '');
-    m.textContent = game.sans[i];
+    m.innerHTML = moveHtml(i);
     m.onclick = () => { viewIdx = i + 1 === last ? null : i + 1; render(); };
     mv.appendChild(m);
   }
