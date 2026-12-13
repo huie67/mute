@@ -19,7 +19,8 @@
     --shadow:0 14px 44px rgba(0,0,0,.42);
     --sq-l:color-mix(in srgb,var(--accent) 10%,#e6e8f2);
     --sq-d:color-mix(in srgb,var(--accent) 52%,#262a3d);
-    --bs:max(260px,min(calc(100vh - 110px),calc(100vw - 560px),780px));
+    --bs:max(260px,min(calc(100vh - 90px),calc(100vw - 560px),1100px));
+    --colh:max(420px,calc(100vh - 28px));
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg-app);color:var(--text);overflow:hidden;
@@ -113,7 +114,7 @@
   #promo .pc{width:88%;height:88%}
 
   /* карточки игроков — как HP-карточки в GeoGame */
-  #hp{flex:none;align-self:flex-start;margin-top:calc((100vh - var(--bs))/2);display:flex;flex-direction:column;gap:6px;z-index:50}
+  #hp{flex:none;align-self:flex-start;margin-top:14px;display:flex;flex-direction:column;gap:6px;z-index:50}
   .hp-card{position:relative;display:flex;align-items:center;gap:9px;width:220px;padding:7px 12px 7px 7px;background:var(--hud-bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);transition:border-color .2s,box-shadow .2s}
   .hp-card.turn{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 2px 14px color-mix(in srgb,var(--accent) 45%,transparent)}
   .hp-av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--nick,var(--line));background:var(--bg-input);display:block}
@@ -129,7 +130,7 @@
   #hudTop.me{background:var(--accent);border-color:var(--accent);color:#fff}
   #hudTop.bad{background:var(--danger);border-color:var(--danger);color:#fff}
 
-  #panel{flex:none;width:260px;height:var(--bs);display:flex;flex-direction:column;gap:10px;z-index:50}
+  #panel{flex:none;width:260px;height:var(--colh);display:flex;flex-direction:column;gap:10px;z-index:50}
   .box{background:color-mix(in srgb,var(--bg-card) 90%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
   #movesBox{flex:1;min-height:0;display:flex;flex-direction:column}
   #movesBox h4{margin:0;padding:12px 16px 8px;font-size:12px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
@@ -197,8 +198,8 @@
      Мало места (доска не влезает в полный размер) — ходы и кнопки переезжают под ники, а доска занимает всё остальное. */
   #side{display:contents}
   #hp{order:0} #stageWrap{order:1} #panel{order:2}
-  #play.compact{--bs:max(220px,min(calc(100vh - 100px),calc(100vw - 330px),780px))}
-  #play.compact #side{display:flex;flex-direction:column;gap:10px;order:0;flex:none;width:236px;height:var(--bs);z-index:50}
+  #play.compact{--bs:max(220px,min(calc(100vh - 90px),calc(100vw - 330px),1100px))}
+  #play.compact #side{display:flex;flex-direction:column;gap:10px;order:0;flex:none;width:236px;height:var(--colh);z-index:50}
   #play.compact #hp{margin-top:0;align-self:stretch;flex:none}
   #play.compact .hp-card{width:100%}
   #play.compact #panel{order:0;flex:1 1 0;min-height:0;width:100%;height:auto;overflow-y:auto;overflow-x:hidden;gap:8px}
@@ -209,7 +210,7 @@
   #play.compact #moves .m{padding:5px 4px;gap:3px} #play.compact #moves .m svg.mini{width:16px;height:16px;margin:0} #play.compact #moves .m .bd{width:16px;height:16px} #play.compact #moves .m .cap{margin-left:0;gap:1px}
   @media (max-width:700px){
     #play.on{gap:10px;padding:0 10px}
-    #play.compact{--bs:max(200px,min(calc(100vh - 100px),calc(100vw - 270px),780px))}
+    #play.compact{--bs:max(200px,min(calc(100vh - 90px),calc(100vw - 270px),1100px))}
     #play.compact #side{width:186px}
     .hp-card{padding:5px 8px 5px 5px;gap:6px} .hp-av{width:28px;height:28px}
     #hudTop{font-size:12px;padding:6px 12px}
@@ -342,7 +343,6 @@
   <div class="btns">
     <button class="btn" id="endRematch" type="button">Реванш</button>
     <button class="btn soft" id="endAnalyze" type="button">Анализ партии</button>
-    <button class="btn soft" id="endView" type="button">Посмотреть партию</button>
     <button class="btn ghost" id="endLeave" type="button">Выйти</button>
   </div>
 </div></div>
@@ -467,7 +467,7 @@ function runAnim(an, flipped, elapsed) {
 
 // ---- Раскладка: хватает ли места на доску полного размера при трёх колонках ----
 function fitLayout() {
-  const full = Math.max(260, Math.min(innerHeight - 110, 780));
+  const full = Math.max(260, Math.min(innerHeight - 90, 1100));
   $('play').classList.toggle('compact', innerWidth - 560 < full);
 }
 window.addEventListener('resize', fitLayout);
@@ -573,17 +573,37 @@ function drawArrow(from, to) {
     <polygon fill="#22c55e" points="${x2 - ux * 0.08},${y2 - uy * 0.08} ${bx + px * 0.27},${by + py * 0.27} ${bx - px * 0.27},${by - py * 0.27}"/></g>`;
 }
 
-function showEval(ev, bestUci, depth, st, final) {
+function showEval(ev, depth, final) {
   if (!ev) return;
   $('evalFill').style.height = AI.winPct(ev.cp).toFixed(1) + '%';
   $('anEval').textContent = ev.over === 'mate' ? 'Мат' : ev.over === 'stalemate' ? 'Пат' : AI.evalText(ev);
   $('anDepth').textContent = ev.over ? '' : `глубина ${depth}${final ? '' : '…'}`;
-  const best = bestUci && E.parseMove(st, bestUci);
-  if (best) {
-    const pc = st.b[best.from];
-    $('anBest').innerHTML = `<span class="lbl">Лучший ход:</span>${miniSvg(E.colorOf(pc), pc.toUpperCase())}<span>${E.sqName(best.from)}→${E.sqName(best.to)}</span>`;
-    drawArrow(best.from, best.to);
-  } else { $('anBest').innerHTML = ''; drawArrow(null); }
+}
+
+// Лучший ход показываем для хода, который сейчас на доске: ищем его в позиции ДО этого хода
+let bestTok = 0;
+async function showBestMove(idx) {
+  const tok = ++bestTok;
+  const clear = () => { $('anBest').innerHTML = ''; drawArrow(null); };
+  if (!game) return clear();
+  const pi = idx > 0 ? idx - 1 : 0, st = game.states[pi];
+  if (terminalEval(st)) return clear();
+  let uci = review && review.bests && review.bests[pi] !== undefined ? review.bests[pi] : undefined;
+  if (uci === undefined) {
+    try {
+      const r = await ensureAnEngine().go(E.toFen(st), 'go movetime 700');
+      if (tok !== bestTok || r.cancelled) return;
+      uci = r.best;
+    } catch (e) { return; }
+  }
+  if (tok !== bestTok || !analysisOn) return;
+  const best = uci && E.parseMove(st, uci);
+  if (!best) return clear();
+  const played = idx > 0 ? E.moveStr(game.moves[idx - 1]) : null;
+  const pc = st.b[best.from];
+  const mv = `${miniSvg(E.colorOf(pc), pc.toUpperCase())}<span>${E.sqName(best.from)}→${E.sqName(best.to)}</span>`;
+  if (played && played === uci) { $('anBest').innerHTML = '<span class="lbl">Сыгран лучший ход</span>' + mv; drawArrow(null); }
+  else { $('anBest').innerHTML = `<span class="lbl">${played ? 'Лучше было:' : 'Лучший ход:'}</span>` + mv; drawArrow(best.from, best.to); }
 }
 
 function updateAnalysis() {
@@ -614,13 +634,14 @@ async function runAnalysis() {
   const st = game.states[idx];
   const tok = ++anTok;
   const term = terminalEval(st);
-  if (term) { showEval(term, null, 0, st, true); return; }
+  if (term) { showEval(term, 0, true); showBestMove(idx); return; }
   try {
     const eng = ensureAnEngine();
     $('anDepth').textContent = 'считаем…';
-    const r = await eng.go(E.toFen(st), 'go movetime 2500', (info) => { if (tok === anTok) showEval(AI.whiteEval(info, st.t), info.pv[0], info.depth, st, false); });
+    const r = await eng.go(E.toFen(st), 'go movetime 2500', (info) => { if (tok === anTok) showEval(AI.whiteEval(info, st.t), info.depth, false); });
     if (tok !== anTok || r.cancelled || !r.info) return;
-    showEval(AI.whiteEval(r.info, st.t), r.best, r.info.depth, st, true);
+    showEval(AI.whiteEval(r.info, st.t), r.info.depth, true);
+    showBestMove(idx);
   } catch (e) { console.error(e); $('anDepth').textContent = 'Stockfish не загрузился'; }
 }
 
@@ -668,7 +689,7 @@ async function runReview() {
       nLegal: E.legalMoves(st).length, prevBad: prev === 'mistake' || prev === 'blunder' });
     sum[color] += AI.moveAccuracy(wb, wb - loss); cnt[color]++;
   }
-  review = { len: moves.length, marks, acc: { w: cnt.w ? sum.w / cnt.w : null, b: cnt.b ? sum.b / cnt.b : null } };
+  review = { len: moves.length, marks, bests, acc: { w: cnt.w ? sum.w / cnt.w : null, b: cnt.b ? sum.b / cnt.b : null } };
   reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать заново'; prog.textContent = '';
   anKey = null;
   render();
@@ -1133,7 +1154,7 @@ const leaveAsk = () => {
 };
 $('bLeave').onclick = leaveAsk;
 $('endLeave').onclick = leaveAsk;
-$('endView').onclick = () => { endDismissed = true; $('end').classList.remove('on'); if (analysisAllowed() && !review) runReview(); };
+$('end').addEventListener('click', (e) => { if (e.target !== $('end')) return; endDismissed = true; $('end').classList.remove('on'); if (analysisAllowed() && !review) runReview(); });
 const rematch = () => {
   if (BOT) { botToken++; botBusy = false; review = null; return sync({ moves: [], result: null, drawOffer: null, rematch: null, white: room.black, black: room.white }); }
   return sync({ [`rematch/${me.uid}`]: true }).catch(() => {});
