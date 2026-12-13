@@ -14112,7 +14112,7 @@ async function syncMyGifsFromServer() {
             }
             addSep();
             items.push({ label: 'Открыть профиль', icon: ICONS.user, run: () => (row.querySelector('.user-avatar-wrap, .srv-av') || row).click() });
-            if (name) items.push({ label: 'Копировать ник', icon: ICONS.copy, run: () => copyText(name, 'Ник скопирован') });
+            if (name) items.push({ label: 'Копировать юз', icon: ICONS.copy, run: () => copyText(name, 'Юз скопирован') });
         }
 
         while (items[0] === 'sep') items.shift();
