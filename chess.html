@@ -86,7 +86,7 @@
   #play.on{align-items:center;justify-content:center;gap:16px;padding:0 16px}
   #stage{position:relative;flex:none;width:var(--bs);height:var(--bs)}
   #board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
-  .sq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden}
+  .sq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:visible}
   .sq.l{background:var(--sq-l)} .sq.d{background:var(--sq-d)}
   .sq.last::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,#f5c542 48%,transparent)}
   .sq.sel::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,#f5c542 75%,transparent)}
@@ -103,6 +103,7 @@
   .s{fill:var(--pf);stroke:var(--ps);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
   .ln{fill:none;stroke:var(--ps);stroke-width:1.5;stroke-linecap:round}
   .eye{fill:var(--ps);stroke:none}
+  .pc.ghost{position:absolute;left:5%;top:5%;z-index:1}
 
   #promo{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(8,10,16,.55);border-radius:12px}
   #promo.on{display:flex}
@@ -178,20 +179,39 @@
   #anAcc{font-size:12px;color:var(--text-muted);line-height:1.5}
   #anAcc b{color:var(--text)}
   #anBox button{padding:9px;font-size:13px}
-  .mk{font-style:normal;font-size:10.5px;font-weight:800;line-height:1.2;padding:1px 4px;border-radius:5px;margin-left:1px;flex:none}
-  .mk.inaccuracy{background:#f5c542;color:#222} .mk.mistake{background:#f97316;color:#fff} .mk.blunder{background:#ef4444;color:#fff}
+  /* значки оценки хода (как на chess.com) */
+  .bd{display:inline-flex;flex:none;width:17px;height:17px;vertical-align:middle}
+  .bd svg{width:100%;height:100%;display:block}
+  #moves .m .bd svg{width:100%;height:100%}
+  .sq .bdg{position:absolute;z-index:3;top:3%;right:3%;width:34%;height:34%;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));animation:bdpop .3s .14s cubic-bezier(.34,1.56,.64,1) both}
+  .sq .bdg svg{width:100%;height:100%;display:block}
+  @keyframes bdpop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+  #revProg{float:right;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent)}
   .modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px)}
   .modal.on{display:flex}
   .modal .card{width:380px;max-width:calc(100vw - 32px);padding:26px 28px 24px;background:var(--bg-card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px}
   .modal h3{margin:0;font-size:18px} .modal p{margin:-8px 0 0;color:var(--text-muted);font-size:13px}
   .modal .row button{flex:1;padding:12px;font-size:14px}
 
-  /* Раскладка не меняется: слева игроки, по центру доска, справа ходы. В узком окне всё просто уменьшается */
-  @media (max-width:900px){
-    :root{--bs:max(220px,min(calc(100vh - 100px),calc(100vw - 420px)))}
+  /* Раскладка. Места хватает — слева ники, по центру доска, справа ходы и кнопки.
+     Мало места (доска не влезает в полный размер) — ходы и кнопки переезжают под ники, а доска занимает всё остальное. */
+  #side{display:contents}
+  #hp{order:0} #stageWrap{order:1} #panel{order:2}
+  #play.compact{--bs:max(220px,min(calc(100vh - 100px),calc(100vw - 330px),780px))}
+  #play.compact #side{display:flex;flex-direction:column;gap:10px;order:0;flex:none;width:236px;height:var(--bs);z-index:50}
+  #play.compact #hp{margin-top:0;align-self:stretch;flex:none}
+  #play.compact .hp-card{width:100%}
+  #play.compact #panel{order:0;flex:1 1 0;min-height:0;width:100%;height:auto;overflow-y:auto;overflow-x:hidden;gap:8px}
+  #play.compact #movesBox{flex:1 1 auto;min-height:120px}
+  #play.compact #ctrl{gap:6px;padding:8px;flex:none} #play.compact #ctrl button{padding:8px 4px;font-size:12.5px}
+  #play.compact #anBox{flex:none}
+  #play.compact #moves{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}
+  #play.compact #moves .m{padding:5px 4px;gap:3px} #play.compact #moves .m svg.mini{width:16px;height:16px;margin:0} #play.compact #moves .m .bd{width:16px;height:16px} #play.compact #moves .m .cap{margin-left:0;gap:1px}
+  @media (max-width:700px){
     #play.on{gap:10px;padding:0 10px}
-    .hp-card{width:150px;padding:5px 8px 5px 5px;gap:6px} .hp-av{width:28px;height:28px}
-    #panel{width:190px}
+    #play.compact{--bs:max(200px,min(calc(100vh - 100px),calc(100vw - 270px),780px))}
+    #play.compact #side{width:186px}
+    .hp-card{padding:5px 8px 5px 5px;gap:6px} .hp-av{width:28px;height:28px}
     #hudTop{font-size:12px;padding:6px 12px}
     #moves .m{padding:4px 4px;gap:3px;font-size:12px} #moves .m svg{width:16px;height:16px} #moves .m .cap{margin-left:0;gap:1px}
   }
@@ -278,21 +298,13 @@
 
 <!-- Партия -->
 <div id="play" class="screen">
+  <div id="side">
   <div id="hp">
     <div class="hp-card" id="oppCard"><img class="hp-av" id="oppAv" alt=""><div class="hp-body"><div class="hp-top"><span class="hp-name" id="oppName">—</span><span class="sw" id="oppSw"></span></div><div class="hp-cap" id="oppCap"></div></div></div>
     <div class="hp-card" id="meCard"><img class="hp-av" id="meAv" alt=""><div class="hp-body"><div class="hp-top"><span class="hp-name" id="meName">—</span><span class="sw" id="meSw"></span></div><div class="hp-cap" id="meCap"></div></div></div>
   </div>
-  <div id="hudTop">Шахматы</div>
-  <div id="stageWrap">
-    <div id="evalbar" title="Оценка позиции: светлое — преимущество белых"><div id="evalFill"></div></div>
-    <div id="stage">
-      <div id="board"></div>
-      <svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
-      <div id="promo"><div class="opts" id="promoOpts"></div></div>
-    </div>
-  </div>
   <div id="panel">
-    <div class="box" id="movesBox"><h4>Ходы</h4><div id="moves"></div></div>
+    <div class="box" id="movesBox"><h4>Ходы<span id="revProg"></span></h4><div id="moves"></div></div>
     <div class="box" id="offer"><div class="t">Соперник предлагает ничью</div>
       <div class="row"><button class="btn" id="offerYes" type="button">Принять</button><button class="btn soft" id="offerNo" type="button">Отклонить</button></div></div>
     <div class="box" id="anBox">
@@ -309,6 +321,16 @@
       <button class="btn wide" id="bRematch" type="button" style="display:none">Реванш</button>
       <button class="btn soft wide" id="bAnalysis" type="button">Анализ</button>
       <button class="btn ghost wide" id="bLeave" type="button">Выйти из игры</button>
+    </div>
+  </div>
+  </div>
+  <div id="hudTop">Шахматы</div>
+  <div id="stageWrap">
+    <div id="evalbar" title="Оценка позиции: светлое — преимущество белых"><div id="evalFill"></div></div>
+    <div id="stage">
+      <div id="board"></div>
+      <svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+      <div id="promo"><div class="opts" id="promoOpts"></div></div>
     </div>
   </div>
 </div>
@@ -384,6 +406,72 @@ function avatarOf(p) {
 }
 const pieceSvg = (cls, t) => `<svg class="pc ${cls}" viewBox="0 0 45 45"><use href="#pc-${t.toUpperCase()}"/></svg>`;
 const miniSvg = (cls, t) => `<svg class="mini ${cls}" viewBox="0 0 45 45"><use href="#pc-${t}"/></svg>`;
+
+// ---- Значки оценки хода ----
+const TXT = (t, sz) => `<text x="10" y="${sz > 11 ? 14.6 : 13.8}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="${sz}" fill="#fff">${t}</text>`;
+const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.7 : 6; return (10 + r * Math.cos(a)).toFixed(2) + ',' + (10.7 + r * Math.sin(a)).toFixed(2); }).join(' ');
+const MARKS = {
+  brilliant:  { c: '#1baca6', n: 'Блестящий ход',  g: TXT('!!', 11.5) },
+  great:      { c: '#5c8bb0', n: 'Сильный ход',    g: TXT('!', 14) },
+  best:       { c: '#96bc4b', n: 'Лучший ход',     g: `<polygon points="${STAR}" fill="#fff"/>` },
+  excellent:  { c: '#96bc4b', n: 'Отличный ход',   g: '<path fill="#fff" d="M5.2 9.3h2.4v5.7H5.2zM8.6 9.4l2-3.8c.9-.1 1.6.6 1.4 1.5l-.4 1.8h2.8c.9 0 1.5.9 1.2 1.7l-1.2 3.7c-.2.6-.7.9-1.3.9H8.6z"/>' },
+  good:       { c: '#a1b08f', n: 'Хороший ход',    g: '<path d="M5.6 10.4l3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' },
+  book:       { c: '#a88865', n: 'Теория',         g: '<path fill="#fff" d="M3.8 6.2c2-.7 4-.5 6.2.7 2.2-1.2 4.2-1.4 6.2-.7v8c-2-.6-4-.4-6.2.8-2.2-1.2-4.2-1.4-6.2-.8z"/><path d="M10 6.9v8" stroke="#a88865" stroke-width="1"/>' },
+  inaccuracy: { c: '#f7c631', n: 'Неточность',     g: TXT('?!', 10.5) },
+  mistake:    { c: '#e58f2a', n: 'Ошибка',         g: TXT('?', 14) },
+  miss:       { c: '#ff7769', n: 'Упущенный шанс', g: '<path d="M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>' },
+  blunder:    { c: '#ca3431', n: 'Зевок',          g: TXT('??', 11.5) },
+};
+function badgeHtml(key, cls = 'bd') {
+  const m = MARKS[key];
+  return m ? `<span class="${cls}" title="${m.n}"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="${m.c}"/>${m.g}</svg></span>` : '';
+}
+
+// ---- Анимация фигур (FLIP через Web Animations) ----
+const ANIM_MS = 240;
+let prevShown = null, lastAnim = null;
+const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const pieceAt = (sq) => $('board').querySelector(`.sq[data-sq="${sq}"] .pc`);
+function slidePiece(el, fromSq, toSq, flipped, elapsed) {
+  if (!el) return;
+  const pos = (q) => (flipped ? [7 - (q & 7), 7 - (q >> 3)] : [q & 7, q >> 3]);
+  const [fx, fy] = pos(fromSq), [tx, ty] = pos(toSq), k = 100 / 0.9; // фигура занимает 90% клетки
+  el.style.zIndex = 5;
+  const a = el.animate([{ transform: `translate(${(fx - tx) * k}%, ${(fy - ty) * k}%)` }, { transform: 'translate(0,0)' }],
+    { duration: ANIM_MS, delay: -elapsed, easing: 'cubic-bezier(.25,.8,.3,1)' });
+  a.onfinish = a.oncancel = () => { el.style.zIndex = ''; };
+}
+function fadePiece(el, from, to, elapsed, remove) {
+  if (!el) return;
+  const a = el.animate([{ opacity: from }, { opacity: to }], { duration: ANIM_MS, delay: -elapsed, easing: 'ease-out', fill: remove ? 'forwards' : 'none' });
+  if (remove) a.onfinish = () => el.remove();
+}
+function runAnim(an, flipped, elapsed) {
+  const { m, before, dir } = an;
+  const white = E.colorOf(before.b[m.from]) === 'w';
+  const capSq = m.cap ? (m.ep ? m.to + (white ? 8 : -8) : m.to) : -1;
+  const rook = m.castle === 'K' ? [m.to + 1, m.to - 1] : m.castle === 'Q' ? [m.to - 2, m.to + 1] : null; // [откуда, куда]
+  if (dir > 0) {
+    slidePiece(pieceAt(m.to), m.from, m.to, flipped, elapsed);
+    if (rook) slidePiece(pieceAt(rook[1]), rook[0], rook[1], flipped, elapsed);
+    if (capSq >= 0 && before.b[capSq]) {          // съеденная фигура растворяется под приезжающей
+      const sqEl = $('board').querySelector(`.sq[data-sq="${capSq}"]`);
+      if (sqEl) { const t = document.createElement('div'); t.innerHTML = pieceSvg(E.colorOf(before.b[capSq]), before.b[capSq]); const g = t.firstChild; g.classList.add('ghost'); sqEl.appendChild(g); fadePiece(g, 1, 0, elapsed, true); }
+    }
+  } else {                                        // шаг назад: фигура едет обратно
+    slidePiece(pieceAt(m.from), m.to, m.from, flipped, elapsed);
+    if (rook) slidePiece(pieceAt(rook[0]), rook[1], rook[0], flipped, elapsed);
+    if (capSq >= 0) fadePiece(pieceAt(capSq), 0, 1, elapsed, false);
+  }
+}
+
+// ---- Раскладка: хватает ли места на доску полного размера при трёх колонках ----
+function fitLayout() {
+  const full = Math.max(260, Math.min(innerHeight - 110, 780));
+  $('play').classList.toggle('compact', innerWidth - 560 < full);
+}
+window.addEventListener('resize', fitLayout);
+fitLayout();
 
 
 // ====================== Режим «с ботом» (Stockfish) ======================
@@ -536,43 +624,59 @@ async function runAnalysis() {
   } catch (e) { console.error(e); $('anDepth').textContent = 'Stockfish не загрузился'; }
 }
 
-// Разбор партии: оцениваем каждую позицию и помечаем неточности, ошибки и зевки
+// Разбор партии: оцениваем каждую позицию (две лучшие линии) и ставим каждому ходу оценку — от «блестящего» до «зевка»
 async function runReview() {
   if (reviewing || !game || game.moves.length < 1) return;
   reviewing = true; anTok++;
-  if (anEng) anEng.stop();
-  const states = game.states.slice(), moves = game.moves.slice(), n = states.length;
-  const btn = $('bReview');
+  const states = game.states.slice(), moves = game.moves.slice(), sans = game.sans.slice(), n = states.length;
+  const btn = $('bReview'), prog = $('revProg');
   btn.disabled = true;
-  const evals = [];
+  const evals = [], bests = [], second = [];
+  let eng = null;
   try {
-    const eng = ensureAnEngine();
+    eng = ensureAnEngine();
+    eng.stop();
+    await eng.go(E.START_FEN, 'go depth 1');   // дожидаемся, пока движок освободится, и только потом меняем настройки
+    eng.setOptions({ MultiPV: 2 });
     for (let i = 0; i < n; i++) {
-      btn.textContent = `Разбор… ${i + 1}/${n}`;
+      btn.textContent = `Разбор… ${i + 1}/${n}`; prog.textContent = `разбор ${i + 1}/${n}`;
       const t = terminalEval(states[i]);
-      if (t) { evals.push(t.cp); continue; }
-      const r = await eng.go(E.toFen(states[i]), 'go movetime 180');
+      if (t) { evals.push(t.cp); bests.push(null); second.push(null); continue; }
+      const r = await eng.go(E.toFen(states[i]), 'go movetime 200');
       if (r.cancelled || !r.info) throw new Error('cancelled');
       evals.push(AI.whiteEval(r.info, states[i].t).cp);
+      bests.push(r.best);
+      second.push(r.infos && r.infos[2] ? AI.whiteEval(r.infos[2], states[i].t).cp : null);
     }
-  } catch (e) { reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать партию'; return; }
+  } catch (e) {
+    reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать партию'; prog.textContent = '';
+    try { if (eng) eng.setOptions({ MultiPV: 1 }); } catch (e2) {}
+    return;
+  }
+  try { eng.setOptions({ MultiPV: 1 }); } catch (e) {}
   const marks = [], sum = { w: 0, b: 0 }, cnt = { w: 0, b: 0 };
+  let book = true;
   for (let i = 0; i < moves.length; i++) {
-    const color = E.colorOf(states[i].b[moves[i].from]);
-    const before = AI.winPct(evals[i]), after = AI.winPct(evals[i + 1]);
-    const wb = color === 'w' ? before : 100 - before, wa = color === 'w' ? after : 100 - after;
-    marks[i] = AI.classify(wb - wa);
-    sum[color] += AI.moveAccuracy(wb, wa); cnt[color]++;
+    const st = states[i], mv = moves[i], color = E.colorOf(st.b[mv.from]);
+    const pov = (cp) => { const w = AI.winPct(cp); return color === 'w' ? w : 100 - w; };
+    const wb = pov(evals[i]), wa = pov(evals[i + 1]);
+    const isBest = bests[i] === E.moveStr(mv);
+    const loss = isBest ? 0 : Math.max(0, wb - wa);
+    book = book && AI.inBook(sans.slice(0, i + 1));
+    const prev = i > 0 ? marks[i - 1] : null;
+    marks[i] = AI.gradeMove({ E, st, move: mv, book, isBest, loss, wb, wa, w2: second[i] == null ? null : pov(second[i]),
+      nLegal: E.legalMoves(st).length, prevBad: prev === 'mistake' || prev === 'blunder' });
+    sum[color] += AI.moveAccuracy(wb, wb - loss); cnt[color]++;
   }
   review = { len: moves.length, marks, acc: { w: cnt.w ? sum.w / cnt.w : null, b: cnt.b ? sum.b / cnt.b : null } };
-  reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать заново';
+  reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать заново'; prog.textContent = '';
   anKey = null;
   render();
 }
 
 $('bAnalysis').onclick = () => { analysisOn = !analysisOn; anKey = null; render(); };
 $('bReview').onclick = runReview;
-$('endAnalyze').onclick = () => { endDismissed = true; analysisOn = true; anKey = null; $('end').classList.remove('on'); render(); };
+$('endAnalyze').onclick = () => { endDismissed = true; analysisOn = true; anKey = null; $('end').classList.remove('on'); render(); if (!review) runReview(); };
 
 // ====================== Комната ======================
 async function freeCode() {
@@ -814,7 +918,7 @@ function material(state) {
 function moveHtml(i) {
   const mvv = game.moves[i], before = game.states[i];
   const piece = before.b[mvv.from], color = E.colorOf(piece);
-  const mk = review && review.marks[i] ? `<i class="mk ${review.marks[i]}" title="${{ inaccuracy: 'Неточность', mistake: 'Ошибка', blunder: 'Зевок' }[review.marks[i]]}">${{ inaccuracy: '?!', mistake: '?', blunder: '??' }[review.marks[i]]}</i>` : '';
+  const mk = review && review.marks[i] ? badgeHtml(review.marks[i]) : '';
   if (mvv.castle) return miniSvg(color, 'K') + `<span>${mvv.castle === 'K' ? 'O-O' : 'O-O-O'}</span>` + mk;
   let txt = game.sans[i].replace(/^[KQRBN]/, '').replace('x', '').replace(/=[QRBN]/, '');
   let html = miniSvg(color, piece.toUpperCase()) + `<span>${txt}</span>` + mk;
@@ -848,6 +952,19 @@ function render() {
   const board = $('board');
   board.innerHTML = '';
   const lastMove = idx > 0 ? game.moves[idx - 1] : null;
+  // что именно анимировать: шаг вперёд/назад на один ход
+  const keys = game.moves.map(E.moveStr);
+  let anim = null, elapsed = 0;
+  if (prevShown && !reduceMotion()) {
+    const same = (n) => { for (let i = 0; i < n; i++) if (prevShown.keys[i] !== keys[i]) return false; return true; };
+    if (idx === prevShown.idx + 1 && same(prevShown.idx)) anim = { m: game.moves[idx - 1], before: game.states[idx - 1], dir: 1 };
+    else if (idx === prevShown.idx - 1 && prevShown.keys[idx] === keys[idx] && same(idx)) anim = { m: game.moves[idx], before: game.states[idx], dir: -1 };
+    const sig = (d) => idx + ':' + d + ':' + keys.join(',');
+    if (anim) lastAnim = { sig: sig(anim.dir), anim, t0: performance.now() };
+    else if (idx === prevShown.idx && lastAnim && lastAnim.sig === sig(lastAnim.anim.dir)) { anim = lastAnim.anim; elapsed = performance.now() - lastAnim.t0; } // перерисовка посреди анимации
+  }
+  prevShown = { idx, keys };
+  const lastMark = lastMove && review && review.marks[idx - 1];
   const kingSq = E.inCheck(st) ? E.findKing(st.b, st.t) : -1;
   const myTurn = live && !res && st.t === myColor;
   const targets = new Map();
@@ -870,10 +987,12 @@ function render() {
     if (dc === 0) html += `<span class="coord r">${8 - r}</span>`;
     if (dr === 7) html += `<span class="coord f">${E.FILES[c]}</span>`;
     if (p) html += pieceSvg(E.colorOf(p), p);
+    if (lastMark && sq === lastMove.to) html += badgeHtml(lastMark, 'bdg');
     el.innerHTML = html;
     frag.appendChild(el);
   }
   board.appendChild(frag);
+  if (anim && elapsed < ANIM_MS) runAnim(anim, flipped, elapsed);
 
   // ходы
   const mv = $('moves');
@@ -1014,7 +1133,7 @@ const leaveAsk = () => {
 };
 $('bLeave').onclick = leaveAsk;
 $('endLeave').onclick = leaveAsk;
-$('endView').onclick = () => { endDismissed = true; $('end').classList.remove('on'); };
+$('endView').onclick = () => { endDismissed = true; $('end').classList.remove('on'); if (analysisAllowed() && !review) runReview(); };
 const rematch = () => {
   if (BOT) { botToken++; botBusy = false; review = null; return sync({ moves: [], result: null, drawOffer: null, rematch: null, white: room.black, black: room.white }); }
   return sync({ [`rematch/${me.uid}`]: true }).catch(() => {});
