@@ -13988,9 +13988,18 @@ async function syncMyGifsFromServer() {
 // Содержимое зависит от того, куда кликнули: текст и поля ввода, ссылка, картинка/GIF,
 // сообщение в чате, участник. Shift + правая кнопка открывает обычное меню браузера.
 // =====================================================================
+// Клик по названию/значку в шапке окна — перезагрузка страницы (бренд — не область перетаскивания)
+(function setupTitlebarReload() {
+    const brand = document.getElementById('titlebar-brand');
+    if (!brand) return;
+    brand.addEventListener('click', () => location.reload());
+    brand.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.reload(); } });
+})();
+
 (function setupContextMenu() {
     let menuEl = null;
     let cleanup = null;
+    let activePart = null;   // сообщение, по которому открыто меню (подсвечено)
 
     const ICONS = {
         copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>',
@@ -14009,6 +14018,7 @@ async function syncMyGifsFromServer() {
     function closeMenu() {
         if (cleanup) { cleanup(); cleanup = null; }
         if (menuEl) { menuEl.remove(); menuEl = null; }
+        if (activePart) { activePart.classList.remove('ctx-active'); activePart = null; }
     }
 
     function copyText(text, okMsg) {
@@ -14176,6 +14186,8 @@ async function syncMyGifsFromServer() {
         e.preventDefault();
         const items = buildItems(e);
         if (!items.length) { closeMenu(); return; }
-        showMenu(items, e.clientX, e.clientY);
+        showMenu(items, e.clientX, e.clientY);   // showMenu сам сбрасывает прошлую подсветку
+        const msgPart = t.closest('.msg-part');
+        if (msgPart && messagesDiv && messagesDiv.contains(msgPart)) { activePart = msgPart; msgPart.classList.add('ctx-active'); }
     });
 })();

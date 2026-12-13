@@ -90,6 +90,15 @@
         if (bar) bar.addEventListener('dblclick', function (e) { if (!e.target.closest('.titlebar-btn')) w.toggleMaximize(); });
     })();
 
+
+    // Клик по названию/значку в шапке — перезагрузка страницы
+    (function () {
+        var brand = document.getElementById('titlebar-brand');
+        if (!brand) return;
+        brand.addEventListener('click', function () { location.reload(); });
+        brand.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.reload(); } });
+    })();
+
     // ---------- Форма ----------
     function showError(msg) {
         errorEl.textContent = msg || '';

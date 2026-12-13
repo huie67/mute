@@ -19,14 +19,14 @@
 </head>
 <body>
     <div id="app-titlebar" data-tauri-drag-region>
-        <div class="titlebar-brand" data-tauri-drag-region>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-tauri-drag-region>
+        <div class="titlebar-brand" id="titlebar-brand" title="Перезагрузить страницу" role="button" tabindex="0">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="2" width="6" height="12" rx="3"></rect>
                 <path d="M5 10a7 7 0 0 0 14 0"></path>
                 <line x1="12" y1="19" x2="12" y2="22"></line>
                 <line x1="8" y1="22" x2="16" y2="22"></line>
             </svg>
-            <span data-tauri-drag-region>Mute</span>
+            <span>Mute</span>
         </div>
         <div class="titlebar-controls">
             <button type="button" class="titlebar-btn" id="titlebar-minimize" title="Свернуть" aria-label="Свернуть">
