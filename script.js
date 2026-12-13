@@ -13494,7 +13494,8 @@ async function syncMyGifsFromServer() {
             closeGame(true);
         } else if (e.data.type === 'mute-game-pick' && gameOverlay && gameOverlay.game === 'picker') {
             // На экране выбора нажали на игру: сервер создаст сессию и пришлёт game:launch
-            if (GAMES[e.data.game] && e.data.game !== 'picker') socket.emit('game:start', { game: e.data.game });
+            if (e.data.game === 'chess-bot') replacePicker('chess', 'mode=bot', null, false); // партия с ботом идёт локально, сессия на сервере не нужна
+            else if (GAMES[e.data.game] && e.data.game !== 'picker') socket.emit('game:start', { game: e.data.game });
         }
     });
 

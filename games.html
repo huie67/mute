@@ -25,6 +25,7 @@
   .card[disabled]{opacity:.55;pointer-events:none}
   .art{height:140px;display:flex;align-items:center;justify-content:center;color:#fff}
   .art.geo{background:radial-gradient(circle at 30% 20%,#3b82f6,#0e7490 55%,#064e3b)}
+  .art.bot{background:radial-gradient(circle at 70% 20%,#8b5cf6,#4338ca 60%,#1e1b4b)}
   .art.chess{background:conic-gradient(from 45deg,#2b2f3a 25%,#3c4252 0 50%,#2b2f3a 0 75%,#3c4252 0) 0 0/46px 46px}
   .art svg{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
   .body{padding:0 18px 18px}
@@ -57,6 +58,13 @@
       <span style="font-size:96px;line-height:1;font-family:\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'Apple Symbols\',\'DejaVu Sans\',sans-serif;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))">&#9822;&#xFE0E;</span>
     </div>
     <div class="body"><h2>Шахматы</h2><p>Классическая партия один на один: все правила, рокировка, ничья и реванш.</p><span class="tag">2 игрока</span></div>
+  </button>
+
+  <button class="card" type="button" data-game="chess-bot">
+    <div class="art bot">
+      <svg viewBox="0 0 24 24" width="84" height="84" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="15" cy="13" r="1.3" fill="currentColor"/><path d="M9.5 16.3h5"/></svg>
+    </div>
+    <div class="body"><h2>Шахматы с ботом</h2><p>Играйте против Stockfish: 7 уровней сложности, подсказки и разбор партии.</p><span class="tag">1 игрок</span></div>
   </button>
 </div>
 <div class="hint">Не в голосовом канале? Игра всё равно откроется — позвать друга можно по юзернейму внутри игры.</div>
