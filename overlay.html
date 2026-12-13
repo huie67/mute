@@ -83,6 +83,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
     min-width: 0;
   }
+  .voice-row.speaking .voice-avatar { border-color: var(--ok); }
   .voice-row:not(.speaking) .voice-name { opacity: 0.85; }
   .voice-flags { margin-left: auto; display: flex; gap: 4px; flex: none; }
   .flag {

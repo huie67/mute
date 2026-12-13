@@ -4907,7 +4907,8 @@
         }
 
         /* ---- Без свечений и светящихся обводок ---- */
-        .user-avatar.speaking, .user-avatar.speaking:hover { border-color: transparent !important; box-shadow: none !important; }
+        /* Кружок говорящего — обычная рамка, без свечения */
+        .user-avatar.speaking, .user-avatar.speaking:hover { border-color: var(--success) !important; box-shadow: none !important; }
         .sp-pad.playing, .sp-pad.playing:hover { box-shadow: none !important; border-color: transparent !important; }
         .sp-row.playing { box-shadow: none !important; }
         .server-icon.active { box-shadow: none !important; }

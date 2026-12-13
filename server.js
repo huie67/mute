@@ -2676,6 +2676,23 @@ io.on('connection', (socket) => {
             activity: currentUserData.activity || null,
             peerId: peerId
         });
+        // Новичку — пороги гейта тех, кто уже в комнате: по ним у него считается кружок «говорит» у собеседников
+        const gates = {};
+        for (const sid of Object.keys(rooms[room])) {
+            const e = rooms[room][sid];
+            if (sid !== socket.id && e && e.peerId && typeof e.gateTh === 'number') gates[e.peerId] = e.gateTh;
+        }
+        if (Object.keys(gates).length) socket.emit('gate infos', gates);
+    });
+
+    // Порог гейта участника (дБ) или null, если гейта нет/рация. Сервер только запоминает и пересылает остальным.
+    socket.on('gate info', ({ th } = {}) => {
+        if (!currentUserRoom || !rooms[currentUserRoom] || !rooms[currentUserRoom][socket.id]) return;
+        const v = (typeof th === 'number' && isFinite(th)) ? Math.max(-100, Math.min(0, th)) : null;
+        rooms[currentUserRoom][socket.id].gateTh = v;
+        if (socket.data && socket.data.peerId) {
+            socket.to(currentUserRoom).emit('gate info', { peerId: socket.data.peerId, th: v });
+        }
     });
 
     socket.on('get room users', (room) => {

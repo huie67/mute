@@ -4431,6 +4431,7 @@ socket.on('connect', () => {
     const restoreSubscriptions = () => {
         if (currentUser.room) {
             socket.emit('join room', { room: currentUser.room, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened, auto: true });
+    sendGateInfo(true);
         }
         if (selectedRoom) {
             // заодно перезагрузит историю чата — подтянет пропущенные сообщения
@@ -4848,6 +4849,42 @@ function getRmsDb(analyser, floatBuffer) {
     return rms > 0 ? 20 * Math.log10(rms) : -100;
 }
 
+// Детектор речи для кружка вокруг аватарки — по порогу ГЕЙТА, как и сам гейт:
+//  • у вас — по вашему порогу и вашему времени удержания (настройки гейта);
+//  • у собеседника — по ЕГО порогу (он присылает его через сервер, см. 'gate info');
+//    пока порог неизвестен или у него гейт выключен, берём REMOTE_SPEECH_DEFAULT_DB.
+// Работает на тех же замерах уровня, что уже приходят от аудио-узла: один if-сравнение на замер, без доп. нагрузки.
+const REMOTE_SPEECH_DEFAULT_DB = -55;
+const REMOTE_SPEECH_MARGIN_DB = 3;   // запас на сжатие/шумоподавление по дороге
+const REMOTE_SPEECH_HOLD_MS = 300;
+const peerGateTh = {};               // peerId -> порог гейта собеседника (дБ)
+function createSpeechDetector(getThreshold, getHoldMs) {
+    let active = false, lastLoud = 0;
+    const detect = (db) => {
+        const th = getThreshold();
+        const now = performance.now();
+        if (db > th) {
+            lastLoud = now;
+            active = true;
+        } else if (active && db < th - GATE_HYSTERESIS_DB && now - lastLoud > getHoldMs()) {
+            active = false;
+        }
+        return active;
+    };
+    detect.reset = () => { active = false; };
+    return detect;
+}
+// Сообщаем остальным в комнате свой порог (если гейт выключен или рация — null)
+let gateInfoTimer = null;
+function sendGateInfo(immediate) {
+    clearTimeout(gateInfoTimer);
+    const go = () => {
+        if (typeof socket === 'undefined' || !socket || !currentUser.room) return;
+        socket.emit('gate info', { th: (gateEnabled && !pttEnabled) ? gateThreshold : null });
+    };
+    if (immediate) go(); else gateInfoTimer = setTimeout(go, 400);   // пока тянете ползунок — не спамим
+}
+
 // Основной путь: AudioWorkletNode сам присылает готовое значение в дБ через порт
 // примерно раз в 50мс — здесь просто реагируем на уже посчитанные данные, никакого
 // собственного цикла опроса на главном потоке не крутится вообще.
@@ -4860,6 +4897,8 @@ function processAudioLevel(node) {
 
     let messageCount = 0;
     let lastIsSpeaking = null;
+    let lastVisualSpeaking = false;
+    const speechDetect = createSpeechDetector(() => gateThreshold, () => gateHangoverMs);
 
     localNode.port.onmessage = (event) => {
         if (analyserNode !== localNode) {
@@ -4907,12 +4946,16 @@ function processAudioLevel(node) {
         if (isSpeaking !== lastIsSpeaking) {
             lastIsSpeaking = isSpeaking;
             applyGateToMicTrack(); // функциональная часть — работает всегда, даже в низкой производительности
-            if (!lowPerfActive()) {
-                if (!myAvatarElem || !myAvatarElem.isConnected) myAvatarElem = document.getElementById(`avatar-${myPeerId}`);
-                if (myAvatarElem) myAvatarElem.classList.toggle('speaking', isSpeaking);
-            }
         } else if (gateTrackNeedsSync()) {
             applyGateToMicTrack();
+        }
+        // Кружок: микрофон передаёт И громкость выше вашего порога гейта (даже если гейт выключен или рация)
+        if (!isSpeaking) speechDetect.reset();
+        const visualSpeaking = isSpeaking && speechDetect(volumeDb);
+        if (visualSpeaking !== lastVisualSpeaking && !lowPerfActive()) {
+            lastVisualSpeaking = visualSpeaking;
+            if (!myAvatarElem || !myAvatarElem.isConnected) myAvatarElem = document.getElementById(`avatar-${myPeerId}`);
+            if (myAvatarElem) myAvatarElem.classList.toggle('speaking', visualSpeaking);
         }
     };
 }
@@ -4929,6 +4972,8 @@ function processAudioLevelFallback(node) {
     const intervalId = setInterval(check, 50);
     let tickCount = 0;
     let lastIsSpeaking = null;
+    let lastVisualSpeaking = false;
+    const speechDetect = createSpeechDetector(() => gateThreshold, () => gateHangoverMs);
 
     function check() {
         if (analyserNode !== localAnalyser) {
@@ -4972,12 +5017,16 @@ function processAudioLevelFallback(node) {
         if (isSpeaking !== lastIsSpeaking) {
             lastIsSpeaking = isSpeaking;
             applyGateToMicTrack(); // функциональная часть — работает всегда, даже в низкой производительности
-            if (!lowPerfActive()) {
-                if (!myAvatarElem || !myAvatarElem.isConnected) myAvatarElem = document.getElementById(`avatar-${myPeerId}`);
-                if (myAvatarElem) myAvatarElem.classList.toggle('speaking', isSpeaking);
-            }
         } else if (gateTrackNeedsSync()) {
             applyGateToMicTrack();
+        }
+        // Кружок: микрофон передаёт И громкость выше вашего порога гейта (даже если гейт выключен или рация)
+        if (!isSpeaking) speechDetect.reset();
+        const visualSpeaking = isSpeaking && speechDetect(volumeDb);
+        if (visualSpeaking !== lastVisualSpeaking && !lowPerfActive()) {
+            lastVisualSpeaking = visualSpeaking;
+            if (!myAvatarElem || !myAvatarElem.isConnected) myAvatarElem = document.getElementById(`avatar-${myPeerId}`);
+            if (myAvatarElem) myAvatarElem.classList.toggle('speaking', visualSpeaking);
         }
     }
     check();
@@ -5113,6 +5162,7 @@ function processRemoteAudioLevel(peerId, node) {
     const localNode = node;
     let avatarElem = document.getElementById(`avatar-${peerId}`);
     let lastIsSpeaking = null;
+    const speechDetect = createSpeechDetector(() => (typeof peerGateTh[peerId] === 'number' ? peerGateTh[peerId] : REMOTE_SPEECH_DEFAULT_DB) - REMOTE_SPEECH_MARGIN_DB, () => REMOTE_SPEECH_HOLD_MS);
 
     localNode.port.onmessage = (event) => {
         if (remoteAnalysers[peerId] !== localNode) {
@@ -5121,7 +5171,7 @@ function processRemoteAudioLevel(peerId, node) {
         }
         if (lowPerfActive()) return; // индикатор говорящего у собеседника — чисто визуальный, никто его сейчас не видит
         const volumeDb = event.data;
-        const isSpeaking = volumeDb > gateThreshold && !isDeafened;
+        const isSpeaking = !isDeafened && speechDetect(volumeDb);
 
         if (isSpeaking !== lastIsSpeaking) {
             lastIsSpeaking = isSpeaking;
@@ -5139,6 +5189,7 @@ function processRemoteAudioLevelFallback(peerId, node) {
 
     let avatarElem = document.getElementById(`avatar-${peerId}`);
     let lastIsSpeaking = null;
+    const speechDetect = createSpeechDetector(() => (typeof peerGateTh[peerId] === 'number' ? peerGateTh[peerId] : REMOTE_SPEECH_DEFAULT_DB) - REMOTE_SPEECH_MARGIN_DB, () => REMOTE_SPEECH_HOLD_MS);
 
     const intervalId = setInterval(checkRemote, 50);
     let fallbackTick = 0;
@@ -5152,7 +5203,7 @@ function processRemoteAudioLevelFallback(peerId, node) {
         // Окно неактивно, но режим низкой производительности выключен — урезаем до раза в секунду
         if (windowIsInactive() && (++fallbackTick % 20) !== 0) return;
         let volumeDb = getRmsDb(analyser, dataArray);
-        const isSpeaking = volumeDb > gateThreshold && !isDeafened;
+        const isSpeaking = !isDeafened && speechDetect(volumeDb);
 
         if (isSpeaking !== lastIsSpeaking) {
             lastIsSpeaking = isSpeaking;
@@ -5318,6 +5369,7 @@ function connectToSelectedRoom() {
     screenBtn.title = '';
 
     socket.emit('join room', { room: selectedRoom, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
+    sendGateInfo(true);
     if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     playJoinSound();
     // Если вы зашли в пустой канал, пока никто не ответит, играет мелодия ожидания (см. outgoingRingUpdate).
@@ -6250,7 +6302,16 @@ socket.on('user connected', ({ username, avatar, peerId, displayName, banner }) 
     // новый вход. Звук входа определяется по разнице списков в 'room users'.
 });
 
+socket.on('gate info', ({ peerId, th } = {}) => {
+    if (!peerId) return;
+    if (typeof th === 'number') peerGateTh[peerId] = th; else delete peerGateTh[peerId];
+});
+socket.on('gate infos', (map) => {
+    if (map && typeof map === 'object') Object.keys(map).forEach((pid) => { if (typeof map[pid] === 'number') peerGateTh[pid] = map[pid]; });
+});
+
 socket.on('user disconnected', (peerId) => {
+    delete peerGateTh[peerId];
     markPeerLeft(peerId);
     const wasPresent = !!connectedUsers[peerId];
     delete connectedUsers[peerId];
@@ -8166,6 +8227,7 @@ if (micVolumeSlider) {
     check.checked = pttEnabled;
     check.addEventListener('change', () => {
         pttEnabled = check.checked;
+        sendGateInfo();
         pttHeld = false;
         if (pttReleaseTimer) { clearTimeout(pttReleaseTimer); pttReleaseTimer = null; }
         if (pttEnabled && gateCloseTimer) { clearTimeout(gateCloseTimer); gateCloseTimer = null; }
@@ -8246,6 +8308,7 @@ if (micVolumeSlider) {
 
 thresholdSlider.addEventListener('input', (e) => {
     gateThreshold = parseInt(e.target.value, 10);
+        sendGateInfo();
     thresholdValueDisplay.innerText = `${gateThreshold} дБ`;
     let posPercent = ((gateThreshold + 70) / 60) * 100;
     thresholdIndicator.style.left = `${posPercent}%`;
@@ -8262,6 +8325,7 @@ if (gateHangoverSlider) {
 
 gateEnabledCheck.addEventListener('change', (e) => {
     gateEnabled = e.target.checked;
+        sendGateInfo();
     if (!gateEnabled) {
         // Гейт выключен — считаем канал всегда "открытым" по громкости,
         // передача теперь зависит только от ручного мьюта/дефена.
