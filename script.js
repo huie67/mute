@@ -13981,3 +13981,201 @@ async function syncMyGifsFromServer() {
     }
     applyState();
 })();
+
+
+// =====================================================================
+// Своё меню по правой кнопке мыши (вместо стандартного меню браузера).
+// Содержимое зависит от того, куда кликнули: текст и поля ввода, ссылка, картинка/GIF,
+// сообщение в чате, участник. Shift + правая кнопка открывает обычное меню браузера.
+// =====================================================================
+(function setupContextMenu() {
+    let menuEl = null;
+    let cleanup = null;
+
+    const ICONS = {
+        copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>',
+        cut: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"></path></svg>',
+        paste: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"></rect><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"></path></svg>',
+        all: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"></path><rect x="8" y="8" width="8" height="8" rx="1"></rect></svg>',
+        link: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg>',
+        open: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"></path><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>',
+        plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>',
+        reply: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"></path><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>',
+        react: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><path d="M9 9h.01M15 9h.01"></path></svg>',
+        user: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>',
+        trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg>'
+    };
+
+    function closeMenu() {
+        if (cleanup) { cleanup(); cleanup = null; }
+        if (menuEl) { menuEl.remove(); menuEl = null; }
+    }
+
+    function copyText(text, okMsg) {
+        copyTextToClipboard(String(text || '')).then((ok) => showToast(ok ? (okMsg || 'Скопировано') : 'Не удалось скопировать', 2000));
+    }
+
+    function getSelectionText(editable) {
+        if (editable && typeof editable.selectionStart === 'number') {
+            return editable.value.substring(editable.selectionStart, editable.selectionEnd);
+        }
+        const sel = window.getSelection();
+        return sel ? sel.toString() : '';
+    }
+
+    // Список пунктов для места клика. Пункт: { label, icon, run, danger, disabled } или 'sep'
+    function buildItems(e) {
+        const t = e.target;
+        const items = [];
+        const addSep = () => { if (items.length && items[items.length - 1] !== 'sep') items.push('sep'); };
+
+        // 1) Поля ввода
+        const editable = t.closest('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="file"]), textarea, [contenteditable="true"]');
+        if (editable) {
+            const readOnly = editable.readOnly || editable.disabled;
+            const sel = getSelectionText(editable);
+            if (!readOnly) items.push({ label: 'Вырезать', icon: ICONS.cut, disabled: !sel, run: () => { editable.focus(); document.execCommand('cut'); } });
+            items.push({ label: 'Копировать', icon: ICONS.copy, disabled: !sel, run: () => { editable.focus(); document.execCommand('copy'); } });
+            if (!readOnly) {
+                items.push({
+                    label: 'Вставить', icon: ICONS.paste,
+                    run: async () => {
+                        try {
+                            const text = await navigator.clipboard.readText();
+                            editable.focus();
+                            if (!document.execCommand('insertText', false, text) && typeof editable.value === 'string') {
+                                editable.value += text;
+                                editable.dispatchEvent(new Event('input', { bubbles: true }));
+                            }
+                        } catch (err) { showToast('Нет доступа к буферу обмена — вставьте через Ctrl+V', 3000); }
+                    }
+                });
+            }
+            items.push('sep');
+            items.push({ label: 'Выделить всё', icon: ICONS.all, run: () => { editable.focus(); if (editable.select) editable.select(); else document.execCommand('selectAll'); } });
+            return items;
+        }
+
+        // 2) Выделенный текст
+        const selText = getSelectionText(null).trim();
+        if (selText) items.push({ label: 'Копировать', icon: ICONS.copy, run: () => copyText(selText) });
+
+        // 3) Ссылка
+        const link = t.closest('a[href]');
+        if (link && /^https?:/i.test(link.href) && !link.classList.contains('chat-file-card')) {
+            addSep();
+            items.push({ label: 'Открыть ссылку', icon: ICONS.open, run: () => link.click() });
+            items.push({ label: 'Копировать ссылку', icon: ICONS.link, run: () => copyText(link.href, 'Ссылка скопирована') });
+        }
+
+        // 4) Картинка / GIF в чате
+        const img = t.closest('img.chat-image');
+        if (img) {
+            const src = img.currentSrc || img.src;
+            addSep();
+            items.push({ label: 'Открыть', icon: ICONS.open, run: () => img.click() });
+            if (/\.gif(?:[?#]|$)/i.test(src)) items.push({ label: 'Добавить в мои GIF', icon: ICONS.plus, run: () => addGifToCollection(src, '') });
+            items.push({ label: 'Копировать ссылку на картинку', icon: ICONS.link, run: () => copyText(src, 'Ссылка скопирована') });
+        }
+
+        // 5) Сообщение в чате
+        const part = t.closest('.msg-part');
+        if (part && messagesDiv && messagesDiv.contains(part)) {
+            addSep();
+            const q = (sel) => part.querySelector(sel);
+            const reply = q('.msg-act-reply'), react = q('.msg-act-react'), del = q('.msg-delete-btn');
+            const text = String((part._msg && part._msg.text) || (q('.msg-text') && q('.msg-text').innerText) || '').trim();
+            if (reply) items.push({ label: 'Ответить', icon: ICONS.reply, run: () => reply.click() });
+            if (react) items.push({ label: 'Добавить реакцию', icon: ICONS.react, run: () => react.click() });
+            if (text) items.push({ label: 'Копировать текст', icon: ICONS.copy, run: () => copyText(text) });
+            if (del) { items.push('sep'); items.push({ label: 'Удалить сообщение', icon: ICONS.trash, danger: true, run: () => del.click() }); }
+        }
+
+        // 6) Участник (список и звонок)
+        const row = t.closest('.voice-user-row, .srv-member');
+        if (row) {
+            const holder = row.querySelector('[data-user]');
+            let name = holder ? holder.dataset.user : '';
+            if (!name) {
+                const n = row.querySelector('.srv-mname span, .user-name, .username');
+                name = n ? n.textContent.replace(/\s*\(вы\)\s*$/, '').trim() : '';
+            }
+            addSep();
+            items.push({ label: 'Открыть профиль', icon: ICONS.user, run: () => (row.querySelector('.user-avatar-wrap, .srv-av') || row).click() });
+            if (name) items.push({ label: 'Копировать ник', icon: ICONS.copy, run: () => copyText(name, 'Ник скопирован') });
+        }
+
+        while (items[0] === 'sep') items.shift();
+        while (items[items.length - 1] === 'sep') items.pop();
+        return items;
+    }
+
+    function showMenu(items, x, y) {
+        closeMenu();
+        const el = document.createElement('div');
+        el.className = 'ctx-menu';
+        el.setAttribute('role', 'menu');
+        const buttons = [];
+        items.forEach((it) => {
+            if (it === 'sep') { const s = document.createElement('div'); s.className = 'ctx-sep'; el.appendChild(s); return; }
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ctx-item' + (it.danger ? ' danger' : '');
+            b.setAttribute('role', 'menuitem');
+            b.disabled = !!it.disabled;
+            b.innerHTML = `<span class="ctx-ico">${it.icon || ''}</span><span class="ctx-label"></span>`;
+            b.querySelector('.ctx-label').textContent = it.label;
+            b.addEventListener('click', () => { closeMenu(); try { it.run(); } catch (err) { console.error('[Меню]', err); } });
+            el.appendChild(b);
+            buttons.push(b);
+        });
+        // не уводим фокус/выделение из поля, по которому кликнули
+        el.addEventListener('mousedown', (ev) => ev.preventDefault());
+        el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+        document.body.appendChild(el);
+        menuEl = el;
+
+        const r = el.getBoundingClientRect();
+        const left = Math.max(6, Math.min(x, window.innerWidth - r.width - 6));
+        const top = Math.max(6, Math.min(y, window.innerHeight - r.height - 6));
+        el.style.left = left + 'px';
+        el.style.top = top + 'px';
+
+        let idx = -1;
+        const focusAt = (i) => {
+            const enabled = buttons.filter((b) => !b.disabled);
+            if (!enabled.length) return;
+            idx = (i + enabled.length) % enabled.length;
+            enabled[idx].focus({ preventScroll: true });
+        };
+        const onDown = (ev) => { if (menuEl && !menuEl.contains(ev.target)) closeMenu(); };
+        const onKey = (ev) => {
+            if (ev.key === 'Escape') { ev.preventDefault(); closeMenu(); }
+            else if (ev.key === 'ArrowDown') { ev.preventDefault(); focusAt(idx + 1); }
+            else if (ev.key === 'ArrowUp') { ev.preventDefault(); focusAt(idx < 0 ? -1 : idx - 1); }
+        };
+        document.addEventListener('mousedown', onDown, true);
+        document.addEventListener('keydown', onKey, true);
+        window.addEventListener('wheel', closeMenu, { passive: true, once: true });
+        window.addEventListener('resize', closeMenu, { once: true });
+        window.addEventListener('blur', closeMenu, { once: true });
+        cleanup = () => {
+            document.removeEventListener('mousedown', onDown, true);
+            document.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('wheel', closeMenu);
+            window.removeEventListener('resize', closeMenu);
+            window.removeEventListener('blur', closeMenu);
+        };
+    }
+
+    document.addEventListener('contextmenu', (e) => {
+        if (e.shiftKey) return;                              // Shift + ПКМ — обычное меню браузера
+        const t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('canvas')) return;                     // карта игры обрабатывает ПКМ сама
+        e.preventDefault();
+        const items = buildItems(e);
+        if (!items.length) { closeMenu(); return; }
+        showMenu(items, e.clientX, e.clientY);
+    });
+})();
