@@ -2696,7 +2696,8 @@ io.on('connection', (socket) => {
     });
 
     socket.on('get room users', (room) => {
-        socket.emit('room users', getRoomUsers(room), room);
+        const users = getRoomUsers(room);
+        socket.emit('room users', users, room, roomCallMeta(room, users));
     });
 
     socket.on('leave voice', () => {
@@ -3174,13 +3175,33 @@ io.on('connection', (socket) => {
 // список только на момент клика. Push от сервера — без опроса, нагрузки почти нет.
 function broadcastRoomUsers(room) {
     const users = getRoomUsers(room);
-    io.to(room).emit('room users', users, room);
-    io.to(`chat:${room}`).except(room).emit('room users', users, room);
+    const meta = roomCallMeta(room, users);
+    io.to(room).emit('room users', users, room, meta);
+    io.to(`chat:${room}`).except(room).emit('room users', users, room, meta);
 }
 
 // Только наблюдателям (для мьюта/демки: участники канала получают свои события отдельно).
 function broadcastRoomUsersToWatchers(room) {
-    io.to(`chat:${room}`).except(room).emit('room users', getRoomUsers(room), room);
+    const users = getRoomUsers(room);
+    io.to(`chat:${room}`).except(room).emit('room users', users, room, roomCallMeta(room, users));
+}
+
+// Время разговора — одно на весь канал: считается на сервере от момента, когда канал стал занят,
+// поэтому у всех (и у тех, кто в звонке, и у тех, кто просто смотрит канал) показывает одно и то же.
+// Если канал опустел меньше чем на 20 с (обновили страницу, моргнул интернет) — отсчёт продолжается.
+const callStarts = {};
+function roomCallMeta(room, users) {
+    const now = Date.now();
+    const st = callStarts[room] || (callStarts[room] = { start: 0, emptySince: 0 });
+    if (Object.keys(users || {}).length) {
+        if (st.start && st.emptySince && now - st.emptySince > 20000) st.start = 0;
+        if (!st.start) st.start = now;
+        st.emptySince = 0;
+    } else if (st.start) {
+        if (!st.emptySince) st.emptySince = now;
+        else if (now - st.emptySince > 20000) { st.start = 0; st.emptySince = 0; }
+    }
+    return { callStart: st.start || 0, now };
 }
 
 function getRoomUsers(room) {

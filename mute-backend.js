@@ -28,6 +28,10 @@ let uidCounter = 0;
 const nextId = () => 'l' + Date.now().toString(36) + (++uidCounter);
 
 // ---------------- Вход ----------------
+// Время сервера: у всех игроков одно и то же, независимо от часов на их устройствах
+let clockOffset = 0;
+export function serverTime() { return Date.now() + clockOffset; }
+
 const authObj = { currentUser: null };
 let authReady = false;
 const authCbs = new Set();
@@ -38,7 +42,9 @@ const authPromise = (async () => {
   for (let attempt = 0; attempt < 12; attempt++) {
     try {
       const b = need();
+      const t0 = Date.now();
       const me = await b.request('game:whoami', {});
+      if (typeof me.now === 'number') clockOffset = me.now - (t0 + Date.now()) / 2;   // поправка на разницу часов с сервером
       const p = b.profile();
       authObj.currentUser = { uid: me.uid, username: me.username, displayName: p.displayName || me.username, photoURL: p.photoURL || '', email: null };
       lastErr = null;

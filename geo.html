@@ -1499,7 +1499,7 @@ const cities = { World: { center: { lat: 25, lng: 10 } } };
 <script type="module">
 // Игра работает внутри Mute: вход, данные и ключ карт приходят через мост window.parent.muteGameBridge.
 import { initializeApp, getAuth, onAuthStateChanged,
-         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey, inviteUser, becomeHostSession } from "./mute-backend.js";
+         getDatabase, ref, set, get, onValue, update, off, remove, getMapsKey, inviteUser, becomeHostSession, serverTime } from "./mute-backend.js";
 
 const app = initializeApp({});
 const auth = getAuth(app);
@@ -1591,7 +1591,6 @@ async function _doInvite(nameOverride) {
   btn.disabled = true;
   try {
     const r = await inviteUser(name);
-    showProfileToast("", "Приглашение отправлено", r && r.username ? r.username : name, "#22c55e");
     _invitedNames.add((r && r.username ? r.username : name).toLowerCase());
     inp.value = "";
   } catch (e) {
@@ -1916,6 +1915,21 @@ function startDualTimer() {
 
   if (panoSecondsLeft > secondsLeft) panoSecondsLeft = secondsLeft;
 
+  // Обновили страницу посреди раунда — продолжаем с тем временем, что осталось у всех, а не с начала
+  {
+    const si = window._syncInfo;
+    if (isMultiplayer && si && si.ts) {
+      const el = (serverTime() - si.ts) / 1000;
+      if (el > 0 && secondsLeft < 99999 && typeof si.sec === "number" && si.sec < 99999) {
+        secondsLeft = Math.max(1, Math.min(secondsLeft, Math.ceil(si.sec - el)));
+      }
+      if (el > 0 && panoSecondsLeft < 99999 && typeof si.pano === "number" && si.pano < 99999) {
+        panoSecondsLeft = Math.max(0, Math.min(panoSecondsLeft, Math.ceil(si.pano - el)));
+      }
+      if (panoSecondsLeft > secondsLeft) panoSecondsLeft = secondsLeft;
+    }
+  }
+
   const updateDisplays = () => {
     // Старые элементы (скрыты, но используются другой логикой)
     if (roundConfirmed && isMultiplayer) {
@@ -2026,7 +2040,8 @@ document.getElementById("lobbyStartBtn").addEventListener("click", async () => {
       "currentRound": 1,
       "locations": roundLocations,
       "syncSecondsLeft": configRoundTime,
-      "syncPanoSecondsLeft": configPanoTime
+      "syncPanoSecondsLeft": configPanoTime,
+      "syncTs": serverTime()
     };
     const _freshSnap = await get(ref(rtdb, `rooms/${roomId}`));
     const _fresh = _freshSnap.exists() ? _freshSnap.val() : {};
@@ -2193,10 +2208,18 @@ function listenToRoom() {
       }
       
       // ИСПРАВЛЕНО: Синхронизация урезания оставшегося времени, сделанного другим игроком
-      if (data.syncSecondsLeft !== undefined && data.syncSecondsLeft < secondsLeft) {
+      // Общий таймер: значения хранятся вместе с серверным временем записи, поэтому у всех (и у тех,
+      // кто обновил страницу) оставшееся время одинаковое, а не начинается заново.
+      window._syncInfo = { sec: data.syncSecondsLeft, pano: data.syncPanoSecondsLeft, ts: data.syncTs };
+      const _syncEl = data.syncTs ? Math.max(0, (serverTime() - data.syncTs) / 1000) : 0;
+      if (data.syncSecondsLeft !== undefined && data.syncSecondsLeft < 99999 && Math.ceil(data.syncSecondsLeft - _syncEl) < secondsLeft) {
+        secondsLeft = Math.max(1, Math.ceil(data.syncSecondsLeft - _syncEl));
+      } else if (data.syncSecondsLeft !== undefined && data.syncSecondsLeft < secondsLeft) {
         secondsLeft = data.syncSecondsLeft;
       }
-      if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < panoSecondsLeft) {
+      if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < 99999 && Math.ceil(data.syncPanoSecondsLeft - _syncEl) < panoSecondsLeft) {
+        panoSecondsLeft = Math.max(0, Math.ceil(data.syncPanoSecondsLeft - _syncEl));
+      } else if (data.syncPanoSecondsLeft !== undefined && data.syncPanoSecondsLeft < panoSecondsLeft) {
         panoSecondsLeft = data.syncPanoSecondsLeft;
       }
 
@@ -2372,7 +2395,7 @@ function hostAdvanceFromDb(delay, forRound) {
         await update(ref(rtdb, `rooms/${roomId}`), { status: "finished_lobby" });
         return;
       }
-      const upd = { currentRound: forRound + 1, syncSecondsLeft: configRoundTime, syncPanoSecondsLeft: configPanoTime };
+      const upd = { currentRound: forRound + 1, syncSecondsLeft: configRoundTime, syncPanoSecondsLeft: configPanoTime, syncTs: serverTime() };
       for (const r of roles) {
         const dead = isDead(r);
         upd[`${r}/roundConfirmed`] = dead;
@@ -3216,7 +3239,8 @@ async function processConfirmation() {
     [`rooms/${roomId}/${myRole}/lastDistance`]: didTimeOut ? "Таймаут" : (d >= 1000 ? (d/1000).toFixed(2) + " км" : Math.round(d) + " м"),
     [`rooms/${roomId}/${myRole}/answerTime`]: _answerSec,
     [`rooms/${roomId}/syncSecondsLeft`]: newSyncedRoundTime,
-    [`rooms/${roomId}/syncPanoSecondsLeft`]: newSyncedPanoTime
+    [`rooms/${roomId}/syncPanoSecondsLeft`]: newSyncedPanoTime,
+    [`rooms/${roomId}/syncTs`]: serverTime()
   });
 
   // Пока остальные отвечают — смотрим их панораму
@@ -3390,7 +3414,7 @@ function showMultiplayerResults(myData, roomData, allRolesInGame) {
     setTimeout(async () => {
       if (ignoreDisconnect) return;
       if (!earlyEnd) {
-        const resetUpdates = { "currentRound": round + 1, "syncSecondsLeft": configRoundTime, "syncPanoSecondsLeft": configPanoTime };
+        const resetUpdates = { "currentRound": round + 1, "syncSecondsLeft": configRoundTime, "syncPanoSecondsLeft": configPanoTime, "syncTs": serverTime() };
         for (const role of allRolesInGame) {
           const isDeadPlayer = newScores[role] !== undefined && newScores[role] <= 0;
           resetUpdates[`${role}/roundConfirmed`] = isDeadPlayer; // выбывший сразу подтверждён

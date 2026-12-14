@@ -5324,28 +5324,33 @@ function roomDisplayName(room) {
 // Строка «в каком канале вы в звонке» в боковой панели. Звонок живёт независимо от того,
 // какой канал открыт в чате, поэтому здесь есть «Выйти», а по клику на название можно
 // вернуться в канал звонка.
-// ---------- Таймер разговора: стартует, когда вы начинаете звонок (входите в голосовой канал) ----------
-let callStartedAt = 0, callTimerRoom = null;
+// ---------- Таймер разговора: одинаковый у всех ----------
+// Старт отсчёта приходит с сервера (когда канал стал занят) вместе со списком участников, поэтому
+// он общий для всех и виден, даже если вы не в звонке, а просто смотрите канал.
+const roomCallStart = {};   // канал -> момент начала разговора по ЧАСАМ ЭТОГО УСТРОЙСТВА
 function formatCallTime(ms) {
     const sec = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(s2).padStart(2, '0')}` : `${m}:${String(s2).padStart(2, '0')}`;
 }
-setInterval(() => {
-    if (!callStartedAt) return;
+function noteRoomCallMeta(room, meta) {
+    if (!room || !meta || typeof meta !== 'object') return;
+    if (meta.callStart && meta.now) roomCallStart[room] = meta.callStart - (meta.now - Date.now());   // поправка на разницу часов
+    else delete roomCallStart[room];
+    updateCallTimer();
+}
+function updateCallTimer() {
     const el = document.getElementById('call-timer');
-    if (el) el.textContent = formatCallTime(Date.now() - callStartedAt);
-}, 500);
+    if (!el) return;
+    const room = currentUser.room || selectedRoom;      // в звонке — ваш звонок, иначе — открытый канал
+    const st = room ? roomCallStart[room] : 0;
+    if (!st) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.textContent = formatCallTime(Date.now() - st);
+}
+setInterval(updateCallTimer, 500);
 
 function renderCallHeader() {
-    // Новый звонок (или другой канал) — отсчёт с нуля; вышли — сбрасываем
-    if (currentUser.room) {
-        if (callTimerRoom !== currentUser.room) { callTimerRoom = currentUser.room; callStartedAt = Date.now(); }
-    } else { callTimerRoom = null; callStartedAt = 0; }
-    const timerEl = document.getElementById('call-timer');
-    if (timerEl) {
-        timerEl.style.display = currentUser.room ? '' : 'none';
-        if (currentUser.room) timerEl.textContent = formatCallTime(Date.now() - callStartedAt);
-    }
+    updateCallTimer();
     if (!currentUser.room) {
         roomNameDisplay.classList.remove('in-call');
         roomNameDisplay.innerHTML = `${ROOM_OUT_ICON_SVG}<span>Вы не в звонке</span>`;
@@ -5975,7 +5980,8 @@ socket.on('call started', ({ room } = {}) => {
     playCallstartSound(room);
 });
 
-socket.on('room users', (usersInRoom, room) => {
+socket.on('room users', (usersInRoom, room, meta) => {
+    noteRoomCallMeta(room, meta);
     rememberUsersProfiles(usersInRoom);
     const nextRoomUserCount = Object.keys(usersInRoom || {}).length;
     if (room) roomUserCounts[room] = nextRoomUserCount;
@@ -13763,7 +13769,6 @@ async function syncMyGifsFromServer() {
             showToast('Игра уже открыта');
             return;
         }
-        showToast(invited ? `Приглашение отправлено: ${invited}` : 'Игра запущена');
     });
 
     // Приглашённые: баннер «Принять / Отклонить»
@@ -13823,7 +13828,7 @@ async function syncMyGifsFromServer() {
         removeInvite(sessionId);
     });
     socket.on('game:invite:result', ({ username, accepted } = {}) => {
-        showToast(accepted ? `${username} принял приглашение` : `${username} отклонил приглашение`);
+/* уведомления о приглашениях убраны */
     });
 })();
 

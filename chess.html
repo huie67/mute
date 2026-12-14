@@ -761,7 +761,7 @@ async function freeCode() {
 }
 
 async function createRoom() {
-  notice('Создаём комнату…');
+  notice('');
   try {
     code = await freeCode();
     await set(roomRef(), { game: 'chess', status: 'waiting', colorPref: 'r', timeCtl: DEFAULT_CTL, moves: [], result: null, drawOffer: null, host: me, guest: null });
@@ -772,7 +772,7 @@ async function createRoom() {
 }
 
 async function joinRoom(c) {
-  notice('Заходим в комнату…');
+  notice('');
   code = c;
   try {
     const snap = await get(roomRef());
@@ -881,7 +881,7 @@ async function invite(name) {
   name = String(name || $('invInput').value).trim().replace(/^@/, '');
   if (!name) return;
   $('invMsg').textContent = 'Отправляем…';
-  try { const r = await inviteUser(name); invited.add(String(r.username || name).toLowerCase()); $('invMsg').textContent = `Приглашение отправлено: ${r.username}`; $('invInput').value = ''; }
+  try { const r = await inviteUser(name); invited.add(String(r.username || name).toLowerCase()); $('invMsg').textContent = ''; $('invInput').value = ''; }
   catch (e) { $('invMsg').textContent = e.message || 'Не удалось пригласить'; }
   renderInviteList();
 }

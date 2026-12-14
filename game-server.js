@@ -149,8 +149,6 @@ function attachSocket(io, socket, ctx) {
         sessions.set(id, { id, game, host: me, hostSocketId: socket.id, voiceRoom: voiceRoom || null, code: null, invitees });
         setTimeout(() => sessions.delete(id), 3 * 60 * 60 * 1000).unref?.();
         socket.emit('game:launch', { sessionId: id, invited: invitees.length, game });
-        if (!members) socket.emit('chat notice', 'Вы не в голосовом канале — игра откроется без приглашений, друзей можно позвать по юзернейму внутри игры.');
-        else if (!invitees.length) socket.emit('chat notice', 'В голосовом канале кроме вас никого нет — игра откроется, но приглашать некого.');
         return true;
     }
 
@@ -200,7 +198,7 @@ function attachSocket(io, socket, ctx) {
             if (!socket.data || !username()) return reply({ error: 'not_registered' });
             const { type, payload = {} } = msg || {};
 
-            if (type === 'game:whoami') return reply({ uid: uid(), username: username() });
+            if (type === 'game:whoami') return reply({ uid: uid(), username: username(), now: Date.now() });
 
             // Хост приглашает игрока по юзернейму (приглашение приходит любому, кто в сети)
             if (type === 'game:inviteUser') {
