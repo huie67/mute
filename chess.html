@@ -1155,7 +1155,7 @@ function render() {
       row.querySelector('img').src = avatarOf(p);
       row.querySelector('.n').textContent = p ? p.name : 'Вышел из игры';
       row.querySelector('.c').textContent = color === 'w' ? 'Белые' : 'Чёрные';
-      row.querySelector('.r').textContent = draw ? '½' : res.winner === color ? '🏆' : '';
+      row.querySelector('.r').textContent = draw ? '½' : '';
       $('endRows').appendChild(row);
     }
     $('endRematch').disabled = !oppPresent || !!rm[me.uid];

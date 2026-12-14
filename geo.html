@@ -4583,17 +4583,26 @@ async function joinRoom(code) {
     if (!snapshot.exists()) { failAndClose("Комната не найдена"); return; }
     const roomData = snapshot.val();
 
-    // Свободное место (или своё прежнее)
-    let freeSlot = null;
-    for (const slot of NON_HOST_ROLES) {
-      const slotData = roomData[slot];
-      if (!slotData || slotData.uid === user.uid) { freeSlot = slot; break; }
+    // Возврат после обновления страницы: я уже в этой комнате (хост или свой прежний слот) —
+    // возвращаемся на то же место, ничего не перезаписывая (очки и статус игры сохраняются).
+    let rejoin = false, freeSlot = null;
+    if (roomData.host && roomData.host.uid === user.uid) { rejoin = true; freeSlot = "host"; }
+    else {
+      const own = NON_HOST_ROLES.find(r => roomData[r] && roomData[r].uid === user.uid);
+      if (own) { rejoin = true; freeSlot = own; }
     }
-    if (!freeSlot) { failAndClose("Комната заполнена"); return; }
-    if (roomData.status === "playing") { failAndClose("Игра уже идёт"); return; }
+    if (!rejoin) {
+      // Свободное место
+      for (const slot of NON_HOST_ROLES) {
+        if (!roomData[slot]) { freeSlot = slot; break; }
+      }
+      if (!freeSlot) { failAndClose("Комната заполнена"); return; }
+      if (roomData.status === "playing") { failAndClose("Игра уже идёт"); return; }
+    }
 
     myRole = freeSlot;
-    totalScore = 5000;
+    const mineData = roomData[myRole];
+    totalScore = rejoin && mineData && typeof mineData.score === "number" ? mineData.score : 5000;
     configRoundTime = roomData.roundTime || 60;
     configPanoTime = roomData.panoTime || 60;
     configMoveLimit = roomData.moveLimit !== undefined ? parseInt(roomData.moveLimit) : 50;
@@ -4602,7 +4611,7 @@ async function joinRoom(code) {
     initMapContainersOnly();
     listenToRoom();
     setLobbyPlayerAvatar(myRole, user.photoURL || "");
-    await update(roomRef, { [myRole]: newPlayerData(), status: "ready" });
+    if (!rejoin) await update(roomRef, { [myRole]: newPlayerData(), status: "ready" });
   } catch (err) { console.error(err); failAndClose("Не удалось войти в комнату"); }
 }
 

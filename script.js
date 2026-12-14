@@ -5367,6 +5367,16 @@ roomNameDisplay.addEventListener('click', (e) => {
     }
 });
 
+// Запоминаем, в каком голосовом канале вы сидите (на время жизни вкладки): после обновления
+// страницы (F5) вернёмся в тот же звонок сами.
+const RESUME_VOICE_KEY = 'mute_resume_voice';
+function saveResumeVoice(room) {
+    try {
+        if (room) sessionStorage.setItem(RESUME_VOICE_KEY, JSON.stringify({ room, user: currentUser.username || '' }));
+        else sessionStorage.removeItem(RESUME_VOICE_KEY);
+    } catch (e) { /* ignore */ }
+}
+
 function connectToSelectedRoom() {
     if (!selectedRoom) return;
     // При входе в войс не оставляем уже проигрывающуюся мелодию созвона/превью.
@@ -5378,25 +5388,57 @@ function connectToSelectedRoom() {
     }
 
     if (currentUser.room) leaveVoiceChannel();
-    currentUser.room = selectedRoom;
-    const displayName = roomDisplayName(selectedRoom);
+    joinVoiceRoom(selectedRoom, false);
+}
+
+// resume=true — автоматический возврат после обновления страницы: без «мелодии ожидания»
+function joinVoiceRoom(room, resume) {
+    currentUser.room = room;
+    saveResumeVoice(room);
     renderCallHeader();
-    roomTitle.innerText = `Канал: ${displayName}`;
-    setConnectRoomButtonState(true);
-    // Мы теперь в звонке именно этого канала — отдельный «просмотр» не нужен.
-    previewUsers = {};
-    renderPreviewUsers();
+    if (room === selectedRoom) {
+        roomTitle.innerText = `Канал: ${roomDisplayName(room)}`;
+        setConnectRoomButtonState(true);
+        // Мы теперь в звонке именно этого канала — отдельный «просмотр» не нужен.
+        previewUsers = {};
+        renderPreviewUsers();
+    } else {
+        renderPreviewUsers();
+    }
     screenBtn.disabled = false;
     screenBtn.title = '';
 
-    socket.emit('join room', { room: selectedRoom, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
+    socket.emit('join room', { room, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
     sendGateInfo(true);
     if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     playJoinSound();
     // Если вы зашли в пустой канал, пока никто не ответит, играет мелодия ожидания (см. outgoingRingUpdate).
-    outgoingRingArm();
+    if (!resume) outgoingRingArm();
     broadcastMuteState();
 }
+
+// Возврат в звонок после обновления страницы. Вызывается, когда список серверов уже загружен,
+// а вход в аккаунт и PeerJS готовы (нужен peerId).
+let voiceResumed = false;
+function tryResumeVoice(attempt = 0) {
+    if (voiceResumed || currentUser.room) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(RESUME_VOICE_KEY) || 'null'); } catch (e) { /* ignore */ }
+    if (!saved || !saved.room) { voiceResumed = true; return; }
+    if (saved.user && saved.user !== (currentUser.username || '')) { voiceResumed = true; saveResumeVoice(null); return; }
+    if (!myPeerId) {                       // PeerJS ещё не поднялся — чуть подождём
+        if (attempt < 40) setTimeout(() => tryResumeVoice(attempt + 1), 250);
+        return;
+    }
+    const btn = document.querySelector(`[data-room="${CSS.escape(saved.room)}"]`);
+    if (!btn) { voiceResumed = true; saveResumeVoice(null); return; }   // канала больше нет
+    voiceResumed = true;
+    joinVoiceRoom(saved.room, true);
+}
+// Браузер может не дать звук без жеста после перезагрузки — «будим» аудио первым же кликом/клавишей
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
+    if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+}, { capture: true }));
 
 connectRoomBtn.addEventListener('click', connectToSelectedRoom);
 
@@ -5507,6 +5549,9 @@ socket.on('custom rooms list', (rooms) => {
     // Список серверов только что отрисован — самое время открыть тот канал,
     // который был открыт до обновления страницы (если он ещё существует).
     tryRestoreLastRoom();
+    // Обновили страницу посреди звонка/игры — возвращаемся в них автоматически
+    tryResumeVoice();
+    if (typeof window.muteResumeGame === 'function') window.muteResumeGame();
 });
 
 function addCustomServerButton(data) {
@@ -5897,6 +5942,7 @@ function leaveVoiceChannel() {
     // Звук собственного выхода из комнаты
     playLeaveSound();
     currentUser.room = null;
+    saveResumeVoice(null);
     roomTitle.innerText = `Канал: ${roomDisplayName(selectedRoom)} (Просмотр)`;
     renderCallHeader();
     previewUsers = {};
@@ -13467,7 +13513,19 @@ async function syncMyGifsFromServer() {
     };
     const gameInfo = (g) => GAMES[g] || GAMES.geo;
 
-    let gameOverlay = null;     // { el, iframe, icon, sessionId, isHost, game }  (game === 'picker' — экран выбора)
+    let gameOverlay = null;     // { el, iframe, icon, sessionId, isHost, game, code }  (game === 'picker' — экран выбора)
+
+    // Запоминаем открытую игру (на время жизни вкладки), чтобы после обновления страницы (F5)
+    // вернуть человека в ту же комнату, а не выкидывать из игры.
+    const RESUME_GAME_KEY = 'mute_resume_game';
+    function saveResumeGame(g) {
+        try {
+            if (g && g.code && g.game && g.game !== 'picker') {
+                sessionStorage.setItem(RESUME_GAME_KEY, JSON.stringify({ game: g.game, code: g.code, host: !!g.isHost, user: currentUser.username || '' }));
+            }
+        } catch (e) { /* ignore */ }
+    }
+    function clearResumeGame() { try { sessionStorage.removeItem(RESUME_GAME_KEY); } catch (e) { /* ignore */ } }
     const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
 
     // Иконка игр — постоянный «канал» в самом низу списка серверов (лежит в index.html после списка, поэтому всегда последняя).
@@ -13557,6 +13615,11 @@ async function syncMyGifsFromServer() {
         overlay.onclick = (e) => { if (e.target === overlay) close(); };
     }
 
+    function codeFromQuery(query) {
+        const m = /(?:^|&)code=(\d{4})(?:&|$)/.exec(query || '');
+        return m ? m[1] : null;
+    }
+
     function openGame(game, query, sessionId, isHost) {
         if (gameOverlay) return false;
         const host = document.querySelector('.main-content');
@@ -13577,7 +13640,8 @@ async function syncMyGifsFromServer() {
         icon.title = gameInfo(game).title;
         icon.innerHTML = gameInfo(game).icon;
 
-        gameOverlay = { el, iframe, icon, sessionId, isHost, game };
+        gameOverlay = { el, iframe, icon, sessionId, isHost, game, code: codeFromQuery(query) };
+        saveResumeGame(gameOverlay);
         setGameVisible(true);
         return true;
     }
@@ -13588,6 +13652,8 @@ async function syncMyGifsFromServer() {
         if (!g || g.game !== 'picker') return false;
         g.game = game; g.sessionId = sessionId; g.isHost = isHost;
         g.el.classList.remove('in-game');
+        g.code = codeFromQuery(query);
+        if (g.game !== 'picker') saveResumeGame(g); else clearResumeGame();
         g.iframe.src = gameInfo(game).url + (query ? '?' + query : '');
         g.icon.title = gameInfo(game).title;
         g.icon.innerHTML = gameInfo(game).icon;
@@ -13607,6 +13673,7 @@ async function syncMyGifsFromServer() {
         const finish = () => {
             if (gameOverlay !== g) return;
             gameOverlay = null;
+            clearResumeGame();
             g.el.remove();
             resetGameIcon();
             document.body.classList.remove('game-open');
@@ -13624,6 +13691,8 @@ async function syncMyGifsFromServer() {
         if (e.data.type === 'mute-game-phase') {
             if (gameOverlay) gameOverlay.el.classList.toggle('in-game', e.data.phase === 'game');
         } else if (e.data.type === 'mute-game-room' && gameOverlay && gameOverlay.isHost) {
+            gameOverlay.code = String(e.data.code || '');
+            saveResumeGame(gameOverlay);
             socket.emit('game:room', { sessionId: gameOverlay.sessionId, code: e.data.code });
         } else if (e.data.type === 'mute-game-closed') {
             closeGame(true);
@@ -13649,6 +13718,22 @@ async function syncMyGifsFromServer() {
             }
         }, true);
     }
+
+    // После обновления страницы: заходим в ту же комнату тем же игроком (хост остаётся хостом)
+    let gameResumed = false;
+    window.muteResumeGame = function () {
+        if (gameResumed || gameOverlay) return;
+        gameResumed = true;
+        let saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(RESUME_GAME_KEY) || 'null'); } catch (e) { /* ignore */ }
+        if (!saved || !saved.code || !GAMES[saved.game] || saved.game === 'picker') return;
+        if (saved.user && saved.user !== (currentUser.username || '')) { clearResumeGame(); return; }
+        if (!openGame(saved.game, `mode=join&code=${encodeURIComponent(saved.code)}`, null, false)) return;
+        // Хост снова может приглашать людей (старая сессия приглашений пропала вместе со старым сокетом)
+        if (saved.host) {
+            try { socket.emit('game:req', { type: 'game:becomeHost', payload: { code: saved.code, game: saved.game } }, () => {}); } catch (e) { /* ignore */ }
+        }
+    };
 
     // Хост: сервер принял /geo — открываем игру и создаём комнату
     socket.on('game:picker', () => {
