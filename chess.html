@@ -170,7 +170,19 @@
   #evalFill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f1f2f6;transition:height .35s}
   #evalbar.flip #evalFill{bottom:auto;top:0}
   #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
-  #anBox{display:none;flex-direction:column;gap:8px;padding:12px 14px}
+  #anBox{display:none;flex-direction:column;gap:8px;padding:10px 14px 12px}
+  .an-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+  #anBox #anToggle{width:auto;padding:2px 8px;font-size:16px;line-height:1;background:none;border:0;border-radius:6px;color:var(--text-muted);cursor:pointer}
+  #anBox #anToggle:hover{background:rgba(255,255,255,.08);color:var(--text)}
+  #anBody{display:flex;flex-direction:column;gap:8px}
+  .endcard{position:relative}
+  .endx{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--text-muted);font-size:15px;cursor:pointer}
+  .endx:hover{background:rgba(255,255,255,.08);color:var(--text)}
+  /* перетаскивание фигур */
+  #board{touch-action:none;user-select:none;-webkit-user-select:none}
+  .pc.drag-ghost{position:fixed;margin:0;z-index:9999;pointer-events:none;transform:scale(1.12);filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}
+  .sq.dhov{box-shadow:inset 0 0 0 4px rgba(255,255,255,.55)}
+  body.piece-dragging,body.piece-dragging *{cursor:grabbing!important}
   .an-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
   #anEval{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
   #anDepth{font-size:12px;color:var(--text-muted)}
@@ -309,10 +321,12 @@
     <div class="box" id="offer"><div class="t">Соперник предлагает ничью</div>
       <div class="row"><button class="btn" id="offerYes" type="button">Принять</button><button class="btn soft" id="offerNo" type="button">Отклонить</button></div></div>
     <div class="box" id="anBox">
-      <div class="an-top"><div id="anEval">…</div><div id="anDepth"></div></div>
-      <div id="anBest"></div>
-      <div id="anAcc"></div>
-      <button class="btn soft" id="bReview" type="button">Разобрать партию</button>
+      <div class="an-head"><span>Анализ партии</span><button id="anToggle" type="button" title="Скрыть анализ" aria-expanded="true">▾</button></div>
+      <div id="anBody">
+        <div class="an-top"><div id="anEval">…</div><div id="anDepth"></div></div>
+        <div id="anBest"></div>
+        <div id="anAcc"></div>
+      </div>
     </div>
     <div class="box" id="ctrl">
       <button class="btn soft" id="bPrev" type="button">◀</button>
@@ -320,7 +334,6 @@
       <button class="btn soft" id="bDraw" type="button">Ничья</button>
       <button class="btn soft" id="bResign" type="button">Сдаться</button>
       <button class="btn wide" id="bRematch" type="button" style="display:none">Реванш</button>
-      <button class="btn soft wide" id="bAnalysis" type="button">Анализ</button>
       <button class="btn ghost wide" id="bLeave" type="button">Выйти из игры</button>
     </div>
   </div>
@@ -338,11 +351,11 @@
 
 <!-- Итог партии -->
 <div id="end"><div class="endcard">
+  <button class="endx" id="endClose" type="button" aria-label="Закрыть">✕</button>
   <h3 id="endTitle"></h3><div class="sub" id="endSub"></div>
   <div id="endRows"></div>
   <div class="btns">
     <button class="btn" id="endRematch" type="button">Реванш</button>
-    <button class="btn soft" id="endAnalyze" type="button">Анализ партии</button>
     <button class="btn ghost" id="endLeave" type="button">Выйти</button>
   </div>
 </div></div>
@@ -547,7 +560,8 @@ async function botMaybeMove() {
 
 // ====================== Анализ Stockfish ======================
 let analysisOn = false, anTok = 0, anEng = null, anTimer = null, anKey = null, review = null, reviewing = false;
-const analysisAllowed = () => !!room && !!game && (BOT || !!effectiveResult()); // в живой партии с человеком анализ — только после её конца
+const analysisAllowed = () => !!room && !!game && !!effectiveResult(); // анализ — только после конца партии и включается сам
+let anHidden = false, autoReviewed = false;                          // anHidden — свёрнут треугольником
 function ensureAnEngine() {
   if (!anEng) {
     anEng = new AI.Engine();
@@ -608,17 +622,19 @@ async function showBestMove(idx) {
 
 function updateAnalysis() {
   const allowed = analysisAllowed();
-  if (!allowed) analysisOn = false;
+  if (!allowed) { analysisOn = false; anHidden = false; autoReviewed = false; if (!reviewing) review = null; }
+  else analysisOn = !anHidden;
   const on = analysisOn && allowed;
-  const btn = $('bAnalysis');
-  btn.disabled = !allowed;
-  btn.textContent = !allowed ? 'Анализ — после партии' : on ? 'Скрыть анализ' : (BOT ? 'Анализ и подсказки' : 'Анализ');
   $('evalbar').classList.toggle('on', on);
   $('evalbar').classList.toggle('flip', myColor === 'b');
-  $('anBox').style.display = on ? 'flex' : 'none';
-  $('bReview').style.display = game && game.moves.length >= 2 ? '' : 'none';
+  $('anBox').style.display = allowed ? 'flex' : 'none';
+  $('anBody').style.display = on ? 'flex' : 'none';
+  $('anToggle').textContent = anHidden ? '▸' : '▾';
+  $('anToggle').title = anHidden ? 'Показать анализ' : 'Скрыть анализ';
+  $('anToggle').setAttribute('aria-expanded', String(!anHidden));
   $('anAcc').innerHTML = review && game && review.len <= game.moves.length && review.acc.w !== null && review.acc.b !== null
     ? `Точность: белые <b>${Math.round(review.acc.w)}%</b> · чёрные <b>${Math.round(review.acc.b)}%</b>` : '';
+  if (allowed && !autoReviewed && !reviewing && game.moves.length >= 1) { autoReviewed = true; runReview(); }   // значки оценки ходов — сами
   if (!on) { anKey = null; anTok++; if (anEng) anEng.stop(); drawArrow(null); return; }
   const last = game.states.length - 1, idx = viewIdx === null ? last : Math.max(0, Math.min(last, viewIdx));
   const key = E.toFen(game.states[idx]) + '|' + myColor;
@@ -650,8 +666,7 @@ async function runReview() {
   if (reviewing || !game || game.moves.length < 1) return;
   reviewing = true; anTok++;
   const states = game.states.slice(), moves = game.moves.slice(), sans = game.sans.slice(), n = states.length;
-  const btn = $('bReview'), prog = $('revProg');
-  btn.disabled = true;
+  const prog = $('revProg');
   const evals = [], bests = [], second = [];
   let eng = null;
   try {
@@ -660,7 +675,7 @@ async function runReview() {
     await eng.go(E.START_FEN, 'go depth 1');   // дожидаемся, пока движок освободится, и только потом меняем настройки
     eng.setOptions({ MultiPV: 2 });
     for (let i = 0; i < n; i++) {
-      btn.textContent = `Разбор… ${i + 1}/${n}`; prog.textContent = `разбор ${i + 1}/${n}`;
+      prog.textContent = `разбор ${i + 1}/${n}`;
       const t = terminalEval(states[i]);
       if (t) { evals.push(t.cp); bests.push(null); second.push(null); continue; }
       const r = await eng.go(E.toFen(states[i]), 'go movetime 200');
@@ -670,7 +685,7 @@ async function runReview() {
       second.push(r.infos && r.infos[2] ? AI.whiteEval(r.infos[2], states[i].t).cp : null);
     }
   } catch (e) {
-    reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать партию'; prog.textContent = '';
+    reviewing = false; prog.textContent = '';
     try { if (eng) eng.setOptions({ MultiPV: 1 }); } catch (e2) {}
     return;
   }
@@ -689,15 +704,14 @@ async function runReview() {
       nLegal: E.legalMoves(st).length, prevBad: prev === 'mistake' || prev === 'blunder' });
     sum[color] += AI.moveAccuracy(wb, wb - loss); cnt[color]++;
   }
+  if (!analysisAllowed()) { reviewing = false; prog.textContent = ''; return; }   // партия уже другая (реванш/выход)
   review = { len: moves.length, marks, bests, acc: { w: cnt.w ? sum.w / cnt.w : null, b: cnt.b ? sum.b / cnt.b : null } };
-  reviewing = false; btn.disabled = false; btn.textContent = 'Разобрать заново'; prog.textContent = '';
+  reviewing = false; prog.textContent = '';
   anKey = null;
   render();
 }
 
-$('bAnalysis').onclick = () => { analysisOn = !analysisOn; anKey = null; render(); };
-$('bReview').onclick = runReview;
-$('endAnalyze').onclick = () => { endDismissed = true; analysisOn = true; anKey = null; $('end').classList.remove('on'); render(); if (!review) runReview(); };
+$('anToggle').onclick = () => { anHidden = !anHidden; anKey = null; render(); };
 
 // ====================== Комната ======================
 async function freeCode() {
@@ -984,6 +998,7 @@ function render() {
     if (anim) lastAnim = { sig: sig(anim.dir), anim, t0: performance.now() };
     else if (idx === prevShown.idx && lastAnim && lastAnim.sig === sig(lastAnim.anim.dir)) { anim = lastAnim.anim; elapsed = performance.now() - lastAnim.t0; } // перерисовка посреди анимации
   }
+  if (skipNextAnim) { anim = null; lastAnim = null; skipNextAnim = false; }   // фигуру уже перенесли рукой — второй раз не едем
   prevShown = { idx, keys };
   const lastMark = lastMove && review && review.marks[idx - 1];
   const kingSq = E.inCheck(st) ? E.findKing(st.b, st.t) : -1;
@@ -1081,7 +1096,9 @@ function render() {
 }
 
 // ====================== Ходы ======================
+let dragSuppressClick = false, skipNextAnim = false;
 $('board').addEventListener('click', (e) => {
+  if (dragSuppressClick) return;
   const el = e.target.closest('.sq');
   if (!el || !game || !room) return;
   const last = game.states.length - 1;
@@ -1096,6 +1113,63 @@ $('board').addEventListener('click', (e) => {
   selected = p && E.colorOf(p) === myColor && sq !== selected ? sq : -1;
   render();
 });
+
+// ---- Перетаскивание фигуры мышью/пальцем (клик-клик тоже работает) ----
+(function setupPieceDrag() {
+  let d = null, hov = null;
+  const canMoveNow = () => {
+    if (!game || !room || effectiveResult()) return false;
+    const last = game.states.length - 1;
+    if (viewIdx !== null && viewIdx !== last) return false;
+    return game.states[last].t === myColor;
+  };
+  const sqAt = (x, y) => { const el = document.elementFromPoint(x, y); const q = el && el.closest && el.closest('#board .sq'); return q ? Number(q.dataset.sq) : -1; };
+  const setHover = (sq) => {
+    if (hov === sq) return; hov = sq;
+    document.querySelectorAll('#board .sq.dhov').forEach((e) => e.classList.remove('dhov'));
+    if (sq >= 0 && legalCache.some((m) => m.from === d.from && m.to === sq)) { const e = $('board').querySelector(`.sq[data-sq="${sq}"]`); if (e) e.classList.add('dhov'); }
+  };
+  $('board').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !canMoveNow()) return;
+    const el = e.target.closest('.sq');
+    if (!el) return;
+    const sq = Number(el.dataset.sq), p = game.states[game.states.length - 1].b[sq];
+    if (!p || E.colorOf(p) !== myColor) return;           // всё остальное — обычный клик
+    e.preventDefault();
+    d = { from: sq, x: e.clientX, y: e.clientY, started: false, wasSel: selected === sq, ghost: null };
+    if (!d.wasSel) { selected = sq; render(); }          // сразу подсвечиваем ходы
+  });
+  function begin() {
+    const src = pieceAt(d.from);
+    if (!src) { d = null; return; }
+    const r = src.getBoundingClientRect(), g = src.cloneNode(true);
+    g.classList.add('drag-ghost'); g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    document.body.appendChild(g);
+    src.style.opacity = '.25';
+    d.ghost = g; d.w = r.width; d.h = r.height; d.started = true;
+    document.body.classList.add('piece-dragging');
+  }
+  document.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    if (!d.started) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return; begin(); if (!d) return; }
+    d.ghost.style.left = (e.clientX - d.w / 2) + 'px'; d.ghost.style.top = (e.clientY - d.h / 2) + 'px';
+    setHover(sqAt(e.clientX, e.clientY));
+  });
+  function end(e, cancel) {
+    if (!d) return;
+    const s = d; d = null;
+    dragSuppressClick = true; setTimeout(() => { dragSuppressClick = false; }, 60);   // отпускание не должно считаться кликом
+    if (!s.started) { if (!cancel && s.wasSel) { selected = -1; render(); } return; }      // просто клик по уже выбранной — снять выбор
+    s.ghost.remove(); document.body.classList.remove('piece-dragging');
+    document.querySelectorAll('#board .sq.dhov').forEach((x) => x.classList.remove('dhov')); hov = null;
+    const to = cancel ? -1 : sqAt(e.clientX, e.clientY);
+    const cand = to >= 0 && canMoveNow() ? legalCache.filter((m) => m.from === s.from && m.to === to) : [];
+    if (cand.length) { if (cand[0].promo) { askPromotion(cand); return; } skipNextAnim = true; sendMove(cand[0]); return; }
+    render();                                              // нельзя сюда — фигура возвращается на место
+  }
+  document.addEventListener('pointerup', (e) => end(e, false));
+  document.addEventListener('pointercancel', (e) => end(e, true));
+})();
 
 function askPromotion(cands) {
   const box = $('promoOpts');
@@ -1154,7 +1228,8 @@ const leaveAsk = () => {
 };
 $('bLeave').onclick = leaveAsk;
 $('endLeave').onclick = leaveAsk;
-$('end').addEventListener('click', (e) => { if (e.target !== $('end')) return; endDismissed = true; $('end').classList.remove('on'); if (analysisAllowed() && !review) runReview(); });
+$('end').addEventListener('click', (e) => { if (e.target !== $('end')) return; endDismissed = true; $('end').classList.remove('on'); });
+$('endClose').onclick = () => { endDismissed = true; $('end').classList.remove('on'); };
 const rematch = () => {
   if (BOT) { botToken++; botBusy = false; review = null; return sync({ moves: [], result: null, drawOffer: null, rematch: null, white: room.black, black: room.white }); }
   return sync({ [`rematch/${me.uid}`]: true }).catch(() => {});
