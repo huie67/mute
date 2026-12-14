@@ -5330,25 +5330,22 @@ function formatCallTime(ms) {
     const sec = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(s2).padStart(2, '0')}` : `${m}:${String(s2).padStart(2, '0')}`;
 }
-// Плашка с временем в верхней панели: видна, пока вы в звонке (даже если открыт другой канал)
-function syncCallTimerUI() {
-    const box = document.getElementById('call-timer');
-    if (!box) return;
-    const on = !!callStartedAt;
-    box.style.display = on ? 'inline-flex' : 'none';
-    if (!on) return;
-    const txt = box.querySelector('.call-timer-text');
-    if (txt) txt.textContent = formatCallTime(Date.now() - callStartedAt);
-    box.title = 'Время разговора · ' + roomDisplayName(callTimerRoom);
-}
-setInterval(syncCallTimerUI, 500);
+setInterval(() => {
+    if (!callStartedAt) return;
+    const el = document.getElementById('call-timer');
+    if (el) el.textContent = formatCallTime(Date.now() - callStartedAt);
+}, 500);
 
 function renderCallHeader() {
     // Новый звонок (или другой канал) — отсчёт с нуля; вышли — сбрасываем
     if (currentUser.room) {
         if (callTimerRoom !== currentUser.room) { callTimerRoom = currentUser.room; callStartedAt = Date.now(); }
     } else { callTimerRoom = null; callStartedAt = 0; }
-    syncCallTimerUI();
+    const timerEl = document.getElementById('call-timer');
+    if (timerEl) {
+        timerEl.style.display = currentUser.room ? '' : 'none';
+        if (currentUser.room) timerEl.textContent = formatCallTime(Date.now() - callStartedAt);
+    }
     if (!currentUser.room) {
         roomNameDisplay.classList.remove('in-call');
         roomNameDisplay.innerHTML = `${ROOM_OUT_ICON_SVG}<span>Вы не в звонке</span>`;

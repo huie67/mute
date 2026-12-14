@@ -67,6 +67,7 @@
             <div class="sidebar" id="sidebar">
                 <div class="sidebar-section">
                     <h3 id="voice-users-heading">Участники</h3>
+                    <div class="call-timer" id="call-timer" style="display:none"></div>
                     <div class="sidebar-list">
                         <div class="sidebar-item" id="room-name-display" style="display:none"></div>
                         <div class="voice-users-list" id="voice-users-container"></div>
@@ -165,7 +166,6 @@
             <div class="top-bar">
                 <span id="room-title">Выберите сервер</span>
                 <div class="channel-action-panel">
-                    <div class="call-timer" id="call-timer" style="display:none" title="Время разговора"><span class="call-timer-dot"></span><span class="call-timer-text">0:00</span></div>
                     <button class="btn-primary call-action-btn" id="connect-room-btn" style="display: none;" aria-label="Подключиться" title="Подключиться"></button>
                     <button class="btn-primary" id="screen-btn" style="padding: 8px 16px; font-size: 13px;" disabled title="Подключитесь к каналу">Экран / Камера</button>
                 </div>
