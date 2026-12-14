@@ -515,9 +515,32 @@ function sync(obj) {
     for (let i = 0; i < parts.length - 1; i++) { if (cur[parts[i]] == null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {}; cur = cur[parts[i]]; }
     if (v === null) delete cur[parts[parts.length - 1]]; else cur[parts[parts.length - 1]] = v;
   }
+  saveBotGame();
   onRoom();
   botMaybeMove();
   return Promise.resolve();
+}
+
+// Партия с ботом идёт локально — запоминаем её (на время жизни вкладки), чтобы после обновления
+// страницы продолжить с той же позиции, теми же часами и тем же уровнем бота.
+const BOT_SAVE_KEY = 'mute_chess_bot_game';
+function saveBotGame() {
+  try { if (BOT && room) sessionStorage.setItem(BOT_SAVE_KEY, JSON.stringify({ room, level: botLevel.id })); } catch (e) {}
+}
+function clearBotGame() { try { sessionStorage.removeItem(BOT_SAVE_KEY); } catch (e) {} }
+function resumeBotGame() {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(BOT_SAVE_KEY) || 'null'); } catch (e) {}
+  if (!s || !s.room || !s.room.host || !me || s.room.host.uid !== me.uid) return false;
+  botLevel = AI.LEVELS.find((l) => l.id === s.level) || AI.LEVELS[3];
+  room = s.room;
+  wasInRoom = true; botError = false; flagSent = false;
+  if (botEng) botEng.terminate();
+  botEng = new AI.Engine();
+  botEng.ready.then(() => { botEng.setOptions(botLevel.opts); botEng.newGame(); }).catch(() => { botError = true; if (room) render(); });
+  onRoom();
+  botMaybeMove();
+  return true;
 }
 
 function showBotSetup() {
@@ -781,7 +804,7 @@ async function leaveRoom() {
   leaving = true;
   botToken++;
   try { if (botEng) botEng.terminate(); if (anEng) anEng.terminate(); } catch (e) {}
-  if (BOT) { post({ type: 'mute-game-closed' }); return; }
+  if (BOT) { clearBotGame(); post({ type: 'mute-game-closed' }); return; }
   try {
     if (unlisten) { unlisten(); unlisten = null; }
     if (room && code) {
@@ -1316,7 +1339,7 @@ onAuthStateChanged(getAuth(), (u) => {
   me = player(u);
   const p = new URLSearchParams(location.search);
   const mode = p.get('mode'), c = (p.get('code') || '').trim();
-  if (BOT) showBotSetup();
+  if (BOT) { if (!resumeBotGame()) showBotSetup(); }
   else if (mode === 'create') createRoom();
   else if (mode === 'join' && /^\d{4}$/.test(c)) joinRoom(c);
   else notice('Игра запускается из Mute: напишите в чате /chess или /game.', false);

@@ -13520,11 +13520,13 @@ async function syncMyGifsFromServer() {
     const RESUME_GAME_KEY = 'mute_resume_game';
     function saveResumeGame(g) {
         try {
-            if (g && g.code && g.game && g.game !== 'picker') {
-                sessionStorage.setItem(RESUME_GAME_KEY, JSON.stringify({ game: g.game, code: g.code, host: !!g.isHost, user: currentUser.username || '' }));
-            }
+            // игровой хаб, партия с ботом или комната с кодом (лобби / идущая игра); иначе — нечего восстанавливать
+            if (g && g.game && (g.game === 'picker' || g.bot || g.code)) {
+                sessionStorage.setItem(RESUME_GAME_KEY, JSON.stringify({ game: g.game, code: g.code || null, bot: !!g.bot, host: !!g.isHost, user: currentUser.username || '' }));
+            } else sessionStorage.removeItem(RESUME_GAME_KEY);
         } catch (e) { /* ignore */ }
     }
+    const isBotQuery = (query) => /(?:^|&)mode=bot(?:&|$)/.test(query || '');
     function clearResumeGame() { try { sessionStorage.removeItem(RESUME_GAME_KEY); } catch (e) { /* ignore */ } }
     const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
 
@@ -13640,7 +13642,7 @@ async function syncMyGifsFromServer() {
         icon.title = gameInfo(game).title;
         icon.innerHTML = gameInfo(game).icon;
 
-        gameOverlay = { el, iframe, icon, sessionId, isHost, game, code: codeFromQuery(query) };
+        gameOverlay = { el, iframe, icon, sessionId, isHost, game, code: codeFromQuery(query), bot: isBotQuery(query) };
         saveResumeGame(gameOverlay);
         setGameVisible(true);
         return true;
@@ -13653,7 +13655,8 @@ async function syncMyGifsFromServer() {
         g.game = game; g.sessionId = sessionId; g.isHost = isHost;
         g.el.classList.remove('in-game');
         g.code = codeFromQuery(query);
-        if (g.game !== 'picker') saveResumeGame(g); else clearResumeGame();
+        g.bot = isBotQuery(query);
+        saveResumeGame(g);
         g.iframe.src = gameInfo(game).url + (query ? '?' + query : '');
         g.icon.title = gameInfo(game).title;
         g.icon.innerHTML = gameInfo(game).icon;
@@ -13721,13 +13724,21 @@ async function syncMyGifsFromServer() {
 
     // После обновления страницы: заходим в ту же комнату тем же игроком (хост остаётся хостом)
     let gameResumed = false;
-    window.muteResumeGame = function () {
+    window.muteResumeGame = function (attempt = 0) {
         if (gameResumed || gameOverlay) return;
+        // Игре нужен вход через Mute: ждём, пока клиент зарегистрируется на сервере (появится peerId)
+        if (!myPeerId || !socket.connected) {
+            if (attempt < 40) setTimeout(() => window.muteResumeGame(attempt + 1), 250);
+            return;
+        }
         gameResumed = true;
         let saved = null;
         try { saved = JSON.parse(sessionStorage.getItem(RESUME_GAME_KEY) || 'null'); } catch (e) { /* ignore */ }
-        if (!saved || !saved.code || !GAMES[saved.game] || saved.game === 'picker') return;
+        if (!saved || !GAMES[saved.game]) return;
         if (saved.user && saved.user !== (currentUser.username || '')) { clearResumeGame(); return; }
+        if (saved.game === 'picker') { openGame('picker', '', null, false); return; }   // игровой хаб
+        if (saved.bot) { openGame(saved.game, 'mode=bot', null, false); return; }       // партия с ботом
+        if (!saved.code) return;
         if (!openGame(saved.game, `mode=join&code=${encodeURIComponent(saved.code)}`, null, false)) return;
         // Хост снова может приглашать людей (старая сессия приглашений пропала вместе со старым сокетом)
         if (saved.host) {

@@ -33,15 +33,24 @@ let authReady = false;
 const authCbs = new Set();
 
 const authPromise = (async () => {
-  try {
-    const b = need();
-    const me = await b.request('game:whoami', {});
-    const p = b.profile();
-    authObj.currentUser = { uid: me.uid, username: me.username, displayName: p.displayName || me.username, photoURL: p.photoURL || '', email: null };
-  } catch (e) {
-    console.error('[Mute] не удалось войти в игру:', e);
-    authObj.currentUser = null;
+  // После обновления страницы Mute ещё несколько секунд регистрируется на сервере — не сдаёмся сразу
+  let lastErr = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const b = need();
+      const me = await b.request('game:whoami', {});
+      const p = b.profile();
+      authObj.currentUser = { uid: me.uid, username: me.username, displayName: p.displayName || me.username, photoURL: p.photoURL || '', email: null };
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      authObj.currentUser = null;
+      if (!bridge) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
   }
+  if (lastErr) console.error('[Mute] не удалось войти в игру:', lastErr);
   authReady = true;
   authCbs.forEach((cb) => { try { cb(authObj.currentUser); } catch (e) { console.error(e); } });
 })();
