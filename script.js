@@ -5324,14 +5324,30 @@ function roomDisplayName(room) {
 // Строка «в каком канале вы в звонке» в боковой панели. Звонок живёт независимо от того,
 // какой канал открыт в чате, поэтому здесь есть «Выйти», а по клику на название можно
 // вернуться в канал звонка.
+// ---------- Таймер разговора: стартует, когда вы начинаете звонок (входите в голосовой канал) ----------
+let callStartedAt = 0, callTimerRoom = null;
+function formatCallTime(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s2).padStart(2, '0')}` : `${m}:${String(s2).padStart(2, '0')}`;
+}
+setInterval(() => {
+    if (!callStartedAt) return;
+    const el = document.getElementById('call-timer');
+    if (el) el.textContent = formatCallTime(Date.now() - callStartedAt);
+}, 500);
+
 function renderCallHeader() {
+    // Новый звонок (или другой канал) — отсчёт с нуля; вышли — сбрасываем
+    if (currentUser.room) {
+        if (callTimerRoom !== currentUser.room) { callTimerRoom = currentUser.room; callStartedAt = Date.now(); }
+    } else { callTimerRoom = null; callStartedAt = 0; }
     if (!currentUser.room) {
         roomNameDisplay.classList.remove('in-call');
         roomNameDisplay.innerHTML = `${ROOM_OUT_ICON_SVG}<span>Вы не в звонке</span>`;
         return;
     }
     roomNameDisplay.classList.add('in-call');
-    roomNameDisplay.innerHTML = `${ROOM_IN_ICON_SVG}<span class="call-room-name" title="Перейти в канал звонка">${escapeHtml(roomDisplayName(currentUser.room))}</span><button type="button" class="call-leave-mini" title="Покинуть звонок">Выйти</button>`;
+    roomNameDisplay.innerHTML = `${ROOM_IN_ICON_SVG}<span class="call-room-name" title="Перейти в канал звонка">${escapeHtml(roomDisplayName(currentUser.room))}</span><span class="call-timer" id="call-timer" title="Время разговора">${formatCallTime(Date.now() - callStartedAt)}</span><button type="button" class="call-leave-mini" title="Покинуть звонок">Выйти</button>`;
 }
 
 roomNameDisplay.addEventListener('click', (e) => {

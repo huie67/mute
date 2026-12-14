@@ -448,6 +448,9 @@
         .sidebar-item.in-call { color: var(--text); }
         .sidebar-item.in-call .call-room-name { cursor: pointer; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .sidebar-item.in-call .call-room-name:hover { text-decoration: underline; }
+        .call-timer { flex: none; margin: 0 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--text); background: color-mix(in srgb, #3ba55d 22%, transparent); }
+        .call-timer::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #3ba55d; vertical-align: 1px; animation: call-timer-dot 1.6s ease-in-out infinite; }
+        @keyframes call-timer-dot { 50% { opacity: 0.35; } }
         .call-leave-mini {
             flex-shrink: 0; border: 1px solid var(--border); background: transparent;
             color: var(--text-muted); font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
