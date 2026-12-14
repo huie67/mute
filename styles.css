@@ -448,9 +448,10 @@
         .sidebar-item.in-call { color: var(--text); }
         .sidebar-item.in-call .call-room-name { cursor: pointer; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .sidebar-item.in-call .call-room-name:hover { text-decoration: underline; }
-        .call-timer { flex: none; margin: 0 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--text); background: color-mix(in srgb, #3ba55d 22%, transparent); }
-        .call-timer::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #3ba55d; vertical-align: 1px; animation: call-timer-dot 1.6s ease-in-out infinite; }
-        @keyframes call-timer-dot { 50% { opacity: 0.35; } }
+        /* Таймер разговора в верхней панели */
+        .call-timer { display: none; align-items: center; gap: 8px; flex: none; padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--text); background: color-mix(in srgb, #3ba55d 20%, transparent); border: 1px solid color-mix(in srgb, #3ba55d 45%, transparent); user-select: none; cursor: default; }
+        .call-timer-dot { width: 7px; height: 7px; border-radius: 50%; background: #3ba55d; animation: call-timer-dot 1.6s ease-in-out infinite; }
+        @keyframes call-timer-dot { 50% { opacity: 0.3; } }
         .call-leave-mini {
             flex-shrink: 0; border: 1px solid var(--border); background: transparent;
             color: var(--text-muted); font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
