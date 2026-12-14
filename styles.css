@@ -333,6 +333,18 @@
             }
         }
         #custom-servers-list { display: contents; }
+
+        /* Перетаскивание серверов в рейке */
+        .custom-room-btn.drag-placeholder { opacity: 0.28; }
+        .server-drag-ghost {
+            position: fixed !important; z-index: 100000; margin: 0; pointer-events: none;
+            transition: none !important; border-radius: 16px; opacity: 0.96; outline: none !important;
+            transform: scale(1.08); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+        }
+        body.server-dragging, body.server-dragging * { cursor: grabbing !important; user-select: none !important; }
+        .custom-room-btn { user-select: none; -webkit-user-select: none; }
+        /* Иконка игр — постоянный канал в самом низу списка серверов */
+        .games-server-icon { flex-shrink: 0; margin-bottom: 12px; }
         .custom-server-icon { position: relative; }
         .unread-count-badge {
             /* Кружок с числом непрочитанных сообщений: строго справа снизу от иконки

@@ -5432,6 +5432,30 @@ document.addEventListener('keydown', (e) => {
 
 document.getElementById('close-created-server')?.addEventListener('click', () => closeModal(serverCreatedModal));
 
+// ---------- Порядок серверов: запоминаем расположение иконок (на этом устройстве, отдельно для каждого аккаунта) ----------
+const serverOrderKey = () => 'mute_server_order_' + String((currentUser && currentUser.username) || '').toLowerCase();
+function loadServerOrder() {
+    try { const a = JSON.parse(localStorage.getItem(serverOrderKey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function saveServerOrder() {
+    try {
+        const codes = Array.from(customServersList.querySelectorAll('.custom-room-btn')).map(b => b.dataset.room);
+        localStorage.setItem(serverOrderKey(), JSON.stringify(codes));
+    } catch (e) { /* ignore */ }
+}
+// Известные серверы — в сохранённом порядке, новые (которых ещё нет в порядке) — в конце
+function sortByServerOrder(rooms) {
+    const order = loadServerOrder();
+    if (!order.length) return rooms;
+    const pos = new Map(order.map((k, i) => [k, i]));
+    const rank = (r) => (pos.has('custom:' + r.code) ? pos.get('custom:' + r.code) : Infinity);
+    return rooms.map((r, i) => ({ r, i })).sort((a, b) => {
+        const pa = rank(a.r), pb = rank(b.r);
+        if (pa === pb) return a.i - b.i;
+        return pa < pb ? -1 : 1;
+    }).map(x => x.r);
+}
+
 socket.on('custom rooms list', (rooms) => {
     if (!Array.isArray(rooms)) return;
 
@@ -5449,7 +5473,7 @@ socket.on('custom rooms list', (rooms) => {
     }
 
     customServersList.innerHTML = '';
-    for (const room of rooms) {
+    for (const room of sortByServerOrder(rooms)) {
         addCustomServerButton(room);
         addMyServerCode(room.code); // запоминаем и локально — список с сервера общий для устройств
     }
@@ -5503,6 +5527,83 @@ function addCustomServerButton(data) {
     if (currentUser.room === btn.dataset.room) renderCallHeader();
     return btn;
 }
+
+// ---------- Перетаскивание серверов: зажмите иконку и перенесите на новое место ----------
+(function setupServerDrag() {
+    const list = customServersList;
+    if (!list) return;
+    const THRESHOLD = 6;     // сдвиг в px, после которого клик превращается в перетаскивание
+    let st = null, suppressClick = false;
+
+    list.addEventListener('dragstart', (e) => e.preventDefault());
+    list.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.pointerType === 'touch') return;      // на сенсорных экранах рейка прокручивается пальцем
+        const btn = e.target.closest && e.target.closest('.custom-room-btn');
+        if (!btn || !list.contains(btn)) return;
+        st = { btn, x: e.clientX, y: e.clientY, started: false, ghost: null, offY: 0 };
+    });
+
+    function start() {
+        const r = st.btn.getBoundingClientRect();
+        st.offY = st.y - r.top;
+        const g = st.btn.cloneNode(true);
+        g.removeAttribute('data-room'); g.removeAttribute('id');
+        g.classList.add('server-drag-ghost');
+        g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+        document.body.appendChild(g);
+        st.ghost = g;
+        st.btn.classList.add('drag-placeholder');
+        document.body.classList.add('server-dragging');
+        st.started = true;
+    }
+
+    // Ставим иконку перед первым сервером, середина которого ниже курсора; остальные плавно сдвигаются
+    function reorder(y) {
+        const btn = st.btn;
+        const sibs = Array.from(list.querySelectorAll('.custom-room-btn')).filter(x => x !== btn);
+        let before = null;
+        for (const s of sibs) { const r = s.getBoundingClientRect(); if (y < r.top + r.height / 2) { before = s; break; } }
+        if (btn.nextElementSibling === before) return;
+        const firstTop = new Map(sibs.map(s => [s, s.getBoundingClientRect().top]));
+        list.insertBefore(btn, before);
+        for (const s of sibs) {
+            const dy = firstTop.get(s) - s.getBoundingClientRect().top;
+            if (dy && s.animate) s.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+        }
+    }
+
+    document.addEventListener('pointermove', (e) => {
+        if (!st) return;
+        if (!st.started) {
+            if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < THRESHOLD) return;
+            start();
+        }
+        st.ghost.style.top = (e.clientY - st.offY) + 'px';
+        const rail = document.getElementById('servers-rail');
+        if (rail) {            // у края рейки — прокручиваем её
+            const rr = rail.getBoundingClientRect();
+            if (e.clientY < rr.top + 28) rail.scrollTop -= 10; else if (e.clientY > rr.bottom - 28) rail.scrollTop += 10;
+        }
+        reorder(e.clientY);
+    });
+
+    function finish() {
+        if (!st) return;
+        const s = st; st = null;
+        if (!s.started) return;
+        s.ghost.remove();
+        s.btn.classList.remove('drag-placeholder');
+        document.body.classList.remove('server-dragging');
+        saveServerOrder();
+        suppressClick = true;                       // отпускание кнопки не должно «кликнуть» по серверу
+        setTimeout(() => { suppressClick = false; }, 60);
+    }
+    document.addEventListener('pointerup', finish);
+    document.addEventListener('pointercancel', finish);
+    window.addEventListener('click', (e) => {
+        if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+})();
 
 // ---------- Логика окна сервера (просмотр/редактирование) ----------
 function openServerInfo(code) {
@@ -13348,6 +13449,24 @@ async function syncMyGifsFromServer() {
     let gameOverlay = null;     // { el, iframe, icon, sessionId, isHost, game }  (game === 'picker' — экран выбора)
     const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
 
+    // Иконка игр — постоянный «канал» в самом низу списка серверов (лежит в index.html после списка, поэтому всегда последняя).
+    const gameIcon = document.getElementById('game-server-icon');
+    function resetGameIcon() {
+        if (!gameIcon) return;
+        gameIcon.classList.remove('active');
+        gameIcon.title = GAMES.picker.title;
+        gameIcon.innerHTML = GAMES.picker.icon;
+    }
+    resetGameIcon();
+    if (gameIcon) {
+        const toggleGames = () => {
+            if (!gameOverlay) { openGame('picker', '', null, false); return; }       // игра не открыта — показываем выбор игр
+            setGameVisible(gameOverlay.el.style.display === 'none');                // открыта — прячем/показываем окно
+        };
+        gameIcon.addEventListener('click', toggleGames);
+        gameIcon.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGames(); } });
+    }
+
     window.muteGameBridge = {
         request(type, payload) {
             return new Promise((resolve, reject) => {
@@ -13420,8 +13539,7 @@ async function syncMyGifsFromServer() {
     function openGame(game, query, sessionId, isHost) {
         if (gameOverlay) return false;
         const host = document.querySelector('.main-content');
-        const rail = document.getElementById('servers-rail');
-        if (!host || !rail) return false;
+        if (!host || !gameIcon) return false;
         const el = document.createElement('div');
         el.id = 'game-overlay';
         const iframe = document.createElement('iframe');
@@ -13434,13 +13552,9 @@ async function syncMyGifsFromServer() {
         el.append(iframe, close);
         host.appendChild(el);
 
-        const icon = document.createElement('div');
-        icon.id = 'game-server-icon';
-        icon.className = 'server-icon';
+        const icon = gameIcon;
         icon.title = gameInfo(game).title;
         icon.innerHTML = gameInfo(game).icon;
-        icon.onclick = () => setGameVisible(el.style.display === 'none');
-        rail.appendChild(icon);
 
         gameOverlay = { el, iframe, icon, sessionId, isHost, game };
         setGameVisible(true);
@@ -13473,7 +13587,7 @@ async function syncMyGifsFromServer() {
             if (gameOverlay !== g) return;
             gameOverlay = null;
             g.el.remove();
-            g.icon.remove();
+            resetGameIcon();
             document.body.classList.remove('game-open');
             bridgeListeners.splice(0).forEach(([ev, cb]) => socket.off(ev, cb));
             if (g.isHost) socket.emit('game:closed', { sessionId: g.sessionId });
