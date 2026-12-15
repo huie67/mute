@@ -3188,20 +3188,16 @@ function broadcastRoomUsersToWatchers(room) {
 
 // Время разговора — одно на весь канал: считается на сервере от момента, когда канал стал занят,
 // поэтому у всех (и у тех, кто в звонке, и у тех, кто просто смотрит канал) показывает одно и то же.
-// Если канал опустел меньше чем на 20 с (обновили страницу, моргнул интернет) — отсчёт продолжается.
+// Как только в канале никого не остаётся — отсчёт сразу сбрасывается.
 const callStarts = {};
 function roomCallMeta(room, users) {
     const now = Date.now();
-    const st = callStarts[room] || (callStarts[room] = { start: 0, emptySince: 0 });
     if (Object.keys(users || {}).length) {
-        if (st.start && st.emptySince && now - st.emptySince > 20000) st.start = 0;
-        if (!st.start) st.start = now;
-        st.emptySince = 0;
-    } else if (st.start) {
-        if (!st.emptySince) st.emptySince = now;
-        else if (now - st.emptySince > 20000) { st.start = 0; st.emptySince = 0; }
+        if (!callStarts[room]) callStarts[room] = now;
+    } else {
+        delete callStarts[room];
     }
-    return { callStart: st.start || 0, now };
+    return { callStart: callStarts[room] || 0, now };
 }
 
 function getRoomUsers(room) {

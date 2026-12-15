@@ -13511,19 +13511,32 @@ async function syncMyGifsFromServer() {
         profile() {
             return { displayName: currentUser.displayName || currentUser.username, photoURL: currentUser.avatar || '' };
         },
-        // Кого можно пригласить: участники текущего сервера (как в подсказке @упоминаний в чате)
+        // Кого можно пригласить: участники ВСЕХ ваших серверов (не только открытого сейчас) —
+        // быть в звонке для этого не нужно. Списки недостающих серверов подгружаются сами.
         members() {
             const me = String(currentUser.username || '').toLowerCase();
-            const seen = new Set();
-            const out = [];
-            (getMentionCandidates() || []).forEach((m) => {
-                if (!m || !m.username) return;
-                const key = m.username.toLowerCase();
-                if (key === me || seen.has(key)) return;
-                seen.add(key);
-                out.push({ username: m.username, avatar: m.avatar || '', online: !!m.online });
+            const seen = new Map();
+            const codes = new Set();
+            document.querySelectorAll('[data-room]').forEach((b) => {
+                const c = customCodeFromRoomName(b.getAttribute('data-room'));
+                if (c) codes.add(c);
             });
-            return out;
+            const cur = customCodeFromRoomName(currentUser.room || selectedRoom);
+            if (cur) codes.add(cur);
+            codes.forEach((code) => {
+                const list = mentionMembersCache[code];
+                if (!list) { try { socket.emit('get server members', { code }); } catch (e) { /* ignore */ } return; }
+                list.forEach((m) => {
+                    if (!m || !m.username) return;
+                    const key = m.username.toLowerCase();
+                    if (key === me) return;
+                    const prev = seen.get(key);
+                    // если человек есть на нескольких серверах — «в сети», если хоть где-то в сети
+                    if (prev) { prev.online = prev.online || !!m.online; if (!prev.avatar) prev.avatar = m.avatar || ''; return; }
+                    seen.set(key, { username: m.username, avatar: m.avatar || '', online: !!m.online });
+                });
+            });
+            return [...seen.values()].sort((a, b) => (b.online - a.online) || a.username.localeCompare(b.username));
         }
     };
 
@@ -13594,6 +13607,7 @@ async function syncMyGifsFromServer() {
         gameOverlay = { el, iframe, icon, sessionId, isHost, game, code: codeFromQuery(query), bot: isBotQuery(query) };
         saveResumeGame(gameOverlay);
         setGameVisible(true);
+        try { window.muteGameBridge.members(); } catch (e) { /* заранее подгружаем списки участников всех серверов для приглашений */ }
         return true;
     }
 
