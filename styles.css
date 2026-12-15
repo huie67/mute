@@ -181,17 +181,17 @@
         .btn-danger:hover { background: var(--danger-hover) !important; }
 
         .call-action-btn {
-            width: 50px;
-            height: 30px;
+            width: 78px;
+            height: 32px;
             padding: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 9px;
+            border-radius: 10px;
         }
         .call-action-btn svg {
-            width: 16px;
-            height: 16px;
+            width: 18px;
+            height: 18px;
             flex: 0 0 auto;
         }
 
@@ -5028,6 +5028,12 @@ body.call-strip-on .call-strip { display: flex; }
 #room-title { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Окно игр: обычная шапка скрыта, поэтому, пока вы в звонке, оставляем тонкую полоску только с аватарками */
-body.game-open.call-strip-on .top-bar { display: flex !important; height: 46px; justify-content: center; }
-body.game-open.call-strip-on .top-bar > #room-title,
-body.game-open.call-strip-on .top-bar > .channel-action-panel { display: none !important; }
+html:not(.tauri-app) body.game-open.call-strip-on .top-bar { display: flex !important; height: 46px; justify-content: center; }
+html:not(.tauri-app) body.game-open.call-strip-on .top-bar > #room-title,
+html:not(.tauri-app) body.game-open.call-strip-on .top-bar > .channel-action-panel { display: none !important; }
+
+/* Полоса участников звонка внутри шапки приложения (десктоп): компактные аватарки по центру */
+#app-titlebar > .call-strip { height: 100%; margin: 0 10px; padding: 0 4px; }
+#app-titlebar .call-strip-item .user-avatar { width: 24px; height: 24px; border-width: 2px; }
+#app-titlebar .call-strip-item .status-badge { width: 12px; height: 12px; bottom: -3px; right: -4px; }
+#app-titlebar .call-strip-item .status-badge svg { width: 8px; height: 8px; }

@@ -6633,9 +6633,25 @@ function sidebarRoom() {
     return currentUser.room || selectedRoom;
 }
 
+// Десктоп (Tauri): полоса живёт в шапке приложения между названием и кнопками окна.
+// Браузер: кастомной шапки нет — полоса остаётся в верхней панели канала.
+function placeCallStrip(strip) {
+    const titlebar = document.getElementById('app-titlebar');
+    const useTitlebar = document.documentElement.classList.contains('tauri-app') && !!titlebar;
+    if (useTitlebar) {
+        const controls = titlebar.querySelector('.titlebar-controls');
+        if (strip.parentElement !== titlebar) titlebar.insertBefore(strip, controls);
+    } else {
+        const topBar = document.querySelector('.top-bar');
+        const panel = topBar && topBar.querySelector('.channel-action-panel');
+        if (topBar && strip.parentElement !== topBar) topBar.insertBefore(strip, panel);
+    }
+}
+
 function renderCallStrip() {
     const strip = document.getElementById('call-strip');
     if (!strip) return;
+    placeCallStrip(strip);
     const on = isCallDetached();
     document.body.classList.toggle('call-strip-on', on);
     if (!on) { if (strip.childElementCount) strip.innerHTML = ''; return; }
