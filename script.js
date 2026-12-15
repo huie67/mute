@@ -372,20 +372,8 @@ socket.on('server bans list', ({ code, bans } = {}) => {
 
 // Небольшое всплывающее уведомление внизу экрана
 function showToast(text, ms = 4500) {
-    let box = document.getElementById('toast-container');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'toast-container';
-        document.body.appendChild(box);
-    }
-    const toast = document.createElement('div');
-    toast.className = 'toast fade-in';
-    toast.textContent = text;
-    box.appendChild(toast);
-    setTimeout(() => {
-        toast.classList.add('toast-hide');
-        setTimeout(() => toast.remove(), 300);
-    }, ms);
+    // Единый вид всех уведомлений — см. ui-notify.js (та же карточка, что и у приглашения в игру)
+    MuteUI.toast(text, ms);
 }
 
 // Баннер "переподключение" — в отличие от showToast() не исчезает сам по себе,
@@ -10045,40 +10033,7 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
 // достаточно отправить id и дождаться подтверждающего события 'delete message'.
 // Универсальное подтверждение вместо нативного confirm(): resolve(true) — подтвердили, false — отмена/Esc/клик мимо.
 function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false, hideCancel = false } = {}) {
-    return new Promise((resolve) => {
-        const prevFocus = document.activeElement;
-        const overlay = document.createElement('div');
-        overlay.className = 'modal-overlay ui-confirm-overlay';
-        overlay.style.display = 'flex';
-        overlay.innerHTML = `
-            <div class="modal-card ui-confirm-card fade-in" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-                <h3>${escapeHtml(title)}</h3>
-                ${text ? `<p class="ui-confirm-text">${escapeHtml(text)}</p>` : ''}
-                ${preview ? `<blockquote class="ui-confirm-preview">${escapeHtml(preview)}</blockquote>` : ''}
-                <div class="be-actions">
-                    ${hideCancel ? '' : `<button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>`}
-                    <button type="button" class="btn-primary${danger ? ' btn-danger' : ''}" data-act="ok">${escapeHtml(confirmText)}</button>
-                </div>
-            </div>`;
-        const done = (val) => {
-            document.removeEventListener('keydown', onKey, true);
-            overlay.remove();
-            try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {}
-            resolve(val);
-        };
-        const onKey = (e) => {
-            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
-            else if (e.key === 'Enter' && !e.target.closest('[data-act="cancel"]')) { e.preventDefault(); e.stopPropagation(); done(true); }
-        };
-        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) done(false); });
-        overlay.addEventListener('click', (e) => {
-            const act = e.target.closest('[data-act]')?.dataset.act;
-            if (act === 'ok') done(true); else if (act === 'cancel') done(false);
-        });
-        document.addEventListener('keydown', onKey, true);
-        document.body.appendChild(overlay);
-        overlay.querySelector('[data-act="ok"]').focus();
-    });
+    return MuteUI.confirm({ title, text, preview, yes: confirmText, no: cancelText, danger, hideCancel });
 }
 
 // Замена нативного prompt(): окно ввода текста в стиле приложения.
@@ -10087,30 +10042,29 @@ function uiPrompt({ title = 'Введите значение', text = '', value 
     return new Promise((resolve) => {
         const prevFocus = document.activeElement;
         const overlay = document.createElement('div');
-        overlay.className = 'modal-overlay ui-confirm-overlay';
-        overlay.style.display = 'flex';
+        overlay.className = 'un-overlay';
         overlay.innerHTML = `
-            <div class="modal-card ui-confirm-card ui-prompt-card fade-in" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-                <div class="ui-prompt-head">
-                    ${icon ? `<span class="ui-prompt-icon">${icon}</span>` : ''}
-                    <div class="ui-prompt-titles">
-                        <h3>${escapeHtml(title)}</h3>
-                        ${text ? `<p class="ui-confirm-text">${escapeHtml(text)}</p>` : ''}
+            <div class="un-card un-info un-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+                <div class="un-head">
+                    <div class="un-icon">${icon || MuteUI.icons.info}</div>
+                    <div class="un-body">
+                        <div class="un-title">${escapeHtml(title)}</div>
+                        ${text ? `<div class="un-sub">${escapeHtml(text)}</div>` : ''}
                     </div>
                 </div>
-                <div class="ui-prompt-field">
-                    <input type="text" class="ui-prompt-input" maxlength="${maxLength}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
-                    <span class="ui-prompt-count"></span>
+                <div class="un-field">
+                    <input type="text" class="un-input" maxlength="${maxLength}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
+                    <span class="un-count"></span>
                 </div>
-                <div class="ui-prompt-error" role="alert"></div>
-                <div class="be-actions">
-                    <button type="button" class="btn-secondary" data-act="cancel">${escapeHtml(cancelText)}</button>
-                    <button type="button" class="btn-primary" data-act="ok">${escapeHtml(confirmText)}</button>
+                <div class="un-error" role="alert"></div>
+                <div class="un-btns">
+                    <button type="button" class="un-btn un-no" data-act="cancel">${escapeHtml(cancelText)}</button>
+                    <button type="button" class="un-btn un-yes" data-act="ok">${escapeHtml(confirmText)}</button>
                 </div>
             </div>`;
-        const input = overlay.querySelector('.ui-prompt-input');
-        const count = overlay.querySelector('.ui-prompt-count');
-        const errEl = overlay.querySelector('.ui-prompt-error');
+        const input = overlay.querySelector('.un-input');
+        const count = overlay.querySelector('.un-count');
+        const errEl = overlay.querySelector('.un-error');
         const okBtn = overlay.querySelector('[data-act="ok"]');
         input.value = value;
         const check = () => {
@@ -10762,8 +10716,12 @@ document.addEventListener('keydown', (e) => {
 // но недоступны для ввода/клика. Обычный DOM-модал такой проблемы не вызывает.
 const logoutBtn = document.getElementById('logout-btn');
 
-function openLogoutConfirm() {
-    logoutConfirmModal.style.display = 'flex';
+async function openLogoutConfirm() {
+    const ok = await uiConfirm({ title: 'Выйти из профиля?', text: 'При следующем входе потребуется пароль.', confirmText: 'Выйти', danger: true });
+    if (!ok) return;
+    clearProfileStorage();
+    saveLastRoom(null);
+    location.replace('login.html');
 }
 
 function closeLogoutConfirm() {
@@ -11251,25 +11209,15 @@ document.getElementById('banner-remove-btn')?.addEventListener('click', async ()
     }
     // Есть ли несохранённый рисунок: что-то нарисовано (история длиннее исходного снимка) или набирается текст
     function editorDirty() { return undoStack.length > 1 || !!textBox; }
-    function requestClose() {
-        if (modal.querySelector('.be-confirm')) return;
+    let closeAsking = false;
+    async function requestClose() {
+        if (closeAsking) return;
         if (!editorDirty()) { closeEditor(); return; }
-        const card = modal.querySelector('.banner-editor-card');
-        const box = document.createElement('div');
-        box.className = 'be-confirm';
-        box.innerHTML = '<div class="be-confirm-box" role="alertdialog" aria-label="Выйти без сохранения">'
-            + '<b>Выйти без сохранения?</b><span>Нарисованный баннер не будет сохранён.</span>'
-            + '<div class="be-actions"><button type="button" class="btn-secondary" data-act="stay">Остаться</button>'
-            + '<button type="button" class="btn-primary btn-danger" data-act="leave">Выйти</button></div></div>';
-        box.addEventListener('mousedown', (e) => e.stopPropagation());
-        box.addEventListener('click', (e) => {
-            const act = e.target.closest('[data-act]')?.dataset.act;
-            if (act === 'leave') closeEditor();
-            else if (act === 'stay') box.remove();
-        });
-        box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); box.remove(); } });
-        (card || modal).appendChild(box);
-        box.querySelector('[data-act="stay"]').focus();
+        closeAsking = true;
+        // Единый вид подтверждений — ui-notify.js
+        const ok = await uiConfirm({ title: 'Выйти без сохранения?', text: 'Нарисованный баннер не будет сохранён.', confirmText: 'Выйти', cancelText: 'Остаться', danger: true });
+        closeAsking = false;
+        if (ok) closeEditor();
     }
 
     document.getElementById('banner-draw-btn')?.addEventListener('click', openEditor);
@@ -13478,22 +13426,6 @@ async function syncMyGifsFromServer() {
     body.game-open .bottom-actions .action-row{flex-direction:column;align-items:stretch;gap:6px}
     body.game-open .left-col > .bottom-actions{padding:9px 4px !important}
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
-    #game-invites{position:fixed;right:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none}
-    .game-invite{pointer-events:auto;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:18px 20px 18px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;animation:gi-slide .3s cubic-bezier(.2,.8,.2,1);position:relative;overflow:hidden}
-    .game-invite::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#6366f1)}
-    @keyframes gi-slide{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
-    .game-invite-head{display:flex;align-items:center;gap:12px}
-    .game-invite-icon{width:42px;height:42px;flex-shrink:0;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft,rgba(99,102,241,.15));color:var(--accent,#6366f1)}
-    .game-invite-title{font-size:15px;font-weight:700;line-height:1.25;color:var(--text,#f3f4f6)}
-    .game-invite-sub{margin-top:2px;font-size:13px;line-height:1.35;color:var(--text-muted,#9ca3af)}
-    .game-invite-sub b{color:var(--text,#f3f4f6);font-weight:600}
-    .game-invite-btns{display:flex;gap:8px}
-    .game-invite-btns button{flex:1;padding:10px 0;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
-    .game-invite-btns button:active{transform:scale(.97)}
-    .game-invite-btns .gi-yes{background:var(--accent,#6366f1);color:#fff}
-    .game-invite-btns .gi-yes:hover{background:var(--accent-hover,#4f46e5)}
-    .game-invite-btns .gi-no{background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6)}
-    .game-invite-btns .gi-no:hover{background:var(--bg-elevated-hover,#2b3142)}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
     .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
     .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
@@ -13775,14 +13707,9 @@ async function syncMyGifsFromServer() {
         }
     });
 
-    // Приглашённые: баннер «Принять / Отклонить»
-    function invitesBox() {
-        let box = document.getElementById('game-invites');
-        if (!box) { box = document.createElement('div'); box.id = 'game-invites'; document.body.appendChild(box); }
-        return box;
-    }
+    // Приглашённые: карточка «Принять / Отклонить» (общий стиль уведомлений — ui-notify.js)
     function removeInvite(sessionId) {
-        const el = document.querySelector(`.game-invite[data-session="${sessionId}"]`);
+        const el = document.querySelector(`.un-card[data-session="${sessionId}"]`);
         if (el) el.remove();
     }
     socket.on('game:invite', ({ sessionId, code, from, fromUsername, game } = {}) => {
@@ -13790,31 +13717,21 @@ async function syncMyGifsFromServer() {
         game = GAMES[game] ? game : 'geo';
         if (gameOverlay && gameOverlay.game !== 'picker') { socket.emit('game:invite:respond', { sessionId, accepted: false }); return; }
         removeInvite(sessionId);
-        const card = document.createElement('div');
-        card.className = 'game-invite';
+        const c = MuteUI.card({ type: 'info', title: 'Приглашение в ' + gameInfo(game).title, icon: gameInfo(game).icon });
+        const card = c.el;
         card.dataset.session = sessionId;
-        const head = document.createElement('div');
-        head.className = 'game-invite-head';
-        const icon = document.createElement('div');
-        icon.className = 'game-invite-icon';
-        icon.innerHTML = gameInfo(game).icon;
-        const textWrap = document.createElement('div');
-        const title = document.createElement('div');
-        title.className = 'game-invite-title';
-        title.textContent = 'Приглашение в ' + gameInfo(game).title;
         const sub = document.createElement('div');
-        sub.className = 'game-invite-sub';
+        sub.className = 'un-sub';
         const nameEl = document.createElement('b');
         nameEl.textContent = from || 'Участник';
         // цвет ника — тот же, что у этого игрока в игре и в чате
         nameEl.style.color = getUserColor(fromUsername || from);
         sub.append(nameEl, ' зовёт вас сыграть');
-        textWrap.append(title, sub);
-        head.append(icon, textWrap);
+        c.body.appendChild(sub);
         const btns = document.createElement('div');
-        btns.className = 'game-invite-btns';
-        const yes = document.createElement('button'); yes.className = 'gi-yes'; yes.textContent = 'Принять';
-        const no = document.createElement('button'); no.className = 'gi-no'; no.textContent = 'Отклонить';
+        btns.className = 'un-btns';
+        const yes = document.createElement('button'); yes.className = 'un-btn un-yes'; yes.textContent = 'Принять';
+        const no = document.createElement('button'); no.className = 'un-btn un-no'; no.textContent = 'Отклонить';
         yes.onclick = () => {
             card.remove();
             if (enterGame(game, `mode=join&code=${encodeURIComponent(code)}`, sessionId, false)) {
@@ -13823,43 +13740,31 @@ async function syncMyGifsFromServer() {
         };
         no.onclick = () => { card.remove(); socket.emit('game:invite:respond', { sessionId, accepted: false }); };
         btns.append(yes, no);
-        card.append(head, btns);
-        invitesBox().appendChild(card);
+        card.append(btns);
+        c.show();
         try { playNotifySound && playNotifySound('mention'); } catch (e) {}
         setTimeout(() => card.remove(), 5 * 60 * 1000);
     });
     socket.on('game:invite:cancel', ({ sessionId, reason } = {}) => {
         removeInvite(sessionId);
     });
-    // «Отклонил приглашение»: такая же карточка, как и само приглашение, только без кнопок
+    // «Отклонил приглашение»: та же карточка, что и приглашение, только без кнопок
     socket.on('game:invite:result', ({ username, accepted } = {}) => {
         if (accepted) return;
         const game = gameOverlay && gameOverlay.game !== 'picker' ? gameOverlay.game : 'geo';
-        const card = document.createElement('div');
-        card.className = 'game-invite game-invite-declined';
-        const head = document.createElement('div');
-        head.className = 'game-invite-head';
-        const icon = document.createElement('div');
-        icon.className = 'game-invite-icon';
-        icon.innerHTML = gameInfo(game).icon;
-        const textWrap = document.createElement('div');
-        const title = document.createElement('div');
-        title.className = 'game-invite-title';
-        title.textContent = 'Приглашение отклонено';
+        const c = MuteUI.card({ type: 'error', title: 'Приглашение отклонено', icon: gameInfo(game).icon });
         const sub = document.createElement('div');
-        sub.className = 'game-invite-sub';
+        sub.className = 'un-sub';
         const nameEl = document.createElement('b');
         nameEl.textContent = username || 'Участник';
         nameEl.style.color = getUserColor(username);
         sub.append(nameEl, ' не хочет играть');
-        textWrap.append(title, sub);
-        head.append(icon, textWrap);
-        card.append(head);
-        card.style.cursor = 'pointer';
-        card.onclick = () => card.remove();
-        invitesBox().appendChild(card);
+        c.body.appendChild(sub);
+        c.el.style.cursor = 'pointer';
+        c.el.onclick = () => c.remove();
+        c.show();
         try { playNotifySound && playNotifySound('mention'); } catch (e) {}
-        setTimeout(() => card.remove(), 6000);
+        setTimeout(c.remove, 6000);
     });
 })();
 

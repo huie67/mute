@@ -1,0 +1,179 @@
+// Единый стиль всех уведомлений и подтверждений: та же карточка, что и у приглашения в игру
+// (скруглённая, с цветной полоской слева, иконкой, заголовком и подписью, такими же кнопками).
+// Подключается и в самом приложении, и в играх (они живут во фреймах), поэтому стиль зашит сюда.
+//   MuteUI.toast('Текст')  или  MuteUI.toast({ title, text, type: 'info|ok|warn|error', ms, icon, color })
+//   MuteUI.confirm({ title, text, preview, yes, no, danger, hideCancel }) -> Promise<boolean>
+//   MuteUI.card({ title, text, type, icon, color }) -> { el, head, buttons(), show(), remove() }  (для приглашений и т.п.)
+(function () {
+    'use strict';
+    if (window.MuteUI) return;
+
+    var CSS = [
+        '#un-stack{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;pointer-events:none;align-items:flex-end}',
+        '.un-card{--un-c:var(--accent,#6366f1);pointer-events:auto;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;position:relative;overflow:hidden;',
+        'background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:18px 20px;',
+        'box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;',
+        'animation:un-in .3s cubic-bezier(.2,.8,.2,1)}',
+        '.un-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--un-c)}',
+        '.un-card.un-info{--un-c:var(--accent,#6366f1)}.un-card.un-ok{--un-c:#22c55e}.un-card.un-warn{--un-c:#f59e0b}.un-card.un-error{--un-c:#ef4444}',
+        '.un-card.un-out{opacity:0;transform:translateX(24px) scale(.97);transition:opacity .25s,transform .25s}',
+        '@keyframes un-in{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}',
+        '.un-head{display:flex;align-items:center;gap:12px}',
+        '.un-icon{width:42px;height:42px;flex-shrink:0;border-radius:13px;display:flex;align-items:center;justify-content:center;',
+        'background:color-mix(in srgb,var(--un-c) 16%,transparent);color:var(--un-c)}',
+        '.un-icon svg{width:22px;height:22px}',
+        '.un-body{min-width:0;flex:1}',
+        '.un-title{font-size:15px;font-weight:700;line-height:1.25;color:var(--text,#f3f4f6);overflow-wrap:anywhere}',
+        '.un-sub{margin-top:2px;font-size:13px;line-height:1.35;color:var(--text-muted,#9ca3af);overflow-wrap:anywhere;white-space:pre-line}',
+        '.un-sub b{color:var(--text,#f3f4f6);font-weight:600}',
+        '.un-preview{margin:0;padding:8px 12px;border-left:3px solid var(--border,#232733);border-radius:8px;background:var(--bg-elevated,#1f2430);',
+        'color:var(--text-muted,#9ca3af);font-size:13px;max-height:90px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}',
+        '.un-btns{display:flex;gap:8px}',
+        '.un-btn{flex:1;padding:10px 0;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;',
+        'transition:background .2s,transform .1s;color:var(--text,#f3f4f6);background:var(--bg-elevated,#1f2430)}',
+        '.un-btn:hover{background:var(--bg-elevated-hover,#2b3142)}.un-btn:active{transform:scale(.97)}',
+        '.un-btn:disabled{opacity:.5;cursor:default;transform:none}',
+        '.un-btn.un-yes{background:var(--accent,#6366f1);color:#fff}.un-btn.un-yes:hover{background:var(--accent-hover,#4f46e5)}',
+        '.un-btn.un-danger{background:#ef4444;color:#fff}.un-btn.un-danger:hover{background:#dc2626}',
+        '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
+        '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.62)}',
+        '.un-dialog{width:380px;max-width:100%;gap:16px;padding:22px 24px}',
+        '.un-field{position:relative}',
+        '.un-input{width:100%;box-sizing:border-box;padding:11px 54px 11px 14px;border:1px solid var(--border,#232733);border-radius:10px;',
+        'background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6);font:inherit;font-size:14px;outline:none;transition:border-color .15s}',
+        '.un-input::placeholder{color:var(--text-muted,#9ca3af);opacity:.7}.un-input:focus{border-color:var(--accent,#6366f1)}',
+        '.un-overlay.has-error .un-input{border-color:#ef4444}',
+        '.un-count{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-muted,#9ca3af);pointer-events:none}',
+        '.un-error{min-height:0;margin-top:-6px;font-size:12.5px;color:#ef4444}.un-error:empty{display:none}',
+        '@media (prefers-reduced-motion:reduce){.un-card{animation:none}}'
+    ].join('');
+
+    var ICONS = {
+        info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
+        ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg>',
+        warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><path d="M12 17.2h.01"/></svg>',
+        error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+        ask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5"/><path d="M12 16.6h.01"/></svg>'
+    };
+
+    function ensureStyle() {
+        if (document.getElementById('un-style')) return;
+        var st = document.createElement('style');
+        st.id = 'un-style';
+        st.textContent = CSS;
+        (document.head || document.documentElement).appendChild(st);
+    }
+
+    function stack() {
+        ensureStyle();
+        var box = document.getElementById('un-stack');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'un-stack';
+            document.body.appendChild(box);
+        }
+        return box;
+    }
+
+    function guessType(text) {
+        var t = String(text || '');
+        if (/не удалось|ошибк|не получилось|нельзя|недоступн|не может|отклон|слишком|неверн|запрещ/i.test(t)) return 'error';
+        if (/скопирован|сохранен|сохранён|готово|успешн|добавлен|создан|отправлен|обновлен|обновлён/i.test(t)) return 'ok';
+        return 'info';
+    }
+
+    function el(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+
+    // Базовая карточка: иконка + заголовок + подпись. Кнопки/содержимое добавляет вызывающий.
+    function card(o) {
+        ensureStyle();
+        o = o || {};
+        var type = o.type || 'info';
+        var c = el('div', 'un-card un-' + type + (o.className ? ' ' + o.className : ''));
+        if (o.color) c.style.setProperty('--un-c', o.color);
+        var head = el('div', 'un-head');
+        var iconHtml = o.icon !== undefined && o.icon !== '' ? o.icon : ICONS[type === 'ask' ? 'ask' : type] || ICONS.info;
+        var icon = el('div', 'un-icon');
+        icon.innerHTML = iconHtml;
+        var body = el('div', 'un-body');
+        if (o.title) body.appendChild(el('div', 'un-title', o.title));
+        var sub = null;
+        if (o.text) { sub = el('div', 'un-sub', o.text); body.appendChild(sub); }
+        head.appendChild(icon);
+        head.appendChild(body);
+        c.appendChild(head);
+        return {
+            el: c, head: head, body: body, sub: sub, title: body.querySelector('.un-title'),
+            show: function () { stack().appendChild(c); return c; },
+            remove: function () {
+                if (!c.parentNode) return;
+                c.classList.add('un-out');
+                setTimeout(function () { c.remove(); }, 260);
+            }
+        };
+    }
+
+    // Всплывающее уведомление (само исчезает, по клику закрывается)
+    function toast(opts, ms) {
+        if (typeof opts === 'string' || typeof opts === 'number') opts = { title: String(opts) };
+        opts = opts || {};
+        var o = {
+            type: opts.type || guessType((opts.title || '') + ' ' + (opts.text || '')),
+            title: opts.title, text: opts.text, icon: opts.icon, color: opts.color, className: 'un-toast'
+        };
+        var c = card(o);
+        c.el.style.cursor = 'pointer';
+        c.el.style.paddingTop = o.text ? '' : '14px';
+        c.el.style.paddingBottom = o.text ? '' : '14px';
+        c.show();
+        var timer = setTimeout(c.remove, ms || opts.ms || 4500);
+        c.el.addEventListener('click', function () { clearTimeout(timer); c.remove(); });
+        return c;
+    }
+
+    // Подтверждение: Promise<true|false>. Enter — подтвердить, Esc / клик мимо — отмена.
+    function confirmDialog(o) {
+        o = o || {};
+        ensureStyle();
+        return new Promise(function (resolve) {
+            var prevFocus = document.activeElement;
+            var overlay = el('div', 'un-overlay');
+            var c = card({ type: o.danger ? 'warn' : 'ask', title: o.title || 'Подтвердите действие', text: o.text, icon: o.icon, className: 'un-dialog' });
+            c.el.setAttribute('role', 'alertdialog');
+            c.el.setAttribute('aria-modal', 'true');
+            if (o.preview) c.el.insertBefore(el('blockquote', 'un-preview', o.preview), null);
+            var btns = el('div', 'un-btns');
+            var no = null;
+            if (!o.hideCancel) { no = el('button', 'un-btn un-no', o.no || 'Отмена'); no.type = 'button'; btns.appendChild(no); }
+            var yes = el('button', 'un-btn ' + (o.danger ? 'un-danger' : 'un-yes'), o.yes || 'Подтвердить');
+            yes.type = 'button';
+            btns.appendChild(yes);
+            c.el.appendChild(btns);
+            overlay.appendChild(c.el);
+
+            function done(v) {
+                document.removeEventListener('keydown', onKey, true);
+                overlay.remove();
+                try { if (prevFocus && prevFocus.focus) prevFocus.focus(); } catch (e) { /* ignore */ }
+                resolve(v);
+            }
+            function onKey(e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+                else if (e.key === 'Enter' && !(no && e.target === no)) { e.preventDefault(); e.stopPropagation(); done(true); }
+            }
+            overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) done(false); });
+            yes.addEventListener('click', function () { done(true); });
+            if (no) no.addEventListener('click', function () { done(false); });
+            document.addEventListener('keydown', onKey, true);
+            document.body.appendChild(overlay);
+            yes.focus();
+        });
+    }
+
+    window.MuteUI = { toast: toast, confirm: confirmDialog, card: card, stack: stack, icons: ICONS, ensureStyle: ensureStyle };
+})();

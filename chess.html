@@ -241,6 +241,7 @@
   }
 </style>
 <script src="tooltips.js"></script>
+<script src="ui-notify.js"></script>
 </head>
 <body>
 
@@ -318,9 +319,7 @@
   </div>
   <div id="panel">
     <div class="box" id="movesBox"><h4>Ходы<span id="revProg"></span></h4><div id="moves"></div></div>
-    <div class="box" id="offer"><div class="t">Соперник предлагает ничью</div>
-      <div class="row"><button class="btn" id="offerYes" type="button">Принять</button><button class="btn soft" id="offerNo" type="button">Отклонить</button></div></div>
-    <div class="box" id="anBox">
+        <div class="box" id="anBox">
       <div class="an-head"><span>Анализ партии</span><button id="anToggle" type="button" title="Скрыть анализ" aria-expanded="true">▾</button></div>
       <div id="anBody">
         <div class="an-top"><div id="anEval">…</div><div id="anDepth"></div></div>
@@ -358,12 +357,6 @@
     <button class="btn" id="endRematch" type="button">Реванш</button>
     <button class="btn ghost" id="endLeave" type="button">Выйти</button>
   </div>
-</div></div>
-
-<!-- Подтверждение -->
-<div class="modal" id="modal"><div class="card">
-  <h3 id="mTitle">Выйти из партии?</h3><p id="mText">Вам засчитается поражение.</p>
-  <div class="row"><button class="btn soft" id="mNo" type="button">Отмена</button><button class="btn danger" id="mYes" type="button">Выйти</button></div>
 </div></div>
 
 <script src="chess-engine.js"></script>
@@ -1164,7 +1157,7 @@ function render() {
   $('bDraw').disabled = !live || room.drawOffer === me.uid;
   $('bDraw').textContent = room.drawOffer === me.uid ? 'Ничья предложена' : 'Ничья';
   const offerFromOpp = room.drawOffer && room.drawOffer !== me.uid && !over;
-  $('offer').classList.toggle('on', !!offerFromOpp);
+  syncOfferCard(!!offerFromOpp);
 
   // экран итога
   const endEl = $('end');
@@ -1310,16 +1303,31 @@ window.addEventListener('keydown', (e) => {
 });
 
 function confirmBox(title, text, yesText, onYes) {
-  $('mTitle').textContent = title; $('mText').textContent = text; $('mYes').textContent = yesText;
-  $('modal').classList.add('on');
-  const close = () => $('modal').classList.remove('on');
-  $('mNo').onclick = close;
-  $('mYes').onclick = () => { close(); onYes(); };
+  // Единый вид подтверждений — ui-notify.js
+  MuteUI.confirm({ title, text, yes: yesText, danger: true }).then((ok) => { if (ok) onYes(); });
 }
 
 $('bDraw').onclick = () => sync({ drawOffer: me.uid }).catch(() => {});
-$('offerYes').onclick = () => sync({ result: { winner: 'draw', reason: 'agreement' }, drawOffer: null }).catch(() => {});
-$('offerNo').onclick = () => sync({ drawOffer: null }).catch(() => {});
+// Предложение ничьей от соперника — такая же карточка, как приглашение в игру (ui-notify.js)
+let offerCard = null;
+function syncOfferCard(show) {
+  if (show && !offerCard) {
+    const c = MuteUI.card({ type: 'ask', title: 'Соперник предлагает ничью' });
+    const btns = document.createElement('div');
+    btns.className = 'un-btns';
+    const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'un-btn un-yes'; yes.textContent = 'Принять';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'un-btn un-no'; no.textContent = 'Отклонить';
+    yes.onclick = () => { syncOfferCard(false); sync({ result: { winner: 'draw', reason: 'agreement' }, drawOffer: null }).catch(() => {}); };
+    no.onclick = () => { syncOfferCard(false); sync({ drawOffer: null }).catch(() => {}); };
+    btns.append(yes, no);
+    c.el.append(btns);
+    c.show();
+    offerCard = c;
+  } else if (!show && offerCard) {
+    offerCard.remove();
+    offerCard = null;
+  }
+}
 $('bResign').onclick = () => confirmBox('Сдаться?', 'Партия будет засчитана как поражение.', 'Сдаться',
   () => sync({ result: { winner: E.other(myColor), reason: 'resign' }, drawOffer: null }).catch(() => {}));
 // Нужно ли спрашивать подтверждение выхода: идущая партия (в том числе с ботом) — да, закончившаяся — нет
