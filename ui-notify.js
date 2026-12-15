@@ -53,6 +53,8 @@
         ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg>',
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><path d="M12 17.2h.01"/></svg>',
         error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+        exit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>',
+        trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
         ask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5"/><path d="M12 16.6h.01"/></svg>'
     };
 
@@ -97,7 +99,7 @@
         var c = el('div', 'un-card un-' + type + (o.className ? ' ' + o.className : ''));
         if (o.color) c.style.setProperty('--un-c', o.color);
         var head = el('div', 'un-head');
-        var iconHtml = o.icon !== undefined && o.icon !== '' ? o.icon : ICONS[type === 'ask' ? 'ask' : type] || ICONS.info;
+        var iconHtml = o.icon && ICONS[o.icon] ? ICONS[o.icon] : (o.icon !== undefined && o.icon !== '' ? o.icon : (ICONS[type] || ICONS.info));
         var icon = el('div', 'un-icon');
         icon.innerHTML = iconHtml;
         var body = el('div', 'un-body');
@@ -143,7 +145,7 @@
         return new Promise(function (resolve) {
             var prevFocus = document.activeElement;
             var overlay = el('div', 'un-overlay');
-            var c = card({ type: o.danger ? 'warn' : 'ask', title: o.title || 'Подтвердите действие', text: o.text, icon: o.icon, className: 'un-dialog' });
+            var c = card({ type: o.danger ? 'error' : 'ask', title: o.title || 'Подтвердите действие', text: o.text, icon: o.icon, className: 'un-dialog' });
             c.el.setAttribute('role', 'alertdialog');
             c.el.setAttribute('aria-modal', 'true');
             if (o.preview) c.el.insertBefore(el('blockquote', 'un-preview', o.preview), null);

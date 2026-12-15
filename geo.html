@@ -3740,7 +3740,7 @@ function showGameConfirm(title, subtitle, onConfirm) {
   // Заголовок может начинаться с эмодзи — в оформлении приложения он не нужен
   const cleanTitle = String(title).replace(/^[^\p{L}\p{N}]+/u, "").trim() || String(title);
   // Единый вид подтверждений — ui-notify.js
-  MuteUI.confirm({ title: cleanTitle, text: subtitle, yes: "Выйти", danger: true }).then((ok) => { if (ok) onConfirm(); });
+  MuteUI.confirm({ title: cleanTitle, text: subtitle, yes: "Выйти", danger: true, icon: "exit" }).then((ok) => { if (ok) onConfirm(); });
 }
 
 // Расширенный toast с заголовком и подзаголовком (для профиля и важных событий)

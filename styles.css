@@ -4322,7 +4322,7 @@
             .playlist-ctrl-btn, .playlist-ctrl-btn *, .mention-item, .mention-item *,
             .msg-text .mention, .btn-primary, .btn-secondary, .sound-icon-btn, .btn-secondary-ghost, .btn-danger-ghost,
             .btn-file-label, .btn-inline, .stream-kind-btn, .panel-bottom-btn, .listen-invite-btn, .srv-copy-btn,
-            .server-add-btn, .gif-btn, .emoji-btn, .fullscreen-btn, .demo-volume-btn, .call-action-btn, .keybind-btn,
+            .server-add-btn, .gif-btn, .emoji-btn, .fullscreen-btn, .demo-volume-btn, .call-action-btn, .call-action-btn svg, .keybind-btn,
             .msg-actions button, .emoji-cell, .emoji-tab, .server-icon, .settings-tab, .unread-count-badge,
             .sound-icon-btn *, .server-add-btn *, .gif-btn *, .emoji-btn * { animation: none !important; transition: none !important; transform: none !important; }
         }
@@ -4358,6 +4358,18 @@
         .call-action-btn.btn-danger:not(:disabled):hover { box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 45%, transparent); }
         .call-action-btn.btn-danger:not(:disabled):hover svg { transform: rotate(-12deg); transition: transform 0.2s var(--ease); }
         .call-action-btn:not(:disabled):active {  }
+
+        /* =====================================================================
+           Кнопка демонстрации экрана: значок монитора с той же анимацией, что у кнопки звонка
+           ===================================================================== */
+        @keyframes screen-pop { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-2px) scale(1.12); } 70% { transform: translateY(0) scale(0.96); } }
+        @keyframes screen-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+        .screen-action-btn svg { transform-origin: 50% 50%; }
+        .screen-action-btn:not(.btn-danger):not(:disabled):hover svg { animation: screen-pop 0.8s var(--ease) infinite; }
+        .screen-action-btn:not(.btn-danger):not(:disabled):hover svg rect:first-of-type { animation: screen-glow 0.8s ease-in-out infinite; }
+        .screen-action-btn:not(.btn-danger):not(:disabled):hover svg path:nth-of-type(n) { animation: none; }
+        .screen-action-btn.btn-danger:not(:disabled):hover svg { animation: screen-pop 0.8s var(--ease) infinite; transform: none; }
+        .screen-action-btn:disabled { animation: none !important; }
 
         /* =====================================================================
            Новый вид чата: сообщения-«пузыри»

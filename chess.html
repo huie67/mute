@@ -820,7 +820,7 @@ window.addEventListener('message', (e) => {
   const info = leaveConfirmInfo();
   if (!info) { leaveRoom(); return; }
   post({ type: 'mute-game-close-pending' });      // Mute не закрывает окно само, пока вы выбираете
-  confirmBox(info.title, info.text, 'Выйти', leaveRoom);
+  confirmBox(info.title, info.text, 'Выйти', leaveRoom, 'exit');
 });
 
 // ====================== Лобби ======================
@@ -870,7 +870,7 @@ $('startBtn').onclick = () => {
     clock: parseCtl(room.timeCtl || DEFAULT_CTL), clocks: parseCtl(room.timeCtl || DEFAULT_CTL) ? { w: parseCtl(room.timeCtl || DEFAULT_CTL).base, b: parseCtl(room.timeCtl || DEFAULT_CTL).base } : null, clockTs: Date.now(),
   }).catch((e) => console.error(e));
 };
-$('lobbyLeave').onclick = () => confirmBox('Выйти из комнаты?', 'Вы покинете комнату и вернётесь к выбору игр.', 'Выйти', leaveRoom);
+$('lobbyLeave').onclick = () => confirmBox('Выйти из комнаты?', 'Вы покинете комнату и вернётесь к выбору игр.', 'Выйти', leaveRoom, 'exit');
 
 // --- приглашение: выпадающий список участников, как в GeoGame ---
 let invItems = [], invActive = 0;
@@ -1302,9 +1302,9 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { selected = -1; render(); }
 });
 
-function confirmBox(title, text, yesText, onYes) {
+function confirmBox(title, text, yesText, onYes, icon) {
   // Единый вид подтверждений — ui-notify.js
-  MuteUI.confirm({ title, text, yes: yesText, danger: true }).then((ok) => { if (ok) onYes(); });
+  MuteUI.confirm({ title, text, yes: yesText, danger: true, icon }).then((ok) => { if (ok) onYes(); });
 }
 
 $('bDraw').onclick = () => sync({ drawOffer: me.uid }).catch(() => {});
@@ -1341,7 +1341,7 @@ function leaveConfirmInfo() {
 const leaveAsk = () => {
   const info = leaveConfirmInfo();
   if (!info) return leaveRoom();
-  confirmBox(info.title, info.text, 'Выйти', leaveRoom);
+  confirmBox(info.title, info.text, 'Выйти', leaveRoom, 'exit');
 };
 $('bLeave').onclick = leaveAsk;
 $('endLeave').onclick = leaveAsk;

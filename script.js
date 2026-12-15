@@ -705,6 +705,17 @@ const roomNameDisplay = document.getElementById('room-name-display');
 const voiceUsersContainer = document.getElementById('voice-users-container');
 
 const screenBtn = document.getElementById('screen-btn');
+const SCREEN_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="13" rx="2.2"></rect><path d="M12 16.5V20.5"></path><path d="M8 20.5H16"></path></svg>`;
+const SCREEN_STOP_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="13" rx="2.2"></rect><path d="M12 16.5V20.5"></path><path d="M8 20.5H16"></path><rect x="9.5" y="7" width="5" height="5" rx="1" fill="currentColor" stroke="none"></rect></svg>`;
+const SCREEN_BTN_TITLE = 'Демонстрация экрана / веб-камера';
+// sharing=true — идёт трансляция (кнопка красная «Остановить»), иначе — обычная иконка монитора
+function setScreenBtnState(sharing) {
+    screenBtn.innerHTML = sharing ? SCREEN_STOP_ICON_SVG : SCREEN_ICON_SVG;
+    screenBtn.className = sharing ? 'btn-primary btn-danger call-action-btn screen-action-btn' : 'btn-primary call-action-btn screen-action-btn';
+    const label = sharing ? 'Остановить трансляцию' : SCREEN_BTN_TITLE;
+    screenBtn.setAttribute('aria-label', label);
+    if (!screenBtn.disabled) screenBtn.title = label;
+}
 const streamSelectModal = document.getElementById('stream-select-modal');
 const closeStreamModal = document.getElementById('close-stream-modal');
 
@@ -5399,7 +5410,7 @@ function joinVoiceRoom(room, resume) {
         renderPreviewUsers();
     }
     screenBtn.disabled = false;
-    screenBtn.title = '';
+    screenBtn.title = activeVideoStream ? 'Остановить трансляцию' : SCREEN_BTN_TITLE;
 
     socket.emit('join room', { room, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
     sendGateInfo(true);
@@ -7562,8 +7573,7 @@ function startVideoStream(stream) {
         replaceDemoAudioTrackForAllPeers(demoAudioTrack);
     }
 
-    screenBtn.innerText = 'Остановить трансляцию';
-    screenBtn.className = 'btn-primary btn-danger';
+    setScreenBtnState(true);
 
     playScreenShareSound(true);
     socket.emit('video state', { sharing: true });
@@ -7617,8 +7627,7 @@ function stopVideoStream() {
     const localWrap = document.getElementById('local-video-wrap');
     if (localWrap) localWrap.remove();
 
-    screenBtn.innerText = 'Демонстрация / Вебка';
-    screenBtn.className = 'btn-primary';
+    setScreenBtnState(false);
 
     playScreenShareSound(false);
     socket.emit('video state', { sharing: false });
@@ -10032,8 +10041,10 @@ function renderChatMessage({ id, username, user, avatar, text, image_url, file_u
 // не хватило бы — после перезахода/другого устройства id меняется), поэтому здесь
 // достаточно отправить id и дождаться подтверждающего события 'delete message'.
 // Универсальное подтверждение вместо нативного confirm(): resolve(true) — подтвердили, false — отмена/Esc/клик мимо.
-function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false, hideCancel = false } = {}) {
-    return MuteUI.confirm({ title, text, preview, yes: confirmText, no: cancelText, danger, hideCancel });
+function uiConfirm({ title = 'Подтвердите действие', text = '', preview = '', confirmText = 'Подтвердить', cancelText = 'Отмена', danger = false, hideCancel = false, icon = '' } = {}) {
+    // Значок по смыслу: удаление — корзина, выход/исключение — дверь со стрелкой
+    if (!icon) icon = /удал/i.test(title) ? 'trash' : /выйти|покинуть|выгнать|чёрный список/i.test(title) ? 'exit' : '';
+    return MuteUI.confirm({ title, text, preview, yes: confirmText, no: cancelText, danger, hideCancel, icon });
 }
 
 // Замена нативного prompt(): окно ввода текста в стиле приложения.
