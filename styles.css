@@ -181,17 +181,17 @@
         .btn-danger:hover { background: var(--danger-hover) !important; }
 
         .call-action-btn {
-            width: 64px;
-            height: 36px;
+            width: 50px;
+            height: 30px;
             padding: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 10px;
+            border-radius: 9px;
         }
         .call-action-btn svg {
-            width: 22px;
-            height: 22px;
+            width: 16px;
+            height: 16px;
             flex: 0 0 auto;
         }
 
@@ -4998,3 +4998,36 @@
     pointer-events: none; opacity: 0; transition: opacity 0.12s ease-out;
 }
 .ui-tip.visible { opacity: 1; }
+
+
+/* =====================================================================
+   Участники вашего звонка в шапке окна (когда вы в звонке, но смотрите
+   другой канал или открыты «Игры»). Аватарки получают те же id
+   (avatar-<peerId>), что и в списке, поэтому рамка «говорит» работает сама.
+   ===================================================================== */
+.call-strip {
+    display: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    justify-content: safe center;
+    gap: 8px;
+    margin: 0 14px;
+    padding: 6px 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+.call-strip::-webkit-scrollbar { display: none; }
+body.call-strip-on .call-strip { display: flex; }
+.call-strip-item { position: relative; flex: 0 0 auto; display: flex; cursor: pointer; }
+.call-strip-item .user-avatar { width: 32px; height: 32px; border-width: 2px; }
+.call-strip-item .status-badge { width: 14px; height: 14px; bottom: -3px; right: -4px; }
+.call-strip-item .status-badge svg { width: 9px; height: 9px; }
+.call-strip-item.local-muted .user-avatar { opacity: .45; }
+#room-title { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Окно игр: обычная шапка скрыта, поэтому, пока вы в звонке, оставляем тонкую полоску только с аватарками */
+body.game-open.call-strip-on .top-bar { display: flex !important; height: 46px; justify-content: center; }
+body.game-open.call-strip-on .top-bar > #room-title,
+body.game-open.call-strip-on .top-bar > .channel-action-panel { display: none !important; }

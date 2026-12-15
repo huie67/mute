@@ -470,7 +470,7 @@ socket.on('server members list', ({ code, members } = {}) => {
     if (code) mentionMembersCache[code] = members || [];
 
     // Обновился список участников (кто-то зашёл/вышел в сеть) — перерисовываем боковой список.
-    if (showOffCallMembers && code && code === customCodeFromRoomName(currentUser.room || selectedRoom)) {
+    if ((showOffCallMembers || isCallDetached()) && code && code === customCodeFromRoomName(sidebarRoom())) {
         updateVoiceUsersList(lastRenderedVoiceUsers);
     }
 
@@ -811,6 +811,7 @@ const unreadSnapshotByRoom = new Map();
 // Состояние, которое читают функции ниже по файлу (объявлено здесь заранее, чтобы
 // не попасть во временную мёртвую зону — см. комментарий у mentionAutocompleteEl).
 let previewUsers = {};          // участники просматриваемого канала, пока мы в звонке другого
+let previewUsersLoaded = false; // пришёл ли уже список участников просматриваемого канала
 let chatBulkRender = false;     // идёт пакетная отрисовка истории — не скроллим на каждом сообщении
 let chatPinnedToBottom = true;  // человек сейчас у конца чата (обновляется по событию scroll)
 let chatScrollAnchor = null;    // удерживаемая позиция чата (см. holdChatAnchor)
@@ -5250,7 +5251,7 @@ function selectRoomButton(btn) {
     connectRoomBtn.style.display = 'inline-block';
     // Звонок не зависит от открытого канала: основной список остаётся списком звонка,
     // а новый просматриваемый канал (если он не наш звонок) показывается отдельным блоком.
-    if (roomChanged) previewUsers = {};
+    if (roomChanged) { previewUsers = {}; previewUsersLoaded = false; }
     renderPreviewUsers();
     socket.emit('get room users', roomName);
 
@@ -5340,7 +5341,7 @@ function noteRoomCallMeta(room, meta) {
 function updateCallTimer() {
     const el = document.getElementById('call-timer');
     if (!el) return;
-    const room = currentUser.room || selectedRoom;      // в звонке — ваш звонок, иначе — открытый канал
+    const room = sidebarRoom();      // канал, чьи участники сейчас в боковой панели
     const st = room ? roomCallStart[room] : 0;
     if (!st) { el.style.display = 'none'; return; }
     el.style.display = '';
@@ -5405,6 +5406,7 @@ function joinVoiceRoom(room, resume) {
         setConnectRoomButtonState(true);
         // Мы теперь в звонке именно этого канала — отдельный «просмотр» не нужен.
         previewUsers = {};
+        previewUsersLoaded = false;
         renderPreviewUsers();
     } else {
         renderPreviewUsers();
@@ -6002,6 +6004,7 @@ socket.on('room users', (usersInRoom, room, meta) => {
             // Мы в звонке ДРУГОГО канала: основной список (наш звонок) не трогаем,
             // а просматриваемый канал показываем отдельным блоком ниже.
             previewUsers = usersInRoom || {};
+            previewUsersLoaded = true;
             renderPreviewUsers();
         }
         return;
@@ -6530,9 +6533,9 @@ const ROOM_OUT_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill=
 // Настройка «показывать всех участников сервера» (Кастомизация → Список участников).
 // Хранится на этом устройстве.
 
-function buildOffCallRows(users) {
+function buildOffCallRows(users, room) {
     // Основной список — это звонок (если мы в нём), иначе просматриваемый канал.
-    const code = customCodeFromRoomName(currentUser.room || selectedRoom);
+    const code = customCodeFromRoomName(room || sidebarRoom());
     if (!code) return [];
     const members = mentionMembersCache[code];
     if (!members || !members.length) return [];
@@ -6615,69 +6618,149 @@ function buildVoiceUserRow(id, user, interactive = true) {
     return row;
 }
 
-// Участники голосового канала, который мы ПРОСМАТРИВАЕМ, пока сидим в звонке другого.
-// ВАЖНО: раньше этот блок прятался целиком, если в просматриваемом канале никого
-// не было — тогда на экране оставался только основной список (voice-users-container),
-// а он всегда показывает именно ВАШ звонок, а не просматриваемый канал. Из-за этого
-// казалось, будто при переходе в другой канал там "те же люди, что и в своём" —
-// на самом деле это и были участники своего звонка, просто блок "Просмотр" с
-// (пустым) списком другого канала был не виден. Теперь блок всегда показывается,
-// пока открыт чужой канал, и заголовок над основным списком тоже меняется, чтобы
-// не путать "свой звонок" с "просматриваемым каналом".
-function renderPreviewUsers() {
-    const wrap = document.getElementById('voice-preview');
-    const title = document.getElementById('voice-preview-title');
-    const cont = document.getElementById('voice-preview-container');
-    const heading = document.getElementById('voice-users-heading');
-    if (!wrap || !title || !cont) return;
-    const ids = Object.keys(previewUsers || {});
-    const viewingElsewhere = !!currentUser.room && !!selectedRoom && currentUser.room !== selectedRoom;
+// ---------- Звонок в шапке / просмотр другого канала ----------
+// Если мы в звонке, но открыт ДРУГОЙ канал (или окно игр), то:
+//   • участники нашего звонка выносятся в шапку окна (только аватарки, рамка у говорящего);
+//   • боковая панель показывает открытый канал: кто сидит в его голосовом, кто в сети, кто нет.
+function isGameOpen() { return document.body.classList.contains('game-open'); }
+function isCallDetached() {
+    if (!currentUser.room) return false;
+    return isGameOpen() || (!!selectedRoom && selectedRoom !== currentUser.room);
+}
+// Канал, чьи участники сейчас показаны в боковой панели.
+function sidebarRoom() {
+    if (isCallDetached()) return selectedRoom || currentUser.room;
+    return currentUser.room || selectedRoom;
+}
 
-    if (heading) heading.textContent = viewingElsewhere ? 'Ваш звонок' : 'Участники канала';
+function renderCallStrip() {
+    const strip = document.getElementById('call-strip');
+    if (!strip) return;
+    const on = isCallDetached();
+    document.body.classList.toggle('call-strip-on', on);
+    if (!on) { if (strip.childElementCount) strip.innerHTML = ''; return; }
 
-    if (!viewingElsewhere) { wrap.style.display = 'none'; cont.innerHTML = ''; return; }
+    strip.innerHTML = '';
+    const users = connectedUsers || {};
+    Object.keys(users).forEach((id) => {
+        const u = users[id];
+        if (!u) return;
+        const name = u.username ? shownName(u.username) : 'Участник';
+        const item = document.createElement('div');
+        item.className = 'call-strip-item' + (id !== myPeerId && u.username && isRemoteLocallyMuted(u.username) ? ' local-muted' : '');
+        item.dataset.name = name;
+        item.dataset.color = u.username ? getUserColor(u.username) : '';
+        item.title = id === myPeerId ? `${name} (вы)` : `${name} — нажмите: громкость`;
+        // id у аватарки и значков — те же, что в списке звонка: на них опираются «говорит» и мьют.
+        item.innerHTML = `
+            <div class="user-avatar-wrap">
+                <img src="${escapeHtml(u.avatar || 'https://api.dicebear.com/7.x/identicon/svg?seed=def')}" class="user-avatar" id="avatar-${id}" alt="">
+                <span class="status-badge mic-mute-badge${(u.micMuted && !u.deafened) ? ' visible' : ''}" id="mic-badge-${id}">${MIC_OFF_ICON_SVG}</span>
+                <span class="status-badge deafen-badge${u.deafened ? ' visible' : ''}" id="deafen-badge-${id}">${DEAFEN_OFF_ICON_SVG}</span>
+            </div>`;
+        item.addEventListener('click', () => {
+            if (id === myPeerId) { if (u.username) openProfileCard(u.username, u.avatar || ''); return; }
+            openUserVolumePopover(id, item, u.username || 'Участник');
+        });
+        strip.appendChild(item);
+    });
+}
 
-    title.textContent = `Просмотр: ${roomDisplayName(selectedRoom)} — ${ids.length}`;
-    cont.innerHTML = '';
+// Блок «не в звонке»: остальные участники сервера (в сети / не в сети).
+// detached=true — это просмотр чужого канала: без заголовка «Не в звонке», показываем всегда.
+function appendOffCallBlock(users, room, detached) {
+    const offRows = buildOffCallRows(users, room);
+    if (!offRows.length) return;
+    if (!detached) {
+        const divider = document.createElement('div');
+        divider.className = 'voice-offcall-divider';
+        divider.textContent = `Не в звонке — ${offRows.length}`;
+        voiceUsersContainer.appendChild(divider);
+    }
+    const onlineRows = offRows.filter(r => !r.classList.contains('offline'));
+    const offlineRows = offRows.filter(r => r.classList.contains('offline'));
+    [['В сети', onlineRows], ['Не в сети', offlineRows]].forEach(([title, rows]) => {
+        if (!rows.length) return;
+        const sub = document.createElement('div');
+        sub.className = 'voice-offcall-sub';
+        sub.textContent = `${title} — ${rows.length}`;
+        voiceUsersContainer.appendChild(sub);
+        rows.forEach(r => voiceUsersContainer.appendChild(r));
+    });
+}
+
+// Боковая панель, пока звонок вынесен в шапку: открытый канал целиком.
+function renderDetachedSidebar() {
+    const room = sidebarRoom();
+    const viewingOther = !!selectedRoom && selectedRoom !== currentUser.room;
+    const users = viewingOther ? (previewUsers || {}) : (connectedUsers || {});
+    lastRenderedVoiceUsers = users;
+    voiceUsersContainer.innerHTML = '';
+
+    const ids = Object.keys(users);
+    const loaded = !viewingOther || previewUsersLoaded;
     if (ids.length) {
-        ids.forEach(id => cont.appendChild(buildVoiceUserRow(id, previewUsers[id], false)));
-    } else {
+        const sub = document.createElement('div');
+        sub.className = 'voice-offcall-sub';
+        sub.textContent = `В голосовом канале — ${ids.length}`;
+        voiceUsersContainer.appendChild(sub);
+        ids.forEach(id => voiceUsersContainer.appendChild(buildVoiceUserRow(id, users[id], false)));
+    } else if (loaded) {
         const empty = document.createElement('div');
         empty.className = 'voice-preview-empty';
         empty.textContent = 'Никого нет в голосовом канале';
-        cont.appendChild(empty);
+        voiceUsersContainer.appendChild(empty);
     }
-    wrap.style.display = '';
+    appendOffCallBlock(users, room, true);
+}
+
+// Вызывается при смене канала/режима: перерисовывает список с учётом того, где мы сейчас.
+// Старый отдельный блок «Просмотр» больше не нужен — просматриваемый канал теперь в основном списке.
+function renderPreviewUsers() {
+    const wrap = document.getElementById('voice-preview');
+    const cont = document.getElementById('voice-preview-container');
+    const heading = document.getElementById('voice-users-heading');
+    if (wrap) wrap.style.display = 'none';
+    if (cont) cont.innerHTML = '';
+    if (heading) heading.textContent = 'Участники канала';
+    if (currentUser.room) updateVoiceUsersList(connectedUsers);
+    else renderCallStrip();
 }
 
 function updateVoiceUsersList(users = connectedUsers) {
-    lastRenderedVoiceUsers = users;
-    voiceUsersContainer.innerHTML = '';
-    for (let id in users) {
-        voiceUsersContainer.appendChild(buildVoiceUserRow(id, users[id], true));
+    // Перерисовка пересоздаёт аватарки — запоминаем, кто сейчас говорит, чтобы рамка не пропадала.
+    const speakingIds = Array.from(document.querySelectorAll('.user-avatar.speaking[id]')).map(el => el.id);
+    renderCallStrip();
+
+    if (isCallDetached()) {
+        renderDetachedSidebar();
+    } else {
+        lastRenderedVoiceUsers = users;
+        voiceUsersContainer.innerHTML = '';
+        for (let id in users) {
+            voiceUsersContainer.appendChild(buildVoiceUserRow(id, users[id], true));
+        }
+        // Остальные участники сервера — в том же списке, ниже тех, кто в звонке.
+        if (showOffCallMembers) appendOffCallBlock(users, null, false);
     }
 
-    // Остальные участники сервера — в том же списке, ниже тех, кто в звонке.
-    if (showOffCallMembers) {
-        const offRows = buildOffCallRows(users);
-        if (offRows.length) {
-            const divider = document.createElement('div');
-            divider.className = 'voice-offcall-divider';
-            divider.textContent = `Не в звонке — ${offRows.length}`;
-            voiceUsersContainer.appendChild(divider);
-            const onlineRows = offRows.filter(r => !r.classList.contains('offline'));
-            const offlineRows = offRows.filter(r => r.classList.contains('offline'));
-            [['В сети', onlineRows], ['Не в сети', offlineRows]].forEach(([title, rows]) => {
-                if (!rows.length) return;
-                const sub = document.createElement('div');
-                sub.className = 'voice-offcall-sub';
-                sub.textContent = `${title} — ${rows.length}`;
-                voiceUsersContainer.appendChild(sub);
-                rows.forEach(r => voiceUsersContainer.appendChild(r));
-            });
-        }
-    }
+    speakingIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('speaking');
+    });
 }
+
+// Окно игр открылось/закрылось — переносим звонок в шапку или обратно в список.
+(function watchGameOpenForCallStrip() {
+    let last = isGameOpen();
+    new MutationObserver(() => {
+        const now = isGameOpen();
+        if (now === last) return;
+        last = now;
+        if (currentUser.room) updateVoiceUsersList(connectedUsers);
+        else renderCallStrip();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+})();
 
 // ---------- Масштаб интерфейса (только десктоп-приложение) ----------
 // Используем настоящий масштаб страницы WebView2 (как Ctrl +/−), а не CSS zoom: так
@@ -11868,7 +11951,22 @@ document.addEventListener('DOMContentLoaded', () => {
     function collectState() {
         const users = [];
         const inCall = !!(currentUser && currentUser.room);
-        if (inCall) {
+        const callStripEl = document.getElementById('call-strip');
+        if (inCall && callStripEl && isCallDetached()) {
+            // Звонок вынесен в шапку, а в сайдбаре сейчас другой канал — участников берём из шапки.
+            callStripEl.querySelectorAll('.call-strip-item').forEach((item) => {
+                const img = item.querySelector('.user-avatar');
+                users.push({
+                    id: img && img.id ? img.id : '',
+                    name: item.dataset.name || 'Участник',
+                    color: item.dataset.color || '',
+                    avatar: img ? img.src : '',
+                    speaking: !!(img && img.classList.contains('speaking')),
+                    muted: !!item.querySelector('.mic-mute-badge.visible'),
+                    deafened: !!item.querySelector('.deafen-badge.visible')
+                });
+            });
+        } else if (inCall) {
             voiceUsersContainer.querySelectorAll('.voice-user-row:not(.offcall)').forEach((row) => {
                 const img = row.querySelector('.user-avatar');
                 const nameEl = row.querySelector('.voice-user-name');
@@ -11924,6 +12022,7 @@ document.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(schedulePush).observe(voiceUsersContainer, {
         subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'src']
     });
+    { const cs = document.getElementById('call-strip'); if (cs) new MutationObserver(schedulePush).observe(cs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'src'] }); }
     new MutationObserver(schedulePush).observe(remoteVideos, { childList: true });
     [playlistTrackNameEl, listenSessionTrackName].forEach((el) => {
         if (el) new MutationObserver(schedulePush).observe(el, { subtree: true, childList: true, characterData: true });
