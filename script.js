@@ -13692,7 +13692,7 @@ async function syncMyGifsFromServer() {
         if (done) return finish();
         if (g.game === 'picker') return finish();
         try { g.iframe.contentWindow.postMessage({ type: 'mute-game-close' }, location.origin); } catch (e) {}
-        setTimeout(finish, 1500);
+        g.closeTimer = setTimeout(finish, 1500);
     }
 
     window.addEventListener('message', (e) => {
@@ -13703,6 +13703,10 @@ async function syncMyGifsFromServer() {
             gameOverlay.code = String(e.data.code || '');
             saveResumeGame(gameOverlay);
             socket.emit('game:room', { sessionId: gameOverlay.sessionId, code: e.data.code });
+        } else if (e.data.type === 'mute-game-close-pending' && gameOverlay) {
+            // Игра спрашивает «Выйти из партии?» — ждём ответа и показываем окно игры
+            clearTimeout(gameOverlay.closeTimer);
+            setGameVisible(true);
         } else if (e.data.type === 'mute-game-closed') {
             closeGame(true);
         } else if (e.data.type === 'mute-game-pick' && gameOverlay && gameOverlay.game === 'picker') {
@@ -13827,8 +13831,35 @@ async function syncMyGifsFromServer() {
     socket.on('game:invite:cancel', ({ sessionId, reason } = {}) => {
         removeInvite(sessionId);
     });
+    // «Отклонил приглашение»: такая же карточка, как и само приглашение, только без кнопок
     socket.on('game:invite:result', ({ username, accepted } = {}) => {
-/* уведомления о приглашениях убраны */
+        if (accepted) return;
+        const game = gameOverlay && gameOverlay.game !== 'picker' ? gameOverlay.game : 'geo';
+        const card = document.createElement('div');
+        card.className = 'game-invite game-invite-declined';
+        const head = document.createElement('div');
+        head.className = 'game-invite-head';
+        const icon = document.createElement('div');
+        icon.className = 'game-invite-icon';
+        icon.innerHTML = gameInfo(game).icon;
+        const textWrap = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'game-invite-title';
+        title.textContent = 'Приглашение отклонено';
+        const sub = document.createElement('div');
+        sub.className = 'game-invite-sub';
+        const nameEl = document.createElement('b');
+        nameEl.textContent = username || 'Участник';
+        nameEl.style.color = getUserColor(username);
+        sub.append(nameEl, ' не хочет играть');
+        textWrap.append(title, sub);
+        head.append(icon, textWrap);
+        card.append(head);
+        card.style.cursor = 'pointer';
+        card.onclick = () => card.remove();
+        invitesBox().appendChild(card);
+        try { playNotifySound && playNotifySound('mention'); } catch (e) {}
+        setTimeout(() => card.remove(), 6000);
     });
 })();
 

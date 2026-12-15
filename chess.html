@@ -240,6 +240,7 @@
     #moves .m{padding:4px 4px;gap:3px;font-size:12px} #moves .m svg{width:16px;height:16px} #moves .m .cap{margin-left:0;gap:1px}
   }
 </style>
+<script src="tooltips.js"></script>
 </head>
 <body>
 
@@ -822,7 +823,11 @@ async function leaveRoom() {
 }
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || e.data.type !== 'mute-game-close') return;
-  leaveRoom();
+  // Закрывают игру снаружи (крестик Mute): идущую партию подтверждаем, как и кнопку «Выйти из игры»
+  const info = leaveConfirmInfo();
+  if (!info) { leaveRoom(); return; }
+  post({ type: 'mute-game-close-pending' });      // Mute не закрывает окно само, пока вы выбираете
+  confirmBox(info.title, info.text, 'Выйти', leaveRoom);
 });
 
 // ====================== Лобби ======================
@@ -872,7 +877,7 @@ $('startBtn').onclick = () => {
     clock: parseCtl(room.timeCtl || DEFAULT_CTL), clocks: parseCtl(room.timeCtl || DEFAULT_CTL) ? { w: parseCtl(room.timeCtl || DEFAULT_CTL).base, b: parseCtl(room.timeCtl || DEFAULT_CTL).base } : null, clockTs: Date.now(),
   }).catch((e) => console.error(e));
 };
-$('lobbyLeave').onclick = () => leaveRoom();
+$('lobbyLeave').onclick = () => confirmBox('Выйти из комнаты?', 'Вы покинете комнату и вернётесь к выбору игр.', 'Выйти', leaveRoom);
 
 // --- приглашение: выпадающий список участников, как в GeoGame ---
 let invItems = [], invActive = 0;
@@ -1317,10 +1322,18 @@ $('offerYes').onclick = () => sync({ result: { winner: 'draw', reason: 'agreemen
 $('offerNo').onclick = () => sync({ drawOffer: null }).catch(() => {});
 $('bResign').onclick = () => confirmBox('Сдаться?', 'Партия будет засчитана как поражение.', 'Сдаться',
   () => sync({ result: { winner: E.other(myColor), reason: 'resign' }, drawOffer: null }).catch(() => {}));
-const leaveAsk = () => {
+// Нужно ли спрашивать подтверждение выхода: идущая партия (в том числе с ботом) — да, закончившаяся — нет
+function leaveConfirmInfo() {
   const playing = game && !effectiveResult() && room && room.white && room.black;
-  if (!playing || BOT) return leaveRoom();
-  confirmBox('Выйти из партии?', 'Вам засчитается поражение.', 'Выйти', leaveRoom);
+  if (!playing) return null;
+  return BOT
+    ? { title: 'Выйти из партии?', text: 'Партия с ботом не сохранится.' }
+    : { title: 'Выйти из партии?', text: 'Вам засчитается поражение.' };
+}
+const leaveAsk = () => {
+  const info = leaveConfirmInfo();
+  if (!info) return leaveRoom();
+  confirmBox(info.title, info.text, 'Выйти', leaveRoom);
 };
 $('bLeave').onclick = leaveAsk;
 $('endLeave').onclick = leaveAsk;
