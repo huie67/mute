@@ -859,18 +859,18 @@
         }
 
         .top-bar {
-            height: 44px;
+            height: 60px;
             border-bottom: 1px solid var(--border-soft);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 20px;
+            padding: 0 24px;
         }
 
         .channel-action-panel {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 15px;
         }
 
         .main-content {
