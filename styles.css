@@ -5037,12 +5037,3 @@ html:not(.tauri-app) body.game-open.call-strip-on .top-bar > .channel-action-pan
 #app-titlebar .call-strip-item .user-avatar { width: 24px; height: 24px; border-width: 2px; }
 #app-titlebar .call-strip-item .status-badge { width: 12px; height: 12px; bottom: -3px; right: -4px; }
 #app-titlebar .call-strip-item .status-badge svg { width: 8px; height: 8px; }
-
-/* Компактная шапка с названием канала */
-.top-bar { height: 42px; flex-shrink: 0; padding: 0 16px; }
-#room-title { font-size: 14px; }
-.top-bar .call-action-btn { width: 64px; height: 28px; }
-.top-bar .call-action-btn svg { width: 16px; height: 16px; }
-
-/* Свой цвет окна: чат без градиента и примеси акцента */
-html[data-custom-bg] .chat-panel { background: var(--bg-app); }

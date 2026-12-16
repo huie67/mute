@@ -1105,8 +1105,7 @@ function loadThemeFromStorage() {
         return {
             accent: parseColorInput(parsed.accent) || DEFAULT_THEME.accent,
             textMode: parsed.textMode === 'dark' ? 'dark' : 'light',
-            bgColor: parseColorInput(parsed.bgColor) || DEFAULT_THEME.bgColor,
-            bgMode: parsed.bgMode === 'manual' ? 'manual' : 'auto'
+            bgColor: parseColorInput(parsed.bgColor) || DEFAULT_THEME.bgColor
         };
     } catch (e) { return null; }
 }
@@ -1755,14 +1754,6 @@ function applyTheme(theme) {
     root.setProperty('--bg-input', shadeHex(bg, inputShift));
     root.setProperty('--border', shadeHex(bg, borderShift));
     root.setProperty('--border-soft', shadeHex(bg, borderSoftShift));
-    // Свой цвет окна: большие поверхности (панели, рейка, чат) красим ровно в выбранный
-    // цвет, без осветления. Стандартный цвет приложения оставляем с прежними оттенками.
-    const isCustomBg = bg.toLowerCase() !== DEFAULT_THEME.bgColor;
-    document.documentElement.toggleAttribute('data-custom-bg', isCustomBg);
-    if (isCustomBg) {
-        root.setProperty('--bg-raised', bg);
-        root.setProperty('--bg-card', bg);
-    }
     // Раньше эти оттенки (кнопки, аватарки-заглушки, боковая панель серверов) были
     // зашиты в CSS напрямую и не перекрашивались вместе с окном — теперь считаем их
     // тоже от выбранного цвета, поэтому перекрашивается действительно всё.
@@ -1784,14 +1775,8 @@ function applyTheme(theme) {
 
     const bgPicker = document.getElementById('theme-bg-color-picker');
     const bgHexInput = document.getElementById('theme-bg-color-hex');
-    const bgAutoBtn = document.getElementById('theme-bg-auto-btn');
     if (bgPicker) bgPicker.value = bg;
     if (bgHexInput) bgHexInput.value = bg;
-    if (bgAutoBtn) {
-        const auto = currentTheme.bgMode !== 'manual';
-        bgAutoBtn.classList.toggle('active', auto);
-        bgAutoBtn.textContent = auto ? 'Автоцвет включён' : 'Включить автоцвет';
-    }
     // Оверлей перекрашивается вместе с приложением
     if (typeof window.muteOverlayThemeChanged === 'function') window.muteOverlayThemeChanged();
 }
@@ -1853,43 +1838,8 @@ function setThemeTextMode(mode) {
 }
 
 function setThemeBg(hex) {
-    const next = { ...currentTheme, bgColor: hex, bgMode: 'manual' };
-    persistTheme(next);
-    applyTheme(next);
-}
-
-// Определяем самый распространённый цвет фона среди реально видимых поверхностей.
-// Цвет акцента и мелкие элементы не участвуют: учитываются только крупные области.
-function detectDominantWindowColor() {
-    const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
-    const totals = new Map();
-    const elements = document.querySelectorAll('body *');
-    for (const el of elements) {
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 40 || rect.height < 30) continue;
-        const left = Math.max(0, rect.left), top = Math.max(0, rect.top);
-        const right = Math.min(window.innerWidth, rect.right), bottom = Math.min(window.innerHeight, rect.bottom);
-        const area = Math.max(0, right - left) * Math.max(0, bottom - top);
-        if (area < viewportArea * 0.012) continue;
-        const bg = getComputedStyle(el).backgroundColor;
-        const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(bg);
-        if (!m || (m[4] !== undefined && Number(m[4]) < 0.2)) continue;
-        const rgb = [Number(m[1]), Number(m[2]), Number(m[3])];
-        // Прозрачные/почти белые декоративные слои не должны перебивать основной фон.
-        const key = rgb.map(v => Math.round(v / 8) * 8).join(',');
-        totals.set(key, (totals.get(key) || 0) + Math.min(area, viewportArea * 0.8));
-    }
-    if (!totals.size) return DEFAULT_THEME.bgColor;
-    const dominant = [...totals.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
-    return rgbPartsToHex({ r: dominant[0], g: dominant[1], b: dominant[2] });
-}
-
-function setAutoWindowColor(enabled) {
-    if (!enabled) return;
-    const color = detectDominantWindowColor();
-    const next = { ...currentTheme, bgColor: color, bgMode: 'auto' };
-    persistTheme(next);
-    applyTheme(next);
+    persistTheme({ ...currentTheme, bgColor: hex });
+    applyTheme({ ...currentTheme, bgColor: hex });
 }
 
 function resetTheme() {
@@ -1909,8 +1859,7 @@ async function syncThemeFromServer() {
             const merged = {
                 accent: parseColorInput(data.theme.accent) || currentTheme.accent,
                 textMode: data.theme.textMode === 'dark' ? 'dark' : (data.theme.textMode === 'light' ? 'light' : currentTheme.textMode),
-                bgColor: parseColorInput(data.theme.bgColor) || currentTheme.bgColor,
-                bgMode: currentTheme.bgMode || 'auto'
+                bgColor: parseColorInput(data.theme.bgColor) || currentTheme.bgColor
             };
             saveThemeToStorage(merged);
             applyTheme(merged);
@@ -2004,12 +1953,6 @@ document.addEventListener('DOMContentLoaded', () => {
         bgHexInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryApplyBgHex(); });
     }
     if (bgResetBtn) bgResetBtn.addEventListener('click', () => setThemeBg(DEFAULT_THEME.bgColor));
-    const bgAutoBtn = document.getElementById('theme-bg-auto-btn');
-    if (bgAutoBtn) bgAutoBtn.addEventListener('click', () => setAutoWindowColor(true));
-    // Для новой/автоматической темы берём доминирующий фон уже отрисованного интерфейса.
-    if (currentTheme.bgMode !== 'manual') {
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => setAutoWindowColor(true), 250)));
-    }
 });
 let selectedRoom = null; 
 
