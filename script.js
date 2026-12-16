@@ -1754,6 +1754,14 @@ function applyTheme(theme) {
     root.setProperty('--bg-input', shadeHex(bg, inputShift));
     root.setProperty('--border', shadeHex(bg, borderShift));
     root.setProperty('--border-soft', shadeHex(bg, borderSoftShift));
+    // Свой цвет окна: большие поверхности (панели, рейка, чат) красим ровно в выбранный
+    // цвет, без осветления. Стандартный цвет приложения оставляем с прежними оттенками.
+    const isCustomBg = bg.toLowerCase() !== DEFAULT_THEME.bgColor;
+    document.documentElement.toggleAttribute('data-custom-bg', isCustomBg);
+    if (isCustomBg) {
+        root.setProperty('--bg-raised', bg);
+        root.setProperty('--bg-card', bg);
+    }
     // Раньше эти оттенки (кнопки, аватарки-заглушки, боковая панель серверов) были
     // зашиты в CSS напрямую и не перекрашивались вместе с окном — теперь считаем их
     // тоже от выбранного цвета, поэтому перекрашивается действительно всё.

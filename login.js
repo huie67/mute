@@ -67,6 +67,13 @@
         root.setProperty('--bg-raised', shade(bg, light ? -4 : 4));
         root.setProperty('--bg-card', shade(bg, light ? -7 : 7));
         root.setProperty('--bg-input', shade(bg, light ? 4 : 7));
+        // Свой цвет окна — поверхности ровно в этот цвет (как в script.js)
+        var custom = bg.toLowerCase() !== DEFAULT_THEME.bgColor;
+        document.documentElement.toggleAttribute('data-custom-bg', custom);
+        if (custom) {
+            root.setProperty('--bg-raised', bg);
+            root.setProperty('--bg-card', bg);
+        }
         root.setProperty('--border', shade(bg, light ? -14 : 14));
         root.setProperty('--border-soft', shade(bg, light ? -9 : 8));
         root.setProperty('--bg-elevated', shade(bg, light ? -10 : 13));
