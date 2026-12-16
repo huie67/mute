@@ -13574,6 +13574,9 @@ async function syncMyGifsFromServer() {
         picker: { title: 'Игры', url: '/games.html', icon: SVG('<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.7" r=".9" fill="currentColor"/>') },
         geo:    { title: 'GeoGame', url: '/geo.html', icon: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>') },
         chess:  { title: 'Шахматы', url: '/chess.html', icon: SVG('<text x="12" y="19.5" text-anchor="middle" font-size="21" stroke="none" fill="currentColor" font-family="Segoe UI Symbol,Noto Sans Symbols 2,Apple Symbols,DejaVu Sans,sans-serif">\u265E\uFE0E</text>') },
+        blackjack: { title: 'Блэкджек', url: '/blackjack.html', icon: SVG('<text x="12" y="19.5" text-anchor="middle" font-size="21" stroke="none" fill="currentColor" font-family="Segoe UI Symbol,Noto Sans Symbols 2,Apple Symbols,DejaVu Sans,sans-serif">\u2660\uFE0E</text>') },
+        durak:  { title: 'Дурак', url: '/durak.html', icon: SVG('<text x="12" y="19.5" text-anchor="middle" font-size="21" stroke="none" fill="currentColor" font-family="Segoe UI Symbol,Noto Sans Symbols 2,Apple Symbols,DejaVu Sans,sans-serif">\u2666\uFE0E</text>') },
+        poker:  { title: 'Техасский холдем', url: '/poker.html', icon: SVG('<text x="12" y="19.5" text-anchor="middle" font-size="21" stroke="none" fill="currentColor" font-family="Segoe UI Symbol,Noto Sans Symbols 2,Apple Symbols,DejaVu Sans,sans-serif">\u2665\uFE0E</text>') },
     };
     const gameInfo = (g) => GAMES[g] || GAMES.geo;
 
@@ -13590,6 +13593,8 @@ async function syncMyGifsFromServer() {
             } else sessionStorage.removeItem(RESUME_GAME_KEY);
         } catch (e) { /* ignore */ }
     }
+    // Карточные игры идут против ботов прямо в окне, сервер и сессия не нужны
+    const CARD_GAMES = ['blackjack', 'durak', 'poker'];
     const isBotQuery = (query) => /(?:^|&)mode=bot(?:&|$)/.test(query || '');
     function clearResumeGame() { try { sessionStorage.removeItem(RESUME_GAME_KEY); } catch (e) { /* ignore */ } }
     const bridgeListeners = []; // [event, cb] — снимаем при закрытии игры
@@ -13741,6 +13746,20 @@ async function syncMyGifsFromServer() {
         setGameVisible(true);
         return true;
     }
+    // Из игры обратно на экран выбора игр (то же окно и та же иконка)
+    function backToPicker() {
+        const g = gameOverlay;
+        if (!g || g.game === 'picker') return false;
+        clearTimeout(g.closeTimer);
+        g.game = 'picker'; g.sessionId = null; g.isHost = false; g.code = null; g.bot = false;
+        g.el.classList.remove('in-game');
+        saveResumeGame(g);
+        g.iframe.src = gameInfo('picker').url;
+        g.icon.title = gameInfo('picker').title;
+        g.icon.innerHTML = gameInfo('picker').icon;
+        setGameVisible(true);
+        return true;
+    }
     // Запускает игру: заменяет экран выбора или открывает новое окно
     function enterGame(game, query, sessionId, isHost) {
         if (gameOverlay) return replacePicker(game, query, sessionId, isHost);
@@ -13779,11 +13798,14 @@ async function syncMyGifsFromServer() {
             // Игра спрашивает «Выйти из партии?» — ждём ответа и показываем окно игры
             clearTimeout(gameOverlay.closeTimer);
             setGameVisible(true);
+        } else if (e.data.type === 'mute-game-menu') {
+            backToPicker();     // «← К играм» внутри карточной игры
         } else if (e.data.type === 'mute-game-closed') {
             closeGame(true);
         } else if (e.data.type === 'mute-game-pick' && gameOverlay && gameOverlay.game === 'picker') {
             // На экране выбора нажали на игру: сервер создаст сессию и пришлёт game:launch
             if (e.data.game === 'chess-bot') replacePicker('chess', 'mode=bot', null, false); // партия с ботом идёт локально, сессия на сервере не нужна
+            else if (CARD_GAMES.includes(e.data.game)) replacePicker(e.data.game, 'mode=bot', null, false);
             else if (GAMES[e.data.game] && e.data.game !== 'picker') socket.emit('game:start', { game: e.data.game });
         }
     });

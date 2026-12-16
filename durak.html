@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дурак</title>
+<link rel="stylesheet" href="cards.css">
+<style>
+  #board{flex:1;min-height:0;display:grid;grid-template-columns:minmax(150px,200px) 1fr minmax(150px,200px);gap:8px;padding:0 16px 10px}
+  .side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  .side.r{justify-content:flex-end;padding-bottom:6px}
+  .deckBox{position:relative;width:calc(var(--cw)*1.62);height:calc(var(--cw)*1.62)}
+  .deckBox .card{position:absolute}
+  .deckBox .deckTop{left:0;top:0}
+  .deckBox .trump{left:calc(var(--cw)*.46);top:calc(var(--cw)*.14);transform:rotate(90deg);animation:none}
+  .deckBox .cnt{position:absolute;left:calc(var(--cw)*.5);bottom:0;transform:translateX(-50%);min-width:28px;padding:2px 9px;border-radius:999px;background:var(--bg-card);border:1px solid var(--line);font-weight:800;font-size:13px;text-align:center}
+  .trumpOnly{width:calc(var(--cw)*1.2);height:calc(var(--cw)*1.2);border-radius:18px;border:1px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--cw)*.6);line-height:1}
+  .trumpOnly.red{color:#e5586a}
+  .trumpOnly small{font-size:11px;color:var(--text-muted);font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+  .stat{color:var(--text-muted);font-weight:600;font-size:13px;text-align:center}
+  .stat b{color:var(--text)}
+  #field{display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-width:0}
+  .who{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-weight:700;font-size:12.5px;letter-spacing:.8px;text-transform:uppercase}
+  .who .tg{padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.4px}
+  .who .tg.att{background:color-mix(in srgb,var(--danger) 22%,transparent);color:var(--danger)}
+  .who .tg.def{background:color-mix(in srgb,var(--accent) 24%,transparent);color:var(--accent)}
+  #botHand{display:flex;justify-content:center;min-height:calc(var(--cw)*.9*1.42);--cw:60px}
+  #botHand .card+.card{margin-left:calc(var(--cw)*-.55)}
+  #tableArea{flex:1;display:flex;flex-wrap:wrap;gap:14px 20px;align-content:center;justify-content:center;padding:6px 0;min-height:0}
+  .pair{position:relative;width:calc(var(--cw)*1.3);height:calc(var(--cw)*1.42 + var(--cw)*.24);--cw:76px}
+  .pair .card{position:absolute;left:0;top:0}
+  .pair .card.d{left:calc(var(--cw)*.3);top:calc(var(--cw)*.24)}
+  .pair .card.target{cursor:pointer}
+  .pair.sel .card:not(.d){box-shadow:0 0 0 3px var(--accent),0 10px 24px rgba(0,0,0,.5)}
+  .pair.open .card:not(.d){cursor:pointer}
+  #status{min-height:26px;font-weight:700;color:var(--text);text-align:center;padding:2px 0}
+  #status.dim{color:var(--text-muted)}
+  #controls{display:flex;justify-content:center;gap:12px;min-height:46px;padding-bottom:8px}
+  #controls .btn{min-width:130px}
+  #myHand{display:flex;justify-content:center;padding:14px 10px 12px;--ov:.15}
+  #myHand .card{cursor:default}
+  #myHand .card+.card{margin-left:calc(var(--cw)*var(--ov)*-1)}
+  #myHand .card.legal{cursor:pointer;transform:translateY(-10px)}
+  #myHand .card.legal:hover{transform:translateY(-22px);z-index:5;box-shadow:0 0 0 3px var(--accent),0 14px 26px rgba(0,0,0,.55)}
+  #myHand .card.dim{transform:none}
+</style>
+<script src="tooltips.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button id="backBtn" class="back" type="button">&larr; К играм</button>
+    <div><h1>Дурак</h1><div class="sub" id="sub">Подкидной · 36 карт · против бота</div></div>
+    <div class="grow"></div>
+    <div id="record" class="bank" title="Победы / поражения / ничьи"></div>
+  </header>
+  <main id="board">
+    <aside class="side">
+      <div id="deckBox"></div>
+      <div class="stat" id="discard"></div>
+    </aside>
+    <section id="field">
+      <div class="zone" style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <div class="who" id="botWho"></div>
+        <div id="botHand"></div>
+      </div>
+      <div id="tableArea"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;width:100%">
+        <div id="status"></div>
+        <div id="controls"></div>
+        <div class="who" id="meWho" style="margin-top:2px"></div>
+        <div id="myHand"></div>
+      </div>
+    </section>
+    <aside class="side r"><div class="stat" id="rules"><b>Как играть</b><br>Атакуйте картой, бот бьёт старшей той же масти или козырем. Подкидывайте карты того же достоинства. Не можете отбить — «Беру».</div></aside>
+  </main>
+  <div id="toast"></div>
+</div>
+<script src="cards-common.js"></script>
+<script>
+const $ = Cards.$;
+let deck, trump, trumpCard, hands, attacker, table, phase, taking, limit, over, lock, explicit, discard, botBusy, started;
+
+const other = (w) => (w === 'me' ? 'bot' : 'me');
+const defender = () => other(attacker);
+const val = (c) => c.r + (c.s === trump ? 100 : 0);
+const byVal = (a, b) => val(a) - val(b);
+const beats = (a, d) => (d.s === a.s && d.r > a.r) || (d.s === trump && a.s !== trump);
+const undef = () => table.map((p, i) => (p.d ? -1 : i)).filter((i) => i >= 0);
+const canAdd = (c) => table.length === 0
+  ? true
+  : table.length < limit
+    && table.some((p) => p.a.r === c.r || (p.d && p.d.r === c.r))
+    && (taking || undef().length < hands[defender()].length);
+
+// ---------- статистика ----------
+const statKey = () => 'mute_durak_stats_v1_' + Cards.userName().toLowerCase();
+function stats() { try { return Object.assign({ w: 0, l: 0, d: 0 }, JSON.parse(localStorage.getItem(statKey()) || '{}')); } catch (e) { return { w: 0, l: 0, d: 0 }; } }
+function bumpStat(k) { const s = stats(); s[k]++; try { localStorage.setItem(statKey(), JSON.stringify(s)); } catch (e) { /* ignore */ } showRecord(); }
+function showRecord() { const s = stats(); $('record').innerHTML = `<span style="color:var(--success)">${s.w}</span><span style="color:var(--text-faint)">/</span><span style="color:var(--danger)">${s.l}</span><span style="color:var(--text-faint)">/</span><span style="color:var(--gold)">${s.d}</span>`; }
+
+// ---------- новая партия ----------
+function newGame() {
+  deck = Cards.shuffle(Cards.makeDeck(6));
+  trumpCard = deck[0]; trump = trumpCard.s;
+  hands = { me: [], bot: [] };
+  for (let i = 0; i < 6; i++) { hands.me.push(deck.pop()); hands.bot.push(deck.pop()); }
+  const low = (h) => Math.min(99, ...h.filter((c) => c.s === trump).map((c) => c.r));
+  const lm = low(hands.me), lb = low(hands.bot);
+  attacker = lm < lb ? 'me' : lb < lm ? 'bot' : (Math.random() < 0.5 ? 'me' : 'bot');
+  table = []; taking = false; over = false; lock = false; explicit = null; discard = 0; botBusy = false; started = false;
+  limit = Math.min(6, hands[defender()].length);
+  phase = 'A';
+  $('sub').innerHTML = 'Подкидной · 36 карт · козырь ' + Cards.SUIT[trump];
+  Cards.toast(attacker === 'me' ? 'Первый ход ваш — у вас младший козырь или жребий' : 'Первым ходит бот');
+  next();
+}
+
+// ---------- ход игры ----------
+const isBotToAct = () => (phase === 'A' && attacker === 'bot') || (phase === 'D' && attacker === 'me');
+
+function next() {
+  render();
+  if (over) return;
+  // человек-атакующий больше не может подкинуть — завершаем раунд сам
+  if (!lock && attacker === 'me' && phase === 'A' && table.length > 0 && !hands.me.some(canAdd)) { endRound(taking); return; }
+  if (!lock && isBotToAct()) botTurn();
+}
+
+function attack(who, card) {
+  hands[who] = hands[who].filter((c) => c !== card);
+  table.push({ a: card, d: null });
+  explicit = null;
+  if (!taking) phase = 'D';
+  next();
+}
+function defend(who, card, i) {
+  table[i].d = card;
+  hands[who] = hands[who].filter((c) => c !== card);
+  explicit = null;
+  if (!undef().length) {
+    phase = 'A';
+    if (hands[who].length === 0) { endRound(false); return; }
+  }
+  next();
+}
+function take() {
+  taking = true; phase = 'A'; explicit = null;
+  Cards.toast(defender() === 'bot' ? 'Бот берёт карты — можно подкинуть' : 'Вы берёте — соперник подкидывает', 1600);
+  next();
+}
+
+async function endRound(took) {
+  if (lock) return;
+  lock = true; render();
+  await Cards.sleep(650);
+  const oldAtt = attacker, oldDef = defender();
+  if (took) table.forEach((p) => { hands[oldDef].push(p.a); if (p.d) hands[oldDef].push(p.d); });
+  else discard += table.length * 2 - table.filter((p) => !p.d).length;
+  table = []; taking = false; explicit = null;
+  for (const w of [oldAtt, oldDef]) while (hands[w].length < 6 && deck.length) hands[w].push(deck.pop());
+  if (deck.length === 0) {
+    const m = hands.me.length, b = hands.bot.length;
+    if (m === 0 || b === 0) { finish(m === 0 && b === 0 ? 'draw' : m === 0 ? 'win' : 'lose'); return; }
+  }
+  attacker = took ? oldAtt : oldDef;
+  limit = Math.min(6, hands[defender()].length);
+  phase = 'A'; lock = false;
+  next();
+}
+
+function finish(result) {
+  over = true; lock = false;
+  render();
+  bumpStat(result === 'win' ? 'w' : result === 'lose' ? 'l' : 'd');
+  const title = result === 'win' ? 'Победа!' : result === 'lose' ? 'Вы остались в дураках' : 'Ничья';
+  const text = result === 'win' ? 'Вы первым избавились от всех карт.' : result === 'lose' ? 'Бот сбросил все карты раньше вас.' : 'Оба игрока сбросили последние карты одновременно.';
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="box"><h3></h3><p></p><div class="row"><button class="btn soft sm" data-a="menu">К играм</button><button class="btn sm" data-a="again">Сыграть ещё</button></div></div>`;
+  m.querySelector('h3').textContent = title;
+  m.querySelector('p').textContent = text;
+  m.addEventListener('click', (e) => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (a === 'again') { m.remove(); newGame(); } else if (a === 'menu') Cards.post({ type: 'mute-game-menu' });
+  });
+  $('app').appendChild(m);
+}
+
+// ---------- бот ----------
+async function botTurn() {
+  if (botBusy || over || lock) return;
+  botBusy = true;
+  await Cards.sleep(650 + Math.random() * 350);
+  botBusy = false;
+  if (over || lock) return;
+  if (phase === 'A' && attacker === 'bot') botAttackStep();
+  else if (phase === 'D' && attacker === 'me') botDefendStep();
+}
+
+function botAttackStep() {
+  const h = hands.bot;
+  if (table.length === 0) {
+    const nt = h.filter((c) => c.s !== trump).sort(byVal);
+    // стараемся ходить мелкой картой, а парные достоинства — раньше одиночных
+    const cnt = (r) => h.filter((c) => c.r === r).length;
+    const pick = (nt.length ? nt : h.slice().sort(byVal)).slice().sort((x, y) => (x.r - y.r) - 1.5 * (cnt(x.r) - cnt(y.r)))[0];
+    attack('bot', pick);
+    return;
+  }
+  const cand = h.filter((c) => canAdd(c) && (taking ? c.s !== trump : (c.s !== trump && (c.r <= 11 || deck.length === 0)))).sort(byVal);
+  if (cand.length) attack('bot', cand[0]);
+  else endRound(taking);
+}
+
+// Подбор отбоя: для каждой неотбитой карты — самая дешёвая бьющая (не используя одну карту дважды)
+function planDefense() {
+  const used = new Set(); const plan = [];
+  for (const i of undef()) {
+    const opts = hands.bot.filter((c) => !used.has(c) && beats(table[i].a, c)).sort(byVal);
+    if (!opts.length) return null;
+    used.add(opts[0]); plan.push({ i, c: opts[0] });
+  }
+  return plan;
+}
+function botDefendStep() {
+  const plan = planDefense();
+  if (!plan) { take(); return; }
+  const fresh = !table.some((p) => p.d);
+  if (fresh) {
+    const trumpsUsed = plan.filter((x) => x.c.s === trump && table[x.i].a.s !== trump);
+    const lowAtt = Math.min(...plan.map((x) => table[x.i].a.r));
+    const worstTrump = Math.max(0, ...trumpsUsed.map((x) => x.c.r));
+    if ((trumpsUsed.length >= 2 && deck.length > 0)
+      || (trumpsUsed.length === 1 && deck.length > 3 && lowAtt <= 9 && worstTrump >= 11)) { take(); return; }
+  }
+  defend('bot', plan[0].c, plan[0].i);
+}
+
+// ---------- ход человека ----------
+function myTurn() { return !over && !lock && ((attacker === 'me' && (phase === 'A' || phase === 'D')) || (attacker === 'bot' && phase === 'D')); }
+function legal(c) {
+  if (!myTurn()) return false;
+  if (attacker === 'me') return canAdd(c);
+  const idx = explicit !== null && table[explicit] && !table[explicit].d ? [explicit] : undef();
+  return idx.some((i) => beats(table[i].a, c));
+}
+function onCard(c) {
+  if (!myTurn()) return;
+  if (attacker === 'me') {
+    if (canAdd(c)) attack('me', c);
+    else Cards.toast(table.length >= limit ? 'Больше карт подкинуть нельзя' : 'Подкидывать можно только карты того же достоинства, что уже на столе');
+    return;
+  }
+  const i = explicit !== null && table[explicit] && !table[explicit].d && beats(table[explicit].a, c)
+    ? explicit : undef().find((k) => beats(table[k].a, c));
+  if (i === undefined) { Cards.toast('Эта карта не бьёт'); return; }
+  defend('me', c, i);
+}
+
+// ---------- отрисовка ----------
+function node(c, opts = {}) {
+  const n = Cards.el(c, Object.assign({ still: c && c._shown }, opts));
+  if (c && !opts.back) c._shown = true;
+  return n;
+}
+function render() {
+  if (!hands) return;
+  // колода и козырь
+  const db = $('deckBox'); db.innerHTML = '';
+  if (deck.length > 0) {
+    db.className = 'deckBox';
+    const t = node(trumpCard, { still: true }); t.classList.add('trump'); db.appendChild(t);
+    if (deck.length > 1) { const top = Cards.el(null, { back: true, still: true }); top.classList.add('deckTop'); db.appendChild(top); }
+    const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = deck.length; db.appendChild(cnt);
+  } else {
+    db.className = '';
+    db.innerHTML = `<div class="trumpOnly ${trump === 'H' || trump === 'D' ? 'red' : ''}">${Cards.SUIT[trump]}<small>козырь</small></div>`;
+  }
+  $('discard').innerHTML = 'Бито: <b>' + discard + '</b>';
+
+  // бот
+  const bh = $('botHand'); bh.innerHTML = '';
+  hands.bot.forEach(() => bh.appendChild(Cards.el(null, { back: true, still: true })));
+  const role = (w) => (attacker === w ? '<span class="tg att">атакует</span>' : '<span class="tg def">отбивается</span>');
+  $('botWho').innerHTML = 'Бот · ' + hands.bot.length + ' ' + plural(hands.bot.length) + ' ' + role('bot');
+  $('meWho').innerHTML = Cards.userName() + ' · ' + hands.me.length + ' ' + plural(hands.me.length) + ' ' + role('me');
+
+  // стол
+  const ta = $('tableArea'); ta.innerHTML = '';
+  table.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'pair' + (!p.d && attacker === 'bot' && phase === 'D' && !lock ? ' open' : '') + (explicit === i && !p.d ? ' sel' : '');
+    d.appendChild(node(p.a));
+    if (p.d) { const dc = node(p.d); dc.classList.add('d'); d.appendChild(dc); }
+    if (!p.d && attacker === 'bot' && phase === 'D' && !lock) {
+      d.title = 'Выбрать, какую карту бить';
+      d.onclick = () => { explicit = explicit === i ? null : i; render(); };
+    }
+    ta.appendChild(d);
+  });
+
+  // моя рука
+  const mh = $('myHand'); mh.innerHTML = '';
+  const sorted = hands.me.slice().sort((a, b) => (a.s === trump) - (b.s === trump) || a.s.localeCompare(b.s) || a.r - b.r);
+  const n = sorted.length;
+  mh.style.setProperty('--ov', n <= 6 ? .12 : n <= 9 ? .3 : n <= 13 ? .46 : .58);
+  const mine = myTurn();
+  sorted.forEach((c) => {
+    const e = node(c);
+    if (mine) { if (legal(c)) { e.classList.add('legal'); e.onclick = () => onCard(c); } else { e.classList.add('dim'); e.onclick = () => onCard(c); } }
+    mh.appendChild(e);
+  });
+
+  // статус и кнопки
+  const st = $('status'); const ct = $('controls'); ct.innerHTML = '';
+  let text = ''; let dim = false;
+  if (over) { text = 'Партия окончена'; dim = true; }
+  else if (lock) { text = 'Раунд завершён…'; dim = true; }
+  else if (attacker === 'me' && phase === 'A' && table.length === 0) text = 'Ваш ход — атакуйте любой картой';
+  else if (attacker === 'me' && phase === 'A' && taking) text = 'Бот берёт карты — подкиньте ещё или нажмите «Готово»';
+  else if (attacker === 'me' && phase === 'A') text = 'Отбито! Подкиньте карту или нажмите «Бито»';
+  else if (attacker === 'me' && phase === 'D') { text = 'Бот отбивается…'; dim = true; }
+  else if (attacker === 'bot' && phase === 'D') text = undef().length > 1 ? 'Бейте карты (нажмите на карту на столе, чтобы выбрать, какую бить) или «Беру»' : 'Побейте карту или нажмите «Беру»';
+  else { text = taking ? 'Бот подкидывает вам карты…' : 'Ход бота…'; dim = true; }
+  st.textContent = text; st.className = dim ? 'dim' : '';
+  const mk = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; ct.appendChild(b); };
+  if (!over && !lock) {
+    if (attacker === 'me' && phase === 'A' && table.length > 0) mk(taking ? 'Готово' : 'Бито', 'good', () => endRound(taking));
+    if (attacker === 'bot' && phase === 'D') mk('Беру', 'bad', take);
+  }
+}
+function plural(n) { const a = n % 100, b = n % 10; return a >= 11 && a <= 14 ? 'карт' : b === 1 ? 'карта' : b >= 2 && b <= 4 ? 'карты' : 'карт'; }
+
+window.addEventListener('keydown', (e) => {
+  if (document.querySelector('.modal') || over || lock) return;
+  if (e.code === 'KeyB' && attacker === 'me' && phase === 'A' && table.length > 0) endRound(taking);
+  else if (e.code === 'KeyT' && attacker === 'bot' && phase === 'D') take();
+});
+
+Cards.init({
+  inProgress: () => !over && !!hands,
+  leaveText: 'Партия будет засчитана как поражение.',
+  onLeave: () => { if (!over && hands) bumpStat('l'); }
+});
+showRecord();
+newGame();
+</script>
+</body>
+</html>
