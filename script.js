@@ -10625,13 +10625,18 @@ function askNotifyPermission() {
             if (desktopNotifyOn) askNotifyPermission();
         });
     }
+    document.getElementById('desktop-notify-test')?.addEventListener('click', () => {
+        askNotifyPermission();
+        MuteUI.toast('Сверни окно: уведомление придёт через 5 секунд');
+        setTimeout(() => showDesktopNotification('Mute', 'Проверка уведомления', false, true), 5000);
+    });
     // Браузер спрашивает разрешение только после действия пользователя
     document.addEventListener('click', () => { if (desktopNotifyOn) askNotifyPermission(); }, { once: true });
 })();
 
-function showDesktopNotification(title, body, otherChannel) {
-    if (!desktopNotifyOn) return;
-    if (document.hasFocus() && !document.hidden) {
+function showDesktopNotification(title, body, otherChannel, test) {
+    if (!desktopNotifyOn && !test) return;
+    if (!test && document.hasFocus() && !document.hidden) {
         // Открытый канал и так перед глазами
         if (otherChannel) MuteUI.toast({ title, text: body, ms: 4500 });
         return;
@@ -10642,7 +10647,11 @@ function showDesktopNotification(title, body, otherChannel) {
         const bg = css.getPropertyValue('--bg-card').trim();
         const text = css.getPropertyValue('--text').trim();
         const accent = css.getPropertyValue('--accent').trim();
-        t.core.invoke('show_notification', { title, body, bg, text, accent }).catch(e => console.warn('[notify]', e));
+        t.core.invoke('show_notification', { title, body, bg, text, accent }).catch(e => {
+            console.warn('[notify]', e);
+            // Причину видно прямо в приложении (например, установлена старая сборка без этой команды)
+            MuteUI.toast({ title: 'Окошко уведомления не открылось', text: String(e), ms: 12000 });
+        });
         return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;

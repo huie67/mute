@@ -5417,3 +5417,24 @@ body .ctx-menu {
     -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 html.light-ui body .ctx-menu { background: var(--bg-card); }
+
+/* ---- Запуск трансляции: размер как у настроек, компактная раскладка ---- */
+body .modal-card.stream-modal,
+body .modal-card.stream-modal.stream-modal-wide {
+    width: min(820px, 94vw); height: min(620px, 90vh); max-height: calc(100vh - 52px);
+    display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow-y: auto;
+}
+body .stream-modal > * { flex-shrink: 0; }
+body .stream-modal .stream-kind { gap: 8px; }
+body .stream-modal .stream-kind-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+body .stream-modal .stream-kind-btn span { display: none; }
+body .stream-modal .stream-kind-btn svg { width: 18px; height: 18px; }
+/* середина (источники, камера или подсказка) занимает всё свободное место */
+body .stream-modal .stream-sources,
+body .stream-modal .stream-preview { flex: 1 1 0; min-height: 150px; aspect-ratio: auto; }
+body .stream-modal .stream-preview video { object-fit: contain; }
+body .stream-modal .stream-src-grid { flex: 1; min-height: 0; max-height: none; overflow-y: auto; align-content: start; }
+body .stream-modal .stream-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; }
+body .stream-modal .stream-row { display: contents; }
+body .stream-modal .stream-options .checkbox-label { grid-column: 1 / -1; }
+body .stream-modal .modal-footer { margin-top: auto; }
