@@ -5037,3 +5037,31 @@ html:not(.tauri-app) body.game-open.call-strip-on .top-bar > .channel-action-pan
 #app-titlebar .call-strip-item .user-avatar { width: 24px; height: 24px; border-width: 2px; }
 #app-titlebar .call-strip-item .status-badge { width: 12px; height: 12px; bottom: -3px; right: -4px; }
 #app-titlebar .call-strip-item .status-badge svg { width: 8px; height: 8px; }
+
+/* ===== Настройки: один блок на раздел, без вложенных карточек ===== */
+.settings-body .settings-section .control-group,
+.settings-body .settings-section .theme-preview-card,
+.settings-body .settings-section .input-group,
+.settings-body .settings-section .profile-banner-block {
+    background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none;
+}
+.settings-body .settings-section > .control-group + .control-group { padding-top: 10px; }
+
+/* ===== Шапки на одной линии ===== */
+/* Чат и участники: высоту задаёт шапка списка участников */
+#sidebar { padding-top: 0; }
+#voice-users-heading {
+    height: 54px; margin: 0 0 8px; display: flex; align-items: center; flex-shrink: 0;
+    border-bottom: 1px solid var(--line);
+}
+body .top-bar { height: 54px; min-height: 54px; box-sizing: border-box; border-bottom-color: var(--line); }
+#voice-users-container:empty + #voice-preview > .voice-offcall-divider { border-top: 0; padding-top: 0; }
+/* Настройки: «Настройки» и название раздела */
+@media (min-width: 721px) {
+    .settings-sidebar { padding-top: 0; }
+    .settings-sidebar .settings-sidebar-title,
+    .settings-content .settings-content-head {
+        height: 56px; min-height: 56px; box-sizing: border-box; flex-shrink: 0;
+        display: flex; align-items: center; padding-top: 0; padding-bottom: 0;
+    }
+}
