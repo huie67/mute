@@ -9136,26 +9136,8 @@ function openEmojiPicker({ anchor, onPick, quick = false, closeOnPick = true, al
     positionEmojiPicker();
 }
 
-let emojiTabsRowHeight = 0;
 function positionEmojiPicker() {
     if (!emojiPickerEl || !emojiPickerState || !emojiPickerState.anchor) return;
-    // В разделе GIF ряд категорий скрыт, и окно получалось ниже окна смайликов — добавляем эту высоту сетке.
-    const gridEl = emojiPickerEl.querySelector('.emoji-grid');
-    const tabsEl = emojiPickerEl.querySelector('.emoji-tabs');
-    if (gridEl && tabsEl) {
-        if (gridEl.classList.contains('gif-mode')) {
-            if (!emojiTabsRowHeight) {
-                const prev = tabsEl.style.display;
-                tabsEl.style.display = 'flex';
-                emojiTabsRowHeight = tabsEl.offsetHeight;
-                tabsEl.style.display = prev;
-            }
-            gridEl.style.height = `${224 + emojiTabsRowHeight}px`;
-        } else {
-            gridEl.style.height = '';
-            if (tabsEl.offsetHeight) emojiTabsRowHeight = tabsEl.offsetHeight;
-        }
-    }
     const r = emojiPickerState.anchor.getBoundingClientRect();
     const w = emojiPickerEl.offsetWidth || 328;
     const h = emojiPickerEl.offsetHeight || 330;
@@ -13149,7 +13131,7 @@ function isGifTabOpen() {
 // Кнопка GIF подсвечивается, пока открыт раздел GIF (у кнопки смайликов иконка теперь всегда смайлик)
 function updateEmojiBtnIcon() {
     const gb = document.getElementById('gif-btn');
-    if (gb) gb.classList.toggle('active', isGifTabOpen());
+    if (gb) gb.classList.remove('active');   // без подложки: раздел GIF не подсвечивает кнопку
     const eb = document.getElementById('emoji-btn');
     if (eb) eb.classList.remove('show-gif');
 }

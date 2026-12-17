@@ -5132,3 +5132,17 @@ body .chat-input-area { margin-bottom: 8px; min-height: 50px; box-sizing: border
     letter-spacing: 0.02em; color: var(--text); padding: 0 8px 0 2px; white-space: nowrap;
 }
 #app-titlebar .call-strip-timer { font-size: 12px; }
+
+/* ---- Название канала: линия под ним тянется от края до края сайдбара ---- */
+.sidebar > .sidebar-section { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+.voice-users-head { margin-left: -16px; margin-right: -16px; padding-left: 22px; padding-right: 22px; }
+
+/* ---- Окно GIF сразу того же размера, что и окно смайликов ----
+   Ряд категорий в GIF скрыт, поэтому его высота (фиксированная) добавляется сетке сразу в CSS. */
+.emoji-picker { --emoji-tabs-h: 38px; }
+.emoji-tabs { height: var(--emoji-tabs-h); box-sizing: border-box; align-items: center; }
+.emoji-grid.gif-mode { height: calc(224px + var(--emoji-tabs-h)); }
+
+/* ---- Кнопка GIF в чате: никакой подложки при открытом разделе ---- */
+.chat-input-area #gif-btn.active { background: transparent; color: var(--text-muted); }
+.chat-input-area #gif-btn.active:hover:not(:disabled) { background: var(--btn); color: var(--text); }
