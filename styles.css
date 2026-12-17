@@ -1,18 +1,18 @@
         :root {
-            --bg-app: #0f1117;
-            --bg-raised: #14171f;
-            --bg-card: #181b22;
-            --bg-input: #101217;
-            --border: #232733;
-            --border-soft: #1c2029;
+            --bg-app: #181a1f;
+            --bg-raised: color-mix(in srgb, var(--bg-app), white 4%);
+            --bg-card: color-mix(in srgb, var(--bg-app), white 7%);
+            --bg-input: color-mix(in srgb, var(--bg-app), white 7%);
+            --border: color-mix(in srgb, var(--bg-app), white 14%);
+            --border-soft: color-mix(in srgb, var(--bg-app), white 8%);
             /* Производные поверхности от цвета окна — раньше эти оттенки были зашиты
                напрямую в разных местах стилей и не перекрашивались вместе с окном.
                Теперь всё, что раньше использовало эти хардкод-цвета, ссылается на
                переменные ниже, а JS (applyTheme) пересчитывает их от выбранного цвета. */
-            --bg-elevated: #1f2430;
-            --bg-elevated-hover: #2b3142;
-            --bg-sunken: #0b0d12;
-            --border-strong: #3b4050;
+            --bg-elevated: color-mix(in srgb, var(--bg-app), white 13%);
+            --bg-elevated-hover: color-mix(in srgb, var(--bg-app), white 22%);
+            --bg-sunken: color-mix(in srgb, var(--bg-app), black 6%);
+            --border-strong: color-mix(in srgb, var(--bg-app), white 28%);
             --text: #f3f4f6;
             --text-muted: #9ca3af;
             --text-faint: #6b7280;
@@ -982,7 +982,7 @@
             position: absolute;
             top: 46px;
             left: 10px;
-            background: rgba(15, 17, 23, 0.92);
+            background: color-mix(in srgb, var(--bg-app) 92%, transparent);
             border: 1px solid var(--border);
             border-radius: 8px;
             padding: 10px 12px;
@@ -4376,7 +4376,7 @@
            Ник и время — в одной строке над текстом, цветной ник, аккуратные цитаты,
            свои сообщения подсвечены акцентом, плавное появление.
            ===================================================================== */
-        .chat-panel { background: linear-gradient(180deg, var(--bg-raised), color-mix(in srgb, var(--bg-raised) 94%, var(--accent))); }
+        .chat-panel { background: var(--bg-raised); }
         #messages { padding: 14px 10px 10px; gap: 10px; scroll-behavior: smooth; }
 
         .chat-message { padding: 0 2px 0 42px; gap: 3px; display: flex; flex-direction: column; align-items: flex-start; background: none; }
@@ -4452,7 +4452,7 @@
 
         /* разделитель даты — «таблетка» */
         .chat-date-separator { margin: 6px 0 2px; gap: 12px; font-weight: 600; }
-        .chat-date-separator::before, .chat-date-separator::after { background: linear-gradient(90deg, transparent, var(--line), transparent); }
+        .chat-date-separator::before, .chat-date-separator::after { background: var(--line); }
 
         /* появление новых сообщений */
         @keyframes msg-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }

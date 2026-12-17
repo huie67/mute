@@ -1075,8 +1075,8 @@ html.light-ui #panoBlind { background: rgba(10,10,18,0.97); }
    Цвета берутся у приложения (applyMuteTheme копирует --accent, --bg-app, … из родительского окна),
    поэтому игра меняется вместе с выбранной темой Mute. Значения ниже — запасные (тёмная тема Mute). */
 :root {
-  --bg-app: #0f1117; --bg-raised: #14171f; --bg-card: #181b22; --bg-input: #101217;
-  --border: #232733; --bg-elevated: #1f2430; --bg-elevated-hover: #2b3142;
+  --bg-app: #181a1f; --bg-raised: color-mix(in srgb, var(--bg-app), white 4%); --bg-card: color-mix(in srgb, var(--bg-app), white 7%); --bg-input: color-mix(in srgb, var(--bg-app), white 7%);
+  --border: color-mix(in srgb, var(--bg-app), white 14%); --bg-elevated: color-mix(in srgb, var(--bg-app), white 13%); --bg-elevated-hover: color-mix(in srgb, var(--bg-app), white 22%);
   --text: #f3f4f6; --text-muted: #9ca3af; --text-faint: #6b7280;
   --accent: #6366f1; --accent-hover: #4f46e5; --accent-soft: rgba(99,102,241,.15);
   --danger: #ef4444; --success: #22c55e;
@@ -1549,7 +1549,7 @@ async function loadGoogleMaps() {
 }
 function showFatal(text) {
   const d = document.createElement("div");
-  d.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--bg-app,#0f1117);color:var(--text,#f3f4f6);font:15px/1.5 Inter,system-ui,sans-serif;text-align:center;padding:24px";
+  d.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:var(--bg-app,#181a1f);color:var(--text,#f3f4f6);font:15px/1.5 Inter,system-ui,sans-serif;text-align:center;padding:24px";
   d.textContent = text;
   document.body.appendChild(d);
 }
