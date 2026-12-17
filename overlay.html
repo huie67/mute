@@ -14,7 +14,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     --danger: #ff5d6c;
     --text: #f2f4f8;
     --muted: #a7adbb;
-    --ov-bg-rgb: 24, 26, 31;     /* цвет окна приложения (задаётся из темы) */
+    --ov-bg-rgb: 18, 19, 26;     /* цвет окна приложения (задаётся из темы) */
     --ov-fg-rgb: 242, 244, 248;  /* цвет текста темы */
   }
   * { box-sizing: border-box; }
@@ -348,7 +348,7 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   function applyTheme(t) {
     t = t && typeof t === 'object' ? t : {};
     var root = document.documentElement.style;
-    var bg = hexParts(t.bg) || [24, 26, 31];
+    var bg = hexParts(t.bg) || [18, 19, 26];
     var fg = t.textMode === 'dark' ? [15, 17, 23] : [243, 244, 246];
     root.setProperty('--accent', hexParts(t.accent) ? t.accent : '#5b8cff');
     root.setProperty('--ov-bg-rgb', bg.join(', '));

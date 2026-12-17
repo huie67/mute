@@ -20,7 +20,7 @@
         if (getComputedStyle(tipEl).position !== 'fixed') {
             var st = document.createElement('style');
             st.textContent = '.ui-tip{position:fixed;z-index:2147483000;max-width:260px;padding:6px 10px;' +
-                'background:var(--bg-elevated,#36383c);color:var(--text,#f3f4f6);border:1px solid var(--border,#383a3e);' +
+                'background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);' +
                 'border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);font:500 12.5px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;' +
                 'white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;opacity:0;transition:opacity .12s ease-out}' +
                 '.ui-tip.visible{opacity:1}';

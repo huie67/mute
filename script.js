@@ -1041,7 +1041,7 @@ let pendingAvatarFile = null; // выбранный файл аватарки, �
 // Хранится в localStorage (моментально, работает без аккаунта) и, если пользователь
 // вошёл в аккаунт, дублируется на сервере — чтобы тема была одинаковой на всех устройствах.
 const THEME_STORAGE_KEY = 'voicechat_theme';
-const DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#181a1f' }; // как в исходном :root
+const DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#0f1117' }; // как в исходном :root
 let currentTheme = { ...DEFAULT_THEME };
 let themeSaveServerTimer = null;
 
@@ -1721,8 +1721,6 @@ function scheduleAppIconUpdate(color) {
 // подсветке активных элементов и т.д. по всему index.html через CSS-переменные.
 function applyTheme(theme) {
     currentTheme = { ...DEFAULT_THEME, ...theme };
-    // Старый стандартный цвет окна, сохранённый локально или на аккаунте, заменяем на новый
-    if (String(currentTheme.bgColor).toLowerCase() === '#0f1117') currentTheme.bgColor = DEFAULT_THEME.bgColor;
     const root = document.documentElement.style;
     const accent = currentTheme.accent;
     root.setProperty('--accent', accent);
@@ -1742,6 +1740,7 @@ function applyTheme(theme) {
     const bg = currentTheme.bgColor;
     const bgParts = hexToRgbParts(bg) || hexToRgbParts(DEFAULT_THEME.bgColor);
     const isLightBg = (bgParts.r * 299 + bgParts.g * 587 + bgParts.b * 114) / 1000 > 128;
+    const raisedShift = isLightBg ? -4 : 4;
     const cardShift = isLightBg ? -7 : 7;
     // Поле ввода — мягкий оттенок цвета окна: на тёмной теме чуть светлее фона, но темнее карточки-секции
     // (раньше было темнее фона — «чёрное», потом светлее карточки — не отличалось от блока);
@@ -1750,7 +1749,7 @@ function applyTheme(theme) {
     const borderShift = isLightBg ? -14 : 14;
     const borderSoftShift = isLightBg ? -9 : 8;
     root.setProperty('--bg-app', bg);
-    root.setProperty('--bg-raised', bg);
+    root.setProperty('--bg-raised', shadeHex(bg, raisedShift));
     root.setProperty('--bg-card', shadeHex(bg, cardShift));
     root.setProperty('--bg-input', shadeHex(bg, inputShift));
     root.setProperty('--border', shadeHex(bg, borderShift));
@@ -13530,8 +13529,8 @@ async function syncMyGifsFromServer() {
     const style = document.createElement('style');
     style.textContent = `
     .main-content{position:relative}
-    #game-overlay{position:absolute;inset:0;z-index:30;background:var(--bg-app,#181a1f);display:flex;flex-direction:column;min-width:0}
-    #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#181a1f)}
+    #game-overlay{position:absolute;inset:0;z-index:30;background:var(--bg-app,#0f1117);display:flex;flex-direction:column;min-width:0}
+    #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0f1117)}
     #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:9px 20px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(20,22,28,.45);color:rgba(255,255,255,.78);font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 4px 20px rgba(0,0,0,.18);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
     #game-overlay-close:hover{background:rgba(231,76,60,.92);border-color:#e74c3c;color:#fff;box-shadow:0 0 20px rgba(231,76,60,.6)}
     #game-overlay-close{display:none}
@@ -13555,7 +13554,7 @@ async function syncMyGifsFromServer() {
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
     .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#282a2f);color:var(--text,#f3f4f6);border:1px solid var(--border,#383a3e);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
+    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#181b22);color:var(--text,#f3f4f6);border:1px solid var(--border,#232733);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
     @keyframes gc-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
     .gc-head{display:flex;align-items:center;gap:14px}
     .gc-icon{width:46px;height:46px;flex-shrink:0;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--danger,#ef4444) 15%,transparent);color:var(--danger,#ef4444)}
@@ -13564,8 +13563,8 @@ async function syncMyGifsFromServer() {
     .gc-btns{display:flex;gap:10px}
     .gc-btns button{flex:1;padding:12px;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
     .gc-btns button:active{transform:scale(.97)}
-    .gc-cancel{background:var(--bg-elevated,#36383c);color:var(--text,#f3f4f6)}
-    .gc-cancel:hover{background:var(--bg-elevated-hover,#4b4c50)}
+    .gc-cancel{background:var(--bg-elevated,#1f2430);color:var(--text,#f3f4f6)}
+    .gc-cancel:hover{background:var(--bg-elevated-hover,#2b3142)}
     .gc-ok{background:var(--danger,#ef4444);color:#fff}
     .gc-ok:hover{filter:brightness(.9)}`;
     document.head.appendChild(style);

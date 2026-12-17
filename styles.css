@@ -1,19 +1,18 @@
         :root {
-            --bg-app: #181a1f;
-            --bg-base: color-mix(in srgb, var(--bg-app), black 4%);
-            --bg-raised: var(--bg-app);
-            --bg-card: color-mix(in srgb, var(--bg-app), white 7%);
-            --bg-input: color-mix(in srgb, var(--bg-app), white 7%);
-            --border: color-mix(in srgb, var(--bg-app), white 14%);
-            --border-soft: color-mix(in srgb, var(--bg-app), white 8%);
+            --bg-app: #0f1117;
+            --bg-raised: #14171f;
+            --bg-card: #181b22;
+            --bg-input: #101217;
+            --border: #232733;
+            --border-soft: #1c2029;
             /* Производные поверхности от цвета окна — раньше эти оттенки были зашиты
                напрямую в разных местах стилей и не перекрашивались вместе с окном.
                Теперь всё, что раньше использовало эти хардкод-цвета, ссылается на
                переменные ниже, а JS (applyTheme) пересчитывает их от выбранного цвета. */
-            --bg-elevated: color-mix(in srgb, var(--bg-app), white 13%);
-            --bg-elevated-hover: color-mix(in srgb, var(--bg-app), white 22%);
-            --bg-sunken: color-mix(in srgb, var(--bg-app), black 6%);
-            --border-strong: color-mix(in srgb, var(--bg-app), white 28%);
+            --bg-elevated: #1f2430;
+            --bg-elevated-hover: #2b3142;
+            --bg-sunken: #0b0d12;
+            --border-strong: #3b4050;
             --text: #f3f4f6;
             --text-muted: #9ca3af;
             --text-faint: #6b7280;
@@ -55,7 +54,7 @@
         }
 
         body {
-            background-color: var(--bg-base);
+            background-color: var(--bg-app);
             color: var(--text);
             height: 100vh;
             display: flex;
@@ -856,7 +855,7 @@
             flex: 1;
             display: flex;
             flex-direction: column;
-            background: var(--bg-base);
+            background: var(--bg-app);
         }
 
         .top-bar {
@@ -983,7 +982,7 @@
             position: absolute;
             top: 46px;
             left: 10px;
-            background: color-mix(in srgb, var(--bg-app) 92%, transparent);
+            background: rgba(15, 17, 23, 0.92);
             border: 1px solid var(--border);
             border-radius: 8px;
             padding: 10px 12px;
@@ -3417,7 +3416,7 @@
         .room-code-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 
         /* ---- Шапка окна ---- */
-        #app-titlebar { background: var(--bg-app); border-bottom: 1px solid var(--line); }
+        #app-titlebar { background: color-mix(in srgb, var(--bg-raised) 92%, transparent); border-bottom: 1px solid var(--line); }
         .titlebar-controls { align-items: center; gap: 2px; padding-right: 6px; }
         .titlebar-btn { width: 36px; height: 26px; border-radius: 8px; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
         .titlebar-btn:hover { background: var(--btn); color: var(--text); }
@@ -3743,8 +3742,7 @@
         /* ---- Основной экран той же палитры, что окна и карточки приложения ----
            Боковая панель и чат — как тело окон (--bg-card), рейка серверов — на ступень темнее,
            центральная область — цвет окна. Док-блоки (--bg-elevated) на них читаются как приподнятые. */
-        .sidebar { background: var(--bg-card); }
-        .chat-panel { background: var(--bg-app); }
+        .sidebar, .chat-panel { background: var(--bg-card); }
         .chat-panel { border-left-color: var(--line); }
         .servers-rail { background: var(--bg-raised); }
         .top-bar { background: transparent; }
@@ -3838,7 +3836,7 @@
             display: flex; flex-direction: column; flex-shrink: 0;
             min-height: 0;
             /* первые 72px (ширина .servers-rail) окрашены как рейка — она визуально продолжается под блоком */
-            background: linear-gradient(to right, var(--bg-app) 0, var(--bg-app) 72px, var(--bg-card) 72px);
+            background: linear-gradient(to right, var(--bg-raised) 0, var(--bg-raised) 72px, var(--bg-card) 72px);
         }
         .left-top { display: flex; flex: 1 1 auto; min-height: 0; }
         .left-top > .servers-rail { flex-shrink: 0; overflow-y: auto; overflow-x: hidden; }
