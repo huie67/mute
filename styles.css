@@ -5302,3 +5302,29 @@ body .soundpad-pop {
 html.light-ui body .modal-overlay > .modal-card,
 html.light-ui body #settings-modal .modal-card.settings-modal-card,
 html.light-ui body .modal-card.srv-modal { background: var(--bg-card); }
+
+/* ---- Окна открываются сразу в готовом виде ----
+   Пока шла анимация прозрачности, браузер не видел сквозь окно приложение, и после неё
+   стекло заметно «светлело». Поэтому появление без анимации. */
+body .modal-overlay,
+body .modal-overlay > .modal-card,
+body .modal-overlay > .modal-card.fade-in,
+body .un-overlay,
+body .un-overlay .un-dialog { animation: none; }
+
+/* ---- Карточка файла в сообщении: постоянная ширина, имя не сжимается ---- */
+body .msg-part > .chat-file {
+    display: flex; box-sizing: border-box; flex: 0 0 100%;
+    width: 300px; max-width: 340px; min-width: 0;
+}
+body .msg-part > .chat-file .cf-meta { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 640px) { body .msg-part > .chat-file { width: 230px; } }
+
+/* ---- Кнопки действий у сообщения и мелкие элементы: то же размытие, что у остальных ---- */
+body .msg-actions,
+body .login-card,
+body .mention-autocomplete {
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+body .msg-actions, body .mention-autocomplete { background: var(--glass-bg); }
+body .dw-toolbar { background: var(--glass-bg); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
