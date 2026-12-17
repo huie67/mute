@@ -5377,7 +5377,18 @@ function noteRoomCallMeta(room, meta) {
     else delete roomCallStart[room];
     updateCallTimer();
 }
+// Заголовок боковой панели — название канала, чьи участники сейчас показаны.
+function updateSidebarHeading() {
+    const heading = document.getElementById('voice-users-heading');
+    if (!heading) return;
+    const room = (typeof sidebarRoom === 'function') ? sidebarRoom() : null;
+    const name = room ? roomDisplayName(room) : '';
+    const text = name || 'Канал не выбран';
+    if (heading.textContent !== text) heading.textContent = text;
+    heading.title = name || '';
+}
 function updateCallTimer() {
+    updateSidebarHeading();
     const el = document.getElementById('call-timer');
     if (!el) return;
     const room = sidebarRoom();      // канал, чьи участники сейчас в боковой панели
@@ -6774,10 +6785,9 @@ function renderDetachedSidebar() {
 function renderPreviewUsers() {
     const wrap = document.getElementById('voice-preview');
     const cont = document.getElementById('voice-preview-container');
-    const heading = document.getElementById('voice-users-heading');
     if (wrap) wrap.style.display = 'none';
     if (cont) cont.innerHTML = '';
-    if (heading) heading.textContent = 'Участники канала';
+    updateSidebarHeading();
     if (currentUser.room) updateVoiceUsersList(connectedUsers);
     else renderCallStrip();
 }
@@ -6785,6 +6795,7 @@ function renderPreviewUsers() {
 function updateVoiceUsersList(users = connectedUsers) {
     // Перерисовка пересоздаёт аватарки — запоминаем, кто сейчас говорит, чтобы рамка не пропадала.
     const speakingIds = Array.from(document.querySelectorAll('.user-avatar.speaking[id]')).map(el => el.id);
+    updateSidebarHeading();
     renderCallStrip();
 
     if (isCallDetached()) {

@@ -5065,3 +5065,60 @@ body .top-bar { height: 54px; min-height: 54px; box-sizing: border-box; border-b
         display: flex; align-items: center; padding-top: 0; padding-bottom: 0;
     }
 }
+
+/* =====================================================================
+   Закреплённые шапки: «Настройки», окно сервера, название канала в сайдбаре.
+   Всё, что выше сплошной линии, не прокручивается — прокручивается только то, что ниже.
+   ===================================================================== */
+@media (min-width: 721px) {
+    /* ---- Настройки ---- */
+    .settings-sidebar { overflow: hidden; padding: 0 12px 0; gap: 0; }
+    .settings-sidebar .settings-sidebar-title {
+        margin: 0 -12px 12px; padding: 0 18px; height: 56px; min-height: 56px;
+        border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .settings-sidebar-scroll {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+        display: flex; flex-direction: column; gap: 12px; padding: 0 0 18px;
+        scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .settings-sidebar-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    .settings-sidebar-scroll > * { flex-shrink: 0; }
+
+    /* ---- Окно сервера ---- */
+    .srv-nav { padding: 0 12px; gap: 0; overflow: hidden; }
+    .srv-nav .srv-hero {
+        margin: 0 -12px 12px; padding: 0 18px; height: 64px; min-height: 64px; box-sizing: border-box;
+        border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .srv-nav-scroll {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+        padding: 0 0 18px; scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .srv-nav-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    .srv-main-head { height: 64px; min-height: 64px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; flex-shrink: 0; }
+    .settings-content .settings-content-head { height: 64px; min-height: 64px; }
+    .settings-sidebar .settings-sidebar-title { height: 64px; min-height: 64px; }
+}
+@media (max-width: 720px) {
+    .settings-sidebar-scroll, .srv-nav-scroll { display: contents; }
+}
+
+/* ---- Сайдбар: название текущего канала + время разговора под ним, ниже сплошная линия ---- */
+.voice-users-head {
+    position: sticky; top: 0; z-index: 3; flex-shrink: 0;
+    height: 54px; box-sizing: border-box; margin: 0 0 8px; padding: 0 6px;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    background: var(--bg-raised); border-bottom: 1px solid var(--line);
+}
+.voice-users-head #voice-users-heading {
+    height: auto; margin: 0; border: 0; display: block; min-width: 0;
+    font-size: 14px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none;
+    color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.voice-users-head .call-timer { padding: 0; font-size: 12px; line-height: 1.2; }
+.voice-users-head .call-timer[style*="display: none"], .voice-users-head .call-timer[style*="display:none"] { display: none !important; }
+
+/* Название канала из верхней панели убрано (оно теперь в шапке списка участников) */
+#room-title { display: none !important; }
+.top-bar .channel-action-panel { margin-left: auto; }
