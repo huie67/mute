@@ -4567,14 +4567,13 @@ async function completeLogin() {
 // (не на что влиять — аудиоузлы создаются только после реального прихода потока).
 // Добавляем несколько независимых STUN/TURN-серверов, чтобы у браузера было
 // больше путей для установления соединения.
-// Запасной вариант, если свой аккаунт на dashboard.metered.ca не настроен на сервере
-// (не заданы METERED_APP_NAME/METERED_API_KEY в .env) или запрос к /api/ice-servers
-// не удался (сеть, сервер недоступен и т.п.) — общедоступный бесплатный
-// Open Relay Project TURN, независимый от инфраструктуры PeerJS.
+// Запасной вариант, если TURN на сервере не настроен (не заданы TURN_KEY_ID / TURN_KEY_API_TOKEN)
+// или запрос к /api/ice-servers не удался (сеть, сервер недоступен и т.п.) — бесплатный
+// общий STUN от Cloudflare/Google и общедоступный Open Relay Project TURN (он ненадёжный).
 const FALLBACK_ICE_SERVERS = [
+    { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
     { urls: 'turn:global.relay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
     { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
     { urls: 'turn:global.relay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
@@ -4582,9 +4581,8 @@ const FALLBACK_ICE_SERVERS = [
 ];
 
 // Список ICE-серверов (STUN + TURN) для установки соединения между собеседниками.
-// Берём его с бэкенда (/api/ice-servers), который при настроенном своём аккаунте
-// dashboard.metered.ca отдаёт свежие TURN-креды из твоего проекта — это надёжнее
-// общего бесплатного openrelayproject, который часто перегружен/недоступен.
+// Берём его с бэкенда (/api/ice-servers): при настроенном Cloudflare TURN он отдаёт свежие
+// короткоживущие креды — это надёжнее общего openrelayproject.
 // Если бэкенд не настроен или недоступен — используем FALLBACK_ICE_SERVERS.
 async function loadIceServersConfig() {
     try {
@@ -4592,7 +4590,7 @@ async function loadIceServersConfig() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data && data.configured && Array.isArray(data.iceServers) && data.iceServers.length) {
-            console.log('[ICE] Используются TURN/STUN-серверы из dashboard.metered.ca:',
+            console.log('[ICE] Используются TURN/STUN-серверы Cloudflare:',
                 data.iceServers.map(s => Array.isArray(s.urls) ? s.urls.join(',') : s.urls).join(' | '));
             // Публичный STUN добавляем на всякий случай — он бесплатный и не расходует трафик TURN.
             const hasGoogleStun = data.iceServers.some(s => String(s.urls).includes('stun.l.google.com'));
@@ -4600,8 +4598,8 @@ async function loadIceServersConfig() {
             return { iceServers: servers, sdpSemantics: 'unified-plan', iceCandidatePoolSize: 2 };
         }
         console.warn('[ICE] Причина от сервера:', data && data.reason, data && data.env);
-        console.warn('[ICE] Сервер сообщил, что Metered НЕ настроен (нет METERED_APP_NAME / METERED_API_KEY, ' +
-            'либо запрос к Metered упал — смотри логи сервера). Используем общий openrelayproject — ' +
+        console.warn('[ICE] Сервер сообщил, что Cloudflare TURN НЕ настроен (нет TURN_KEY_ID / TURN_KEY_API_TOKEN, ' +
+            'либо запрос к Cloudflare упал — смотри логи сервера). Используем общий openrelayproject — ' +
             'он часто не работает, и участники из разных сетей могут не слышать друг друга.');
     } catch (err) {
         console.warn('[ICE] Не удалось получить ICE-серверы с сервера, используем запасной список:', err);

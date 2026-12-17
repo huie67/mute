@@ -61,53 +61,62 @@ app.get('/api/app-version', (req, res) => {
 });
 app.use(express.json());
 
-// ---------- TURN/STUN-серверы: dashboard.metered.ca ----------
-// Раньше клиент был зашит на бесплатные общие TURN-креды openrelayproject —
-// они часто перегружены и могут просто не работать. Теперь, если задан свой
-// аккаунт Metered (APP NAME + TURN Credential API Key из дашборда), сервер
-// сам ходит в Metered TURN REST API и отдаёт клиенту актуальный список
-// iceServers. Ключ Metered остаётся на сервере и не попадает в браузер.
-// Короткий кэш (60 сек) — чтобы не дёргать Metered на каждый вход в звонок.
-let meteredIceCache = { data: null, fetchedAt: 0 };
-const METERED_ICE_CACHE_MS = 60 * 1000;
+// ---------- TURN/STUN-серверы: Cloudflare Realtime TURN ----------
+// TURN нужен тем, кто не может соединиться напрямую (строгий NAT, мобильная сеть и т.п.): через него
+// идёт голос/видео. Используем Cloudflare Realtime TURN (бесплатно 1000 ГБ исходящего трафика в месяц).
+// Как подключить:
+//   1) dash.cloudflare.com → Realtime → TURN → Create TURN key (запишите Key ID и API Token);
+//   2) в переменные окружения сервера добавьте TURN_KEY_ID и TURN_KEY_API_TOKEN.
+// Долгоживущий ключ остаётся на сервере: клиенту отдаём только короткоживущие логин/пароль (TTL ниже).
+let turnIceCache = { data: null, fetchedAt: 0 };
+const TURN_CREDENTIAL_TTL_SEC = 24 * 60 * 60;       // сколько живёт выданный логин/пароль
+const TURN_ICE_CACHE_MS = 30 * 60 * 1000;           // переиспользуем выданные креды, не дёргая Cloudflare на каждый вход в звонок
 
-async function fetchMeteredIceServers() {
-    const appName = (process.env.METERED_APP_NAME || '').trim().replace(/^https?:\/\//, '').replace(/\.metered\.live.*$/, '');
-    const apiKey = (process.env.METERED_API_KEY || '').trim();
-    if (!appName || !apiKey) return null; // свой аккаунт не настроен
+async function fetchTurnIceServers() {
+    const keyId = (process.env.TURN_KEY_ID || '').trim();
+    const token = (process.env.TURN_KEY_API_TOKEN || '').trim();
+    if (!keyId || !token) return null; // TURN не настроен
 
     const now = Date.now();
-    if (meteredIceCache.data && (now - meteredIceCache.fetchedAt) < METERED_ICE_CACHE_MS) {
-        return meteredIceCache.data;
-    }
+    if (turnIceCache.data && (now - turnIceCache.fetchedAt) < TURN_ICE_CACHE_MS) return turnIceCache.data;
 
-    const url = `https://${appName}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Metered TURN API ответил ${res.status}`);
-    const iceServers = await res.json();
-    meteredIceCache = { data: iceServers, fetchedAt: now };
-    return iceServers;
+    const url = `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl: TURN_CREDENTIAL_TTL_SEC })
+    });
+    if (!res.ok) throw new Error(`Cloudflare TURN API ответил ${res.status}`);
+    const payload = await res.json();
+    let list = Array.isArray(payload && payload.iceServers) ? payload.iceServers : (payload && payload.iceServers ? [payload.iceServers] : []);
+    // Порт 53 браузеры блокируют — такой адрес только вешает подключение на таймаут, убираем его.
+    list = list.map((srv) => {
+        const urls = (Array.isArray(srv.urls) ? srv.urls : [srv.urls]).filter((u) => !/:53(?:\?|$)/.test(String(u)));
+        return { ...srv, urls };
+    }).filter((srv) => srv.urls.length);
+    turnIceCache = { data: list, fetchedAt: now };
+    return list;
 }
 
 app.get('/api/ice-servers', async (req, res) => {
     const envState = {
-        METERED_APP_NAME: !!(process.env.METERED_APP_NAME || '').trim(),
-        METERED_API_KEY: !!(process.env.METERED_API_KEY || '').trim()
+        TURN_KEY_ID: !!(process.env.TURN_KEY_ID || '').trim(),
+        TURN_KEY_API_TOKEN: !!(process.env.TURN_KEY_API_TOKEN || '').trim()
     };
     try {
-        const iceServers = await fetchMeteredIceServers();
+        const iceServers = await fetchTurnIceServers();
         if (!iceServers) {
-            console.warn('/api/ice-servers: METERED_APP_NAME / METERED_API_KEY не заданы', envState);
+            console.warn('/api/ice-servers: TURN_KEY_ID / TURN_KEY_API_TOKEN не заданы', envState);
             return res.json({ configured: false, reason: 'env-missing', env: envState, iceServers: [] });
         }
-        if (!Array.isArray(iceServers) || !iceServers.length) {
-            console.error('Metered вернул неожиданный ответ:', JSON.stringify(iceServers).slice(0, 300));
-            return res.json({ configured: false, reason: 'metered-bad-response', env: envState, iceServers: [] });
+        if (!iceServers.length) {
+            console.error('Cloudflare TURN вернул пустой список серверов');
+            return res.json({ configured: false, reason: 'turn-bad-response', env: envState, iceServers: [] });
         }
         res.json({ configured: true, iceServers });
     } catch (err) {
-        console.error('Ошибка получения ICE-серверов от Metered:', err.message);
-        res.json({ configured: false, reason: `metered-error: ${err.message}`, env: envState, iceServers: [] });
+        console.error('Ошибка получения ICE-серверов от Cloudflare TURN:', err.message);
+        res.json({ configured: false, reason: `turn-error: ${err.message}`, env: envState, iceServers: [] });
     }
 });
 
