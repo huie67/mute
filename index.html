@@ -27,6 +27,9 @@
             <span>Mute</span>
         </div>
         <div class="titlebar-controls">
+            <button type="button" class="titlebar-btn titlebar-update-btn" id="titlebar-update" title="Скачать и установить обновление" aria-label="Скачать обновление" style="display:none">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 11 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+            </button>
             <button type="button" class="titlebar-btn" id="titlebar-minimize" title="Свернуть" aria-label="Свернуть">
                 <svg viewBox="0 0 12 12" width="12" height="12"><rect x="2" y="5.5" width="8" height="1.2" fill="currentColor"></rect></svg>
             </button>
@@ -183,6 +186,7 @@
 
                 <div class="chat-panel" id="chat-panel">
                     <div id="messages"></div>
+                    <div class="chat-dock" id="chat-dock">
                     <div id="reply-bar">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
                         <span class="rb-text" id="reply-bar-text"></span>
@@ -208,6 +212,7 @@
                             </svg>
                         </button>
                         <input type="file" id="attach-file-input" multiple style="display:none">
+                    </div>
                     </div>
                 </div>
             </div>
@@ -983,13 +988,13 @@
                 <div class="settings-section">
                     <div class="settings-section-title">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        Лёгкий интерфейс
+                        Режим низкой производительности
                     </div>
                     <div class="control-group">
                         <label class="checkbox-label">
-                            <input type="checkbox" id="light-ui-check"> Отключить размытие, анимации и тени
+                            <input type="checkbox" id="light-ui-check"> Режим низкой производительности
                         </label>
-                        <span class="profile-hint">Постоянно, в любом состоянии окна, в том числе внутри игр и оверлея. Меньше нагрузка на процессор и видеокарту, особенно на слабых компьютерах.</span>
+                        <span class="profile-hint">Отключает размытие, анимации и тени — постоянно, в том числе внутри игр и оверлея. Меньше нагрузка на процессор и видеокарту, особенно на слабых компьютерах.</span>
                     </div>
                 </div>
 
@@ -1158,19 +1163,6 @@
                         </label>
                     </div>
                     <span class="profile-hint" id="keybind-hint">Нажмите на кнопку справа от действия, затем — нужную комбинацию клавиш. Esc — отмена.</span>
-                </div>
-
-                <div class="settings-section">
-                    <div class="settings-section-title">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        Производительность
-                    </div>
-                    <div class="control-group">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="low-perf-mode-check"> Режим низкой производительности
-                        </label>
-                        <span class="profile-hint">Пока окно неактивно (свёрнуто, скрыто или вы переключились в другое приложение) — интерфейс перестаёт отрисовываться, а индикаторы «говорит» у собеседников отключаются. Как только вернётесь в окно — всё появляется обратно. На звонок, микрофон, гейт и получение сообщений это не влияет. Размытие и анимации отключаются отдельно — в «Кастомизации» → «Лёгкий интерфейс».</span>
-                    </div>
                 </div>
 
                 <div class="settings-section">

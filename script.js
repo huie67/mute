@@ -391,9 +391,10 @@ function setConnectionBanner(visible, text) {
 // настройка И окно сейчас свёрнуто/скрыто (document.visibilityState === 'hidden').
 // В Tauri сворачивание окна тоже даёт 'hidden' — это тот же WebView2, что и вкладка
 // браузера, отдельного API дёргать не нужно.
-const LOW_PERF_MODE_KEY = 'mute_low_perf_mode';
-let lowPerfModeEnabled = false;
-try { lowPerfModeEnabled = localStorage.getItem(LOW_PERF_MODE_KEY) === '1'; } catch (e) { /* ignore */ }
+// Прежний режим «низкой производительности» (по неактивному окну) удалён: теперь так называется
+// «Лёгкий интерфейс» (LIGHT_UI_KEY ниже). Константа оставлена, чтобы старый код проверок не ломался.
+const lowPerfModeEnabled = false;
+try { localStorage.removeItem('mute_low_perf_mode'); } catch (e) { /* ignore */ }
 
 // «Окно неактивно» — это не только visibilityState === 'hidden'. В WebView2 (Tauri)
 // при сворачивании окна кнопкой в своей шапке visibilitychange приходит не всегда, из-за
@@ -634,7 +635,6 @@ const thresholdSlider = document.getElementById('threshold-slider');
 const thresholdValueDisplay = document.getElementById('threshold-value');
 const thresholdIndicator = document.getElementById('threshold-indicator');
 
-const lowPerfModeCheck = document.getElementById('low-perf-mode-check');
 const gateEnabledCheck = document.getElementById('gate-enabled-check');
 const gateHangoverSlider = document.getElementById('gate-hangover-slider');
 const gateHangoverValueDisplay = document.getElementById('gate-hangover-value');
@@ -1388,10 +1388,22 @@ function isInCallNow() {
                (typeof activeCalls !== 'undefined' && Object.keys(activeCalls).length > 0);
     } catch (e) { return false; }
 }
+// Кнопка «скачать обновление» в шапке окна (рядом со «Свернуть»): видна только пока обновление есть.
+function syncTitlebarUpdateBtn() {
+    const b = document.getElementById('titlebar-update');
+    if (!b) return;
+    b.style.display = appUpdateInfo ? '' : 'none';
+    b.classList.toggle('busy', !!appUpdateBusy);
+    b.disabled = !!appUpdateBusy;
+    b.title = appUpdateInfo
+        ? (appUpdateBusy ? 'Устанавливаю ' + appUpdateInfo.version + '…' : 'Скачать и установить версию ' + appUpdateInfo.version)
+        : 'Скачать и установить обновление';
+}
 async function installAppUpdate() {
     const t = window.__TAURI__;
     if (!t || !t.core || appUpdateBusy) return;
     appUpdateBusy = true;
+    syncTitlebarUpdateBtn();
     const btn = document.getElementById('app-update-install-btn');
     if (btn) btn.disabled = true;
     setUpdateStatus('Устанавливаю ' + (appUpdateInfo ? appUpdateInfo.version : '') + '…', false);
@@ -1400,6 +1412,7 @@ async function installAppUpdate() {
         await t.core.invoke('install_update');
     } catch (e) {
         appUpdateBusy = false;
+        syncTitlebarUpdateBtn();
         if (btn) btn.disabled = false;
         const m = 'Не удалось установить обновление: ' + (e && e.message ? e.message : String(e));
         setUpdateStatus(m, true);
@@ -1416,11 +1429,13 @@ async function checkAppUpdate(manual) {
         const r = await t.core.invoke('check_update');
         if (!r) {
             appUpdateInfo = null;
+            syncTitlebarUpdateBtn();
             if (installBtn) installBtn.style.display = 'none';
             if (manual) setUpdateStatus('У вас последняя версия.', false);
             return null;
         }
         appUpdateInfo = { version: r[0], current: r[1], notes: r[2] };
+        syncTitlebarUpdateBtn();
         if (installBtn) installBtn.style.display = '';
         setUpdateStatus('Доступна версия ' + r[0] + ' (у вас ' + r[1] + ').' + (r[2] ? '\n' + r[2] : ''), false);
         if (!manual && isAutoUpdateOn()) {
@@ -1454,6 +1469,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (checkBtn) checkBtn.addEventListener('click', () => checkAppUpdate(true));
     if (installBtn) installBtn.addEventListener('click', () => installAppUpdate());
+    const titleUpd = document.getElementById('titlebar-update');
+    if (titleUpd) titleUpd.addEventListener('click', () => installAppUpdate());
     setTimeout(() => checkAppUpdate(false), 8000);          // после запуска
     setInterval(() => { if (!appUpdateBusy) checkAppUpdate(false); }, 30 * 60 * 1000); // и раз в 30 минут
 });
@@ -8516,15 +8533,6 @@ noiseCheck.addEventListener('change', () => {
 
 // "Слышать себя": просто крутим громкость постоянного gain-узла — не нужно
 // пересоздавать поток или трогать анализатор/индикатор уровня.
-if (lowPerfModeCheck) {
-    lowPerfModeCheck.checked = lowPerfModeEnabled;
-    lowPerfModeCheck.addEventListener('change', () => {
-        lowPerfModeEnabled = lowPerfModeCheck.checked;
-        try { localStorage.setItem(LOW_PERF_MODE_KEY, lowPerfModeEnabled ? '1' : '0'); } catch (e) { /* ignore */ }
-        applyLowPerfState(); // применится сразу, если окно как раз сейчас свёрнуто
-    });
-}
-
 micMonitorCheck.addEventListener('change', () => {
     micMonitorEnabled = micMonitorCheck.checked;
     applyGateToMicTrack();
@@ -9386,6 +9394,7 @@ messagesDiv.addEventListener('click', (e) => {
     const gifSaveBtn = e.target.closest('.chat-gif-save');
     if (gifSaveBtn) {
         e.stopPropagation();
+        if (gifSaveBtn.classList.contains('saved')) { showToast('Этот GIF уже в вашей коллекции'); return; }
         const nm = gifSaveBtn.dataset.name;
         addGifToCollection(gifSaveBtn.dataset.url, nm && nm !== 'image' ? nm : '').then((ok) => {
             if (ok) { gifSaveBtn.classList.add('saved'); gifSaveBtn.innerHTML = GIF_ICON_CHECK; gifSaveBtn.title = 'Уже в коллекции'; }
@@ -10040,9 +10049,11 @@ function buildAttachmentsHtml(list) {
     const img = (a) => `<img src="${escapeHtml(a.url)}" class="chat-image" alt="Изображение" loading="lazy" decoding="async">`;
     // На GIF в чате — кнопка «в мою коллекцию»
     const isGif = (a) => /\.gif(?:[?#]|$)/i.test(String(a.url || ''));
-    const saveBtn = (a) => isGif(a)
-        ? `<button type="button" class="chat-gif-save" data-url="${escapeHtml(a.url)}" data-name="${escapeHtml(a.name || '')}" title="Добавить в мои GIF">${GIF_ICON_PLUS_SM}</button>`
-        : '';
+    const saveBtn = (a) => {
+        if (!isGif(a)) return '';
+        const saved = myGifs.some((g) => g.url === a.url);
+        return `<button type="button" class="chat-gif-save${saved ? ' saved' : ''}" data-url="${escapeHtml(a.url)}" data-name="${escapeHtml(a.name || '')}" title="${saved ? 'Уже в коллекции' : 'Добавить в мои GIF'}">${saved ? GIF_ICON_CHECK : GIF_ICON_PLUS_SM}</button>`;
+    };
     let html = '';
     if (images.length === 1) {
         html += `<div class="chat-image-wrap"><span class="chat-img-box">${img(images[0])}${saveBtn(images[0])}</span></div>`;
@@ -13114,6 +13125,19 @@ let myGifUploading = false;
 
 function saveMyGifsLocal() {
     try { localStorage.setItem(MY_GIFS_KEY, JSON.stringify(myGifs)); } catch (e) { /* ignore */ }
+    syncChatGifSaveButtons();
+}
+
+// Кнопки «+» у GIF в ленте чата: если гифка уже в коллекции — галочка вместо плюсика (и наоборот после удаления).
+function syncChatGifSaveButtons() {
+    const btns = document.querySelectorAll('.chat-gif-save');
+    btns.forEach((b) => {
+        const saved = myGifs.some((g) => g.url === b.dataset.url);
+        if (b.classList.contains('saved') === saved) return;
+        b.classList.toggle('saved', saved);
+        b.innerHTML = saved ? GIF_ICON_CHECK : GIF_ICON_PLUS_SM;
+        b.title = saved ? 'Уже в коллекции' : 'Добавить в мои GIF';
+    });
 }
 
 // Уменьшенное превью: Cloudinary умеет сжимать и анимированные GIF; если не вышло — покажем оригинал
@@ -14608,4 +14632,27 @@ async function syncMyGifsFromServer() {
         const msgPart = t.closest('.msg-part');
         if (msgPart && messagesDiv && messagesDiv.contains(msgPart)) { activePart = msgPart; msgPart.classList.add('ctx-active'); }
     });
+})();
+
+
+// ---------- Стеклянные блоки: высота ввода чата и левого блока для отступа ленты/списка ----------
+(function initGlassDocks() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const msgs = document.getElementById('messages');
+    const bind = (el, target, varName, keepBottom) => {
+        if (!el || !target) return;
+        let last = -1;
+        new ResizeObserver(() => {
+            const h = Math.ceil(el.getBoundingClientRect().height);
+            if (h === last) return;
+            // если лента была прижата к низу — остаётся прижатой после смены высоты ввода
+            const stick = keepBottom && msgs && (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight <= 40);
+            last = h;
+            target.style.setProperty(varName, h + 'px');
+            if (stick) msgs.scrollTop = msgs.scrollHeight;
+        }).observe(el);
+    };
+    bind(document.getElementById('chat-dock'), document.getElementById('chat-panel'), '--chat-dock-h', true);
+    const leftDock = document.querySelector('.left-col > .bottom-actions');
+    bind(leftDock, document.getElementById('left-col'), '--left-dock-h', false);
 })();
