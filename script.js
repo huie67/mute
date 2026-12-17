@@ -10605,6 +10605,44 @@ socket.on('chat history', (data) => {
     }
 });
 
+// ---------- Системные уведомления о сообщениях ----------
+const DESKTOP_NOTIFY_KEY = 'mute_desktop_notify';
+let desktopNotifyOn = true;
+try { desktopNotifyOn = localStorage.getItem(DESKTOP_NOTIFY_KEY) !== '0'; } catch (e) {}
+
+function askNotifyPermission() {
+    if (window.__TAURI__ || !('Notification' in window) || Notification.permission !== 'default') return;
+    Notification.requestPermission();
+}
+
+(function initDesktopNotify() {
+    const check = document.getElementById('desktop-notify-check');
+    if (check) {
+        check.checked = desktopNotifyOn;
+        check.addEventListener('change', () => {
+            desktopNotifyOn = check.checked;
+            try { localStorage.setItem(DESKTOP_NOTIFY_KEY, desktopNotifyOn ? '1' : '0'); } catch (e) {}
+            if (desktopNotifyOn) askNotifyPermission();
+        });
+    }
+    // Браузер спрашивает разрешение только после действия пользователя
+    document.addEventListener('click', () => { if (desktopNotifyOn) askNotifyPermission(); }, { once: true });
+})();
+
+function showDesktopNotification(title, body) {
+    if (!desktopNotifyOn || (document.hasFocus() && !document.hidden)) return;
+    const t = window.__TAURI__;
+    if (t && t.core && typeof t.core.invoke === 'function') {
+        t.core.invoke('show_notification', { title, body }).catch(e => console.warn('[notify]', e));
+        return;
+    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+        const n = new Notification(title, { body, silent: true });
+        n.onclick = () => { window.focus(); n.close(); };
+    } catch (e) { console.warn('[notify]', e); }
+}
+
 // Решает, какой звук/тост показать для чужого сообщения. Работает и для открытого
 // канала, и для остальных серверов пользователя (там сообщение только копит кружок
 // непрочитанных и играет звук, но в ленту не рендерится).
@@ -10643,6 +10681,14 @@ function notifyIncomingMessage(payload, room, senderName) {
         showToast(`${senderName} отметил(а) всех участников${where}`);
     } else {
         playMessageSound(room);
+    }
+
+    // Системное уведомление (подчиняется тем же настройкам звука каналов)
+    const soundKey = (isWhisper || iAmMentioned || everyoneMentioned) ? 'mention' : 'message';
+    if (isSoundEnabledForChannel(soundKey, room)) {
+        const text = String(payload.text || '').trim() || 'Вложение';
+        const kindLabel = isWhisper ? ' (шёпот)' : (iAmMentioned ? ' (упоминание)' : '');
+        showDesktopNotification(`${senderName}${kindLabel}${where}`, text.length > 160 ? text.slice(0, 160) + '…' : text);
     }
 
     // Оверлей поверх игр: показываем сообщение на несколько секунд (если включено в настройках).

@@ -5240,3 +5240,20 @@ body #settings-modal .settings-tab-panel > .control-group { background: var(--ca
 html.light-ui { --glass-bg: var(--block-color); }
 html.light-ui body #settings-modal .modal-card.settings-modal-card { background: var(--bg-card); }
 html.light-ui body #settings-modal .settings-sidebar { background: var(--bg-raised); }
+
+/* ---- Окно настроек канала (сервера): то же стекло ---- */
+body .modal-overlay:has(> .srv-modal) {
+    background: rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+body .modal-card.srv-modal { background: color-mix(in srgb, var(--bg-card) 70%, transparent); }
+body .srv-modal .srv-nav { background: color-mix(in srgb, var(--bg-raised) 50%, transparent); }
+html.light-ui body .modal-card.srv-modal { background: var(--bg-card); }
+html.light-ui body .srv-modal .srv-nav { background: var(--bg-raised); }
+
+/* ---- Игра открыта: нижний блок помещается в узкую колонку ---- */
+body.game-open .left-col > .bottom-actions {
+    left: 6px !important; right: 6px !important; bottom: 8px;
+    margin: 0 !important; width: auto !important; min-width: 0 !important;
+}
+body.game-open .bottom-actions .action-row > * { width: 100%; min-width: 0; margin: 0; flex: 0 0 auto; }
