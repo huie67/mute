@@ -1,18 +1,18 @@
         :root {
-            --bg-app: #0f1117;
-            --bg-raised: #14171f;
-            --bg-card: #181b22;
-            --bg-input: #101217;
-            --border: #232733;
-            --border-soft: #1c2029;
+            --bg-app: #0e1016;
+            --bg-raised: #181a1f;
+            --bg-card: #1f2126;
+            --bg-input: #1f2126;
+            --border: #303137;
+            --border-soft: #212329;
             /* Производные поверхности от цвета окна — раньше эти оттенки были зашиты
                напрямую в разных местах стилей и не перекрашивались вместе с окном.
                Теперь всё, что раньше использовало эти хардкод-цвета, ссылается на
                переменные ниже, а JS (applyTheme) пересчитывает их от выбранного цвета. */
-            --bg-elevated: #1f2430;
-            --bg-elevated-hover: #2b3142;
-            --bg-sunken: #0b0d12;
-            --border-strong: #3b4050;
+            --bg-elevated: #2d2f34;
+            --bg-elevated-hover: #434549;
+            --bg-sunken: #0d0f15;
+            --border-strong: #515357;
             --text: #f3f4f6;
             --text-muted: #9ca3af;
             --text-faint: #6b7280;
@@ -3416,7 +3416,7 @@
         .room-code-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 
         /* ---- Шапка окна ---- */
-        #app-titlebar { background: color-mix(in srgb, var(--bg-raised) 92%, transparent); border-bottom: 1px solid var(--line); }
+        #app-titlebar { background: var(--bg-raised); border-bottom: 1px solid var(--line); }
         .titlebar-controls { align-items: center; gap: 2px; padding-right: 6px; }
         .titlebar-btn { width: 36px; height: 26px; border-radius: 8px; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
         .titlebar-btn:hover { background: var(--btn); color: var(--text); }

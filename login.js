@@ -4,7 +4,7 @@
     'use strict';
     var PROFILE_KEY = 'voicechat_profile';
     var THEME_KEY = 'voicechat_theme';
-    var DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#0f1117' };
+    var DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#181a1f' };
 
     var tabs = document.querySelectorAll('.auth-tab');
     var usernameInput = document.getElementById('username');
@@ -52,6 +52,7 @@
             theme.textMode = t.textMode === 'dark' ? 'dark' : 'light';
             theme.bgColor = parseColor(t.bgColor) || theme.bgColor;
         }
+        if (String(theme.bgColor).toLowerCase() === '#0f1117') theme.bgColor = DEFAULT_THEME.bgColor;
         var root = document.documentElement.style;
         root.setProperty('--accent', theme.accent);
         root.setProperty('--accent-hover', shade(theme.accent, -15));
@@ -63,16 +64,20 @@
         root.setProperty('--text-faint', rgba(text, 0.45));
         var bg = theme.bgColor, bp = hexToRgb(bg);
         var light = (bp.r * 299 + bp.g * 587 + bp.b * 114) / 1000 > 128;
-        root.setProperty('--bg-app', bg);
-        root.setProperty('--bg-raised', shade(bg, light ? -4 : 4));
-        root.setProperty('--bg-card', shade(bg, light ? -7 : 7));
-        root.setProperty('--bg-input', shade(bg, light ? 4 : 7));
-        root.setProperty('--border', shade(bg, light ? -14 : 14));
-        root.setProperty('--border-soft', shade(bg, light ? -9 : 8));
-        root.setProperty('--bg-elevated', shade(bg, light ? -10 : 13));
-        root.setProperty('--bg-elevated-hover', shade(bg, light ? -18 : 22));
-        root.setProperty('--bg-sunken', shade(bg, light ? 9 : -6));
-        root.setProperty('--border-strong', shade(bg, light ? -30 : 28));
+        // Цвет окна — это цвет шапки. Остальные оттенки смешиваются от базы, которая темнее шапки,
+        // чтобы соотношение цветов осталось таким же, как было при #0f1117.
+        const toBase = (v) => Math.max(0, Math.round((v - 10.2) / 0.96)).toString(16).padStart(2, '0');
+        const base = light ? bg : '#' + [bp.r, bp.g, bp.b].map(toBase).join('');
+        root.setProperty('--bg-app', base);
+        root.setProperty('--bg-raised', bg);
+        root.setProperty('--bg-card', shade(base, light ? -7 : 7));
+        root.setProperty('--bg-input', shade(base, light ? 4 : 7));
+        root.setProperty('--border', shade(base, light ? -14 : 14));
+        root.setProperty('--border-soft', shade(base, light ? -9 : 8));
+        root.setProperty('--bg-elevated', shade(base, light ? -10 : 13));
+        root.setProperty('--bg-elevated-hover', shade(base, light ? -18 : 22));
+        root.setProperty('--bg-sunken', shade(base, light ? 9 : -6));
+        root.setProperty('--border-strong', shade(base, light ? -30 : 28));
         return theme;
     }
     try { applyTheme(JSON.parse(localStorage.getItem(THEME_KEY) || 'null')); } catch (e) { applyTheme(null); }
