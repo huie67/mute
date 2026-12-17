@@ -1742,7 +1742,6 @@ function applyTheme(theme) {
     const bg = currentTheme.bgColor;
     const bgParts = hexToRgbParts(bg) || hexToRgbParts(DEFAULT_THEME.bgColor);
     const isLightBg = (bgParts.r * 299 + bgParts.g * 587 + bgParts.b * 114) / 1000 > 128;
-    const raisedShift = isLightBg ? -4 : 4;
     const cardShift = isLightBg ? -7 : 7;
     // Поле ввода — мягкий оттенок цвета окна: на тёмной теме чуть светлее фона, но темнее карточки-секции
     // (раньше было темнее фона — «чёрное», потом светлее карточки — не отличалось от блока);
@@ -1751,7 +1750,7 @@ function applyTheme(theme) {
     const borderShift = isLightBg ? -14 : 14;
     const borderSoftShift = isLightBg ? -9 : 8;
     root.setProperty('--bg-app', bg);
-    root.setProperty('--bg-raised', shadeHex(bg, raisedShift));
+    root.setProperty('--bg-raised', bg);
     root.setProperty('--bg-card', shadeHex(bg, cardShift));
     root.setProperty('--bg-input', shadeHex(bg, inputShift));
     root.setProperty('--border', shadeHex(bg, borderShift));

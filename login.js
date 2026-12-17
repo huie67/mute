@@ -65,7 +65,7 @@
         var bg = theme.bgColor, bp = hexToRgb(bg);
         var light = (bp.r * 299 + bp.g * 587 + bp.b * 114) / 1000 > 128;
         root.setProperty('--bg-app', bg);
-        root.setProperty('--bg-raised', shade(bg, light ? -4 : 4));
+        root.setProperty('--bg-raised', bg);
         root.setProperty('--bg-card', shade(bg, light ? -7 : 7));
         root.setProperty('--bg-input', shade(bg, light ? 4 : 7));
         root.setProperty('--border', shade(bg, light ? -14 : 14));
