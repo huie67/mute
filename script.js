@@ -10641,7 +10641,8 @@ function showDesktopNotification(title, body, otherChannel) {
         const css = getComputedStyle(document.documentElement);
         const bg = css.getPropertyValue('--bg-card').trim();
         const text = css.getPropertyValue('--text').trim();
-        t.core.invoke('show_notification', { title, body, bg, text }).catch(e => console.warn('[notify]', e));
+        const accent = css.getPropertyValue('--accent').trim();
+        t.core.invoke('show_notification', { title, body, bg, text, accent }).catch(e => console.warn('[notify]', e));
         return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -13946,27 +13947,8 @@ async function syncMyGifsFromServer() {
 
     // После обновления страницы: заходим в ту же комнату тем же игроком (хост остаётся хостом)
     let gameResumed = false;
-    window.muteResumeGame = function (attempt = 0) {
-        if (gameResumed || gameOverlay) return;
-        // Игре нужен вход через Mute: ждём, пока клиент зарегистрируется на сервере (появится peerId)
-        if (!myPeerId || !socket.connected) {
-            if (attempt < 40) setTimeout(() => window.muteResumeGame(attempt + 1), 250);
-            return;
-        }
-        gameResumed = true;
-        let saved = null;
-        try { saved = JSON.parse(sessionStorage.getItem(RESUME_GAME_KEY) || 'null'); } catch (e) { /* ignore */ }
-        if (!saved || !GAMES[saved.game]) return;
-        if (saved.user && saved.user !== (currentUser.username || '')) { clearResumeGame(); return; }
-        if (saved.game === 'picker') { openGame('picker', '', null, false); return; }   // игровой хаб
-        if (saved.bot) { openGame(saved.game, 'mode=bot', null, false); return; }       // партия с ботом
-        if (!saved.code) return;
-        if (!openGame(saved.game, `mode=join&code=${encodeURIComponent(saved.code)}`, null, false)) return;
-        // Хост снова может приглашать людей (старая сессия приглашений пропала вместе со старым сокетом)
-        if (saved.host) {
-            try { socket.emit('game:req', { type: 'game:becomeHost', payload: { code: saved.code, game: saved.game } }, () => {}); } catch (e) { /* ignore */ }
-        }
-    };
+    // После перезагрузки страницы игры не открываются сами
+    window.muteResumeGame = function () { clearResumeGame(); };
 
     // Хост: сервер принял /geo — открываем игру и создаём комнату
     socket.on('game:picker', () => {
