@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:13px/1.35 "Segoe UI",system-ui,sans-serif;user-select:none}
+  #card{--bg:#1f2126;--text:#f3f4f6;height:100%;box-sizing:border-box;padding:14px 38px 14px 16px;cursor:pointer;color:var(--text);
+    background:color-mix(in srgb,color-mix(in srgb,var(--text) 6%,var(--bg)) 68%,transparent);
+    border:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+  #title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #body{margin-top:4px;opacity:.75;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  #close{position:absolute;top:8px;right:8px;width:24px;height:24px;border:0;border-radius:7px;background:transparent;color:var(--text,#f3f4f6);font-size:16px;cursor:pointer}
+  #close:hover{background:rgba(127,127,127,.25)}
+</style>
+</head>
+<body>
+<div id="card"><div id="title"></div><div id="body"></div></div>
+<button id="close" type="button" aria-label="Закрыть">×</button>
+<script>
+  const card = document.getElementById('card');
+  const invoke = (cmd) => window.__TAURI__.core.invoke(cmd).catch(console.warn);
+  let timer = null;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => invoke('notify_hide'), 6000); };
+  window.showNote = (n) => {
+    document.getElementById('title').textContent = n.title;
+    document.getElementById('body').textContent = n.body;
+    for (const [name, value] of [['--bg', n.bg], ['--text', n.text]]) {
+      if (value) document.documentElement.style.setProperty(name, value), card.style.setProperty(name, value);
+    }
+    arm();
+  };
+  card.addEventListener('click', () => invoke('notify_open'));
+  document.getElementById('close').addEventListener('click', () => invoke('notify_hide'));
+  document.body.addEventListener('mouseenter', () => clearTimeout(timer));
+  document.body.addEventListener('mouseleave', arm);
+  if (window.__NOTE) window.showNote(window.__NOTE);
+</script>
+</body>
+</html>

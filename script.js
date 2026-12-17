@@ -10638,7 +10638,10 @@ function showDesktopNotification(title, body, otherChannel) {
     }
     const t = window.__TAURI__;
     if (t && t.core && typeof t.core.invoke === 'function') {
-        t.core.invoke('show_notification', { title, body }).catch(e => console.warn('[notify]', e));
+        const css = getComputedStyle(document.documentElement);
+        const bg = css.getPropertyValue('--bg-card').trim();
+        const text = css.getPropertyValue('--text').trim();
+        t.core.invoke('show_notification', { title, body, bg, text }).catch(e => console.warn('[notify]', e));
         return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
