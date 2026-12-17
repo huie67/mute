@@ -1,5 +1,6 @@
         :root {
             --bg-app: #181a1f;
+            --bg-base: color-mix(in srgb, var(--bg-app), black 4%);
             --bg-raised: var(--bg-app);
             --bg-card: color-mix(in srgb, var(--bg-app), white 7%);
             --bg-input: color-mix(in srgb, var(--bg-app), white 7%);
@@ -54,7 +55,7 @@
         }
 
         body {
-            background-color: var(--bg-app);
+            background-color: var(--bg-base);
             color: var(--text);
             height: 100vh;
             display: flex;
@@ -855,7 +856,7 @@
             flex: 1;
             display: flex;
             flex-direction: column;
-            background: var(--bg-app);
+            background: var(--bg-base);
         }
 
         .top-bar {
