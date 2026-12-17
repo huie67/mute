@@ -38,7 +38,7 @@ const path = require('path');
 function computeClientBuildId() {
     try {
         const h = crypto.createHash('sha1');
-        for (const f of ['index.html', 'script.js', 'styles.css', 'tooltips.js']) h.update(fs.readFileSync(path.join(__dirname, f)));
+        for (const f of ['index.html', 'script.js', 'styles.css', 'tooltips.js', 'ui-notify.js', 'ui-pickers.js']) h.update(fs.readFileSync(path.join(__dirname, f)));
         return h.digest('hex').slice(0, 12);
     } catch (e) {
         return String(Date.now());
