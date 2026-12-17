@@ -5146,3 +5146,10 @@ body .chat-input-area { margin-bottom: 8px; min-height: 50px; box-sizing: border
 /* ---- Кнопка GIF в чате: никакой подложки при открытом разделе ---- */
 .chat-input-area #gif-btn.active { background: transparent; color: var(--text-muted); }
 .chat-input-area #gif-btn.active:hover:not(:disabled) { background: var(--btn); color: var(--text); }
+
+/* Сообщение при наведении: без вертикальной палочки (остаётся только лёгкая заливка) */
+.chat-message > .msg-part::before,
+.chat-message.own-message > .msg-part::before { content: none !important; display: none !important; }
+
+/* Старые .toast (если где-то остались): без линии слева */
+.toast { border-left: 1px solid var(--line); }

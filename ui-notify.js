@@ -14,7 +14,7 @@
         'background:var(--bg-card,#1f2126);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:18px 20px;',
         'box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;',
         'animation:un-in .3s cubic-bezier(.2,.8,.2,1)}',
-        '.un-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--un-c)}',
+        '.un-card::before{content:none}',
         '.un-card.un-info{--un-c:var(--accent,#517dda)}.un-card.un-ok{--un-c:#22c55e}.un-card.un-warn{--un-c:#f59e0b}.un-card.un-error{--un-c:#ef4444}',
         '.un-card.un-out{opacity:0;transform:translateX(24px) scale(.97);transition:opacity .25s,transform .25s}',
         '@keyframes un-in{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}',
@@ -45,6 +45,14 @@
         '.un-overlay.has-error .un-input{border-color:#ef4444}',
         '.un-count{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-muted,#9ca3af);pointer-events:none}',
         '.un-error{min-height:0;margin-top:-6px;font-size:12.5px;color:#ef4444}.un-error:empty{display:none}',
+        '#un-stack{gap:8px}',
+        '#un-stack .un-card{width:300px;padding:10px 14px;gap:8px;border-radius:14px;border:1px solid rgba(255,255,255,.08);',
+        'background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 10px 28px rgba(0,0,0,.35)}',
+        '#un-stack .un-head{gap:10px}',
+        '#un-stack .un-icon{width:32px;height:32px;border-radius:10px}#un-stack .un-icon svg{width:18px;height:18px}',
+        '#un-stack .un-title{font-size:14px}#un-stack .un-sub{font-size:12.5px;margin-top:1px}',
+        '#un-stack .un-preview{padding:6px 10px;font-size:12.5px;max-height:70px}',
+        '#un-stack .un-btns{gap:6px}#un-stack .un-btn{padding:7px 0;font-size:13px;border-radius:9px}',
         '@media (prefers-reduced-motion:reduce){.un-card{animation:none}}'
     ].join('');
 
