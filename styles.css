@@ -3682,7 +3682,7 @@
            Один и тот же цвет (--dock-bg считается от цвета окна), одна рамка, один радиус и
            одинаковые кнопки без подложки — поэтому два блока выглядят как пара. Блок кнопок
            слева сделан компактнее: меньше отступы, ниже кнопки, плотнее плеер. */
-        :root { --dock-bg: var(--bg-elevated); --dock-line: var(--line); --dock-btn: 36px; }
+        :root { --dock-bg: var(--bg-card); --dock-line: var(--line); --dock-btn: 36px; }
         .bottom-actions, .chat-input-area {
             background: var(--dock-bg); border: 1px solid var(--dock-line); border-radius: var(--radius-md);
         }
@@ -3744,7 +3744,7 @@
            центральная область — цвет окна. Док-блоки (--bg-elevated) на них читаются как приподнятые. */
         .sidebar, .chat-panel { background: var(--bg-app); }
         .chat-panel { border-left-color: var(--line); }
-        .servers-rail { background: var(--bg-raised); }
+        .servers-rail { background: var(--bg-raised); border-right: 1px solid var(--line); }
         .top-bar { background: transparent; }
         .checkbox-label { color: var(--text); }
         .demo-volume-popup { background: color-mix(in srgb, var(--bg-card) 94%, transparent); }
@@ -3836,7 +3836,8 @@
             display: flex; flex-direction: column; flex-shrink: 0;
             min-height: 0;
             /* первые 72px (ширина .servers-rail) окрашены как рейка — она визуально продолжается под блоком */
-            background: linear-gradient(to right, var(--bg-raised) 0, var(--bg-raised) 72px, var(--bg-card) 72px);
+            background: var(--bg-app);
+            border-right: 1px solid var(--line);
         }
         .left-top { display: flex; flex: 1 1 auto; min-height: 0; }
         .left-top > .servers-rail { flex-shrink: 0; overflow-y: auto; overflow-x: hidden; }
