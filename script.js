@@ -1041,7 +1041,7 @@ let pendingAvatarFile = null; // выбранный файл аватарки, �
 // Хранится в localStorage (моментально, работает без аккаунта) и, если пользователь
 // вошёл в аккаунт, дублируется на сервере — чтобы тема была одинаковой на всех устройствах.
 const THEME_STORAGE_KEY = 'voicechat_theme';
-const DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#181a1f' }; // как в исходном :root
+const DEFAULT_THEME = { accent: '#517dda', textMode: 'light', bgColor: '#181a1f' }; // как в исходном :root
 let currentTheme = { ...DEFAULT_THEME };
 let themeSaveServerTimer = null;
 
@@ -1152,7 +1152,7 @@ function loadCustomIconImage(src) {
 // Подпись текущей иконки: по ней решаем, нужно ли заново переписывать ярлыки.
 function appIconSignature(color) {
     const c = getCustomAppIcon();
-    if (!c) return color;
+    if (!c) return color + '|' + currentTheme.bgColor + '|v2';
     let h = 0;
     for (let i = 0; i < c.length; i += 7) h = (h * 31 + c.charCodeAt(i)) | 0;
     return 'custom:' + c.length + ':' + h;
@@ -1170,16 +1170,49 @@ async function renderTintedAppIcon(color, size) {
             return cv;
         }
     }
-    const base = await loadAppIconBase();
-    if (!base) return null;
+    const [mic, bg] = await Promise.all([loadAppIconBase(), loadAppIconBg()]);
+    if (!mic || !bg) return null;
     const cv = document.createElement('canvas');
     cv.width = cv.height = size;
     const ctx = cv.getContext('2d');
-    ctx.drawImage(base, 0, 0, size, size);
-    ctx.globalCompositeOperation = 'source-in'; // красим только сам силуэт, прозрачность сохраняется
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingQuality = 'high';
+    // Фон: сдвигаем цвета картинки на разницу между цветом окна и стандартным #181a1f,
+    // поэтому переливы круга сохраняются при любом цвете.
+    ctx.drawImage(bg, 0, 0, size, size);
+    const win = hexToRgbParts(currentTheme.bgColor) || { r: 24, g: 26, b: 31 };
+    const pixels = ctx.getImageData(0, 0, size, size);
+    const d = pixels.data;
+    for (let i = 0; i < d.length; i += 4) {
+        d[i] += win.r - 24;
+        d[i + 1] += win.g - 26;
+        d[i + 2] += win.b - 31;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    // Микрофон: красим только силуэт в акцентный цвет и кладём поверх фона.
+    const top = document.createElement('canvas');
+    top.width = top.height = size;
+    const tc = top.getContext('2d');
+    tc.imageSmoothingQuality = 'high';
+    const m = Math.round(size * 0.66);
+    const off = Math.round((size - m) / 2);
+    tc.drawImage(mic, off, off, m, m);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = color;
+    tc.fillRect(0, 0, size, size);
+    ctx.drawImage(top, 0, 0);
     return cv;
+}
+let appIconBgPromise = null;
+function loadAppIconBg() {
+    if (!appIconBgPromise) {
+        appIconBgPromise = new Promise((resolve) => {
+            const i = new Image();
+            i.onload = () => resolve(i);
+            i.onerror = () => { appIconBgPromise = null; resolve(null); };
+            i.src = 'app-icon-bg.png';
+        });
+    }
+    return appIconBgPromise;
 }
 // Читает выбранную картинку и приводит к квадрату 256x256 (с прозрачными полями, без обрезки).
 async function importCustomIcon(file) {
@@ -1216,7 +1249,7 @@ async function refreshIconPreview() {
     if (label) label.textContent = custom ? 'Своя иконка.' : 'Иконка в цвет темы.';
     if (resetBtn) resetBtn.style.display = custom ? '' : 'none';
     if (img) {
-        const cv = await renderTintedAppIcon((typeof currentTheme !== 'undefined' && currentTheme.accent) || '#6366f1', 96);
+        const cv = await renderTintedAppIcon((typeof currentTheme !== 'undefined' && currentTheme.accent) || '#517dda', 96);
         if (cv) img.src = cv.toDataURL('image/png');
     }
 }
@@ -1722,6 +1755,7 @@ function scheduleAppIconUpdate(color) {
 function applyTheme(theme) {
     currentTheme = { ...DEFAULT_THEME, ...theme };
     if (String(currentTheme.bgColor).toLowerCase() === '#0f1117') currentTheme.bgColor = DEFAULT_THEME.bgColor;
+    if (String(currentTheme.accent).toLowerCase() === '#6366f1') currentTheme.accent = DEFAULT_THEME.accent;
     const root = document.documentElement.style;
     const accent = currentTheme.accent;
     root.setProperty('--accent', accent);
@@ -1875,7 +1909,7 @@ async function syncThemeFromServer() {
 // Применяем сохранённую тему сразу же, до входа в приложение, чтобы не было "мигания" стандартной темой.
 applyTheme(loadThemeFromStorage() || DEFAULT_THEME);
 
-const THEME_PRESETS = ['#6366f1', '#22c55e', '#ef4444', '#f59e0b', '#06b6d4', '#ec4899', '#8b5cf6', '#f3f4f6'];
+const THEME_PRESETS = ['#517dda', '#22c55e', '#ef4444', '#f59e0b', '#06b6d4', '#ec4899', '#8b5cf6', '#f3f4f6'];
 function renderThemePresets() {
     const container = document.getElementById('theme-presets');
     if (!container || container.childElementCount) return;

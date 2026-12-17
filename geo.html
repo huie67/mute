@@ -1078,7 +1078,7 @@ html.light-ui #panoBlind { background: rgba(10,10,18,0.97); }
   --bg-app: #0e1016; --bg-raised: #181a1f; --bg-card: #1f2126; --bg-input: #1f2126;
   --border: #303137; --bg-elevated: #2d2f34; --bg-elevated-hover: #434549;
   --text: #f3f4f6; --text-muted: #9ca3af; --text-faint: #6b7280;
-  --accent: #6366f1; --accent-hover: #4f46e5; --accent-soft: rgba(99,102,241,.15);
+  --accent: #517dda; --accent-hover: #456ab9; --accent-soft: rgba(81,125,218,.15);
   --danger: #ef4444; --success: #22c55e;
   --line: color-mix(in srgb, var(--text) 10%, transparent);
   --surface: color-mix(in srgb, var(--text) 5%, transparent);
@@ -2190,7 +2190,7 @@ function listenToRoom() {
       if (window._prevHostUid && hostUid && hostUid !== window._prevHostUid) {
         // карточка хоста принадлежит уже другому игроку — пересоздаём, чтобы не было ложной анимации урона
         document.querySelectorAll('.hp-card[data-role="host"]').forEach(el => el.remove());
-        showProfileToast("", user && hostUid === user.uid ? "Вы теперь хост" : `Новый хост: ${data.host.name}`, "Игра продолжается", "#6366f1");
+        showProfileToast("", user && hostUid === user.uid ? "Вы теперь хост" : `Новый хост: ${data.host.name}`, "Игра продолжается", "#517dda");
       }
       if (hostUid) window._prevHostUid = hostUid;
     }

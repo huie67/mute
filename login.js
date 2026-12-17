@@ -4,7 +4,7 @@
     'use strict';
     var PROFILE_KEY = 'voicechat_profile';
     var THEME_KEY = 'voicechat_theme';
-    var DEFAULT_THEME = { accent: '#6366f1', textMode: 'light', bgColor: '#181a1f' };
+    var DEFAULT_THEME = { accent: '#517dda', textMode: 'light', bgColor: '#181a1f' };
 
     var tabs = document.querySelectorAll('.auth-tab');
     var usernameInput = document.getElementById('username');
