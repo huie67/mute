@@ -5389,6 +5389,13 @@ function updateSidebarHeading() {
 }
 function updateCallTimer() {
     updateSidebarHeading();
+    // Таймер перед аватарками в шапке приложения: время звонка, в котором вы сидите (то же значение, что в списке участников).
+    const stripTimer = document.getElementById('call-strip-timer');
+    if (stripTimer) {
+        const callSt = currentUser.room ? roomCallStart[currentUser.room] : 0;
+        stripTimer.style.display = callSt ? '' : 'none';
+        if (callSt) { const txt = formatCallTime(Date.now() - callSt); if (stripTimer.textContent !== txt) stripTimer.textContent = txt; }
+    }
     const el = document.getElementById('call-timer');
     if (!el) return;
     const room = sidebarRoom();      // канал, чьи участники сейчас в боковой панели
@@ -6707,6 +6714,13 @@ function renderCallStrip() {
     if (!on) { if (strip.childElementCount) strip.innerHTML = ''; return; }
 
     strip.innerHTML = '';
+    const timerEl = document.createElement('div');
+    timerEl.className = 'call-strip-timer';
+    timerEl.id = 'call-strip-timer';
+    timerEl.title = 'Время разговора';
+    timerEl.style.display = 'none';
+    strip.appendChild(timerEl);
+    updateCallTimer();
     const users = connectedUsers || {};
     Object.keys(users).forEach((id) => {
         const u = users[id];
@@ -9122,8 +9136,26 @@ function openEmojiPicker({ anchor, onPick, quick = false, closeOnPick = true, al
     positionEmojiPicker();
 }
 
+let emojiTabsRowHeight = 0;
 function positionEmojiPicker() {
     if (!emojiPickerEl || !emojiPickerState || !emojiPickerState.anchor) return;
+    // В разделе GIF ряд категорий скрыт, и окно получалось ниже окна смайликов — добавляем эту высоту сетке.
+    const gridEl = emojiPickerEl.querySelector('.emoji-grid');
+    const tabsEl = emojiPickerEl.querySelector('.emoji-tabs');
+    if (gridEl && tabsEl) {
+        if (gridEl.classList.contains('gif-mode')) {
+            if (!emojiTabsRowHeight) {
+                const prev = tabsEl.style.display;
+                tabsEl.style.display = 'flex';
+                emojiTabsRowHeight = tabsEl.offsetHeight;
+                tabsEl.style.display = prev;
+            }
+            gridEl.style.height = `${224 + emojiTabsRowHeight}px`;
+        } else {
+            gridEl.style.height = '';
+            if (tabsEl.offsetHeight) emojiTabsRowHeight = tabsEl.offsetHeight;
+        }
+    }
     const r = emojiPickerState.anchor.getBoundingClientRect();
     const w = emojiPickerEl.offsetWidth || 328;
     const h = emojiPickerEl.offsetHeight || 330;

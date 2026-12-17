@@ -5109,7 +5109,7 @@ body .top-bar { height: 54px; min-height: 54px; box-sizing: border-box; border-b
     position: sticky; top: 0; z-index: 3; flex-shrink: 0;
     height: 54px; box-sizing: border-box; margin: 0 0 8px; padding: 0 6px;
     display: flex; flex-direction: column; justify-content: center; gap: 2px;
-    background: var(--bg-raised); border-bottom: 1px solid var(--line);
+    background: var(--bg-card); border-bottom: 1px solid var(--line);
 }
 .voice-users-head #voice-users-heading {
     height: auto; margin: 0; border: 0; display: block; min-width: 0;
@@ -5122,3 +5122,13 @@ body .top-bar { height: 54px; min-height: 54px; box-sizing: border-box; border-b
 /* Название канала из верхней панели убрано (оно теперь в шапке списка участников) */
 #room-title { display: none !important; }
 .top-bar .channel-action-panel { margin-left: auto; }
+
+/* Строка ввода чата (гиф, смайлики и т.д.) — на одном уровне с нижним блоком слева (микрофон, звук, настройки) */
+body .chat-input-area { margin-bottom: 8px; min-height: 50px; box-sizing: border-box; }
+
+/* Таймер разговора перед аватарками в шапке приложения */
+.call-strip-timer {
+    flex: 0 0 auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em; color: var(--text); padding: 0 8px 0 2px; white-space: nowrap;
+}
+#app-titlebar .call-strip-timer { font-size: 12px; }
