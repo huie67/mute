@@ -5257,3 +5257,17 @@ body.game-open .left-col > .bottom-actions {
     margin: 0 !important; width: auto !important; min-width: 0 !important;
 }
 body.game-open .bottom-actions .action-row > * { width: 100%; min-width: 0; margin: 0; flex: 0 0 auto; }
+
+/* ---- Все окна (создание канала, подтверждения и т.д.) и уведомления: то же стекло ---- */
+body .modal-overlay:not(.profile-card-overlay),
+body .un-overlay {
+    background: rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+body .modal-overlay:not(.profile-card-overlay) > .modal-card { background: color-mix(in srgb, var(--bg-card) 70%, transparent); }
+body #un-stack .un-card,
+body .un-overlay .un-dialog {
+    background: var(--glass-bg); border: 1px solid var(--card-line);
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+html.light-ui body .modal-overlay > .modal-card { background: var(--bg-card); }

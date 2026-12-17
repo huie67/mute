@@ -10629,8 +10629,13 @@ function askNotifyPermission() {
     document.addEventListener('click', () => { if (desktopNotifyOn) askNotifyPermission(); }, { once: true });
 })();
 
-function showDesktopNotification(title, body) {
-    if (!desktopNotifyOn || (document.hasFocus() && !document.hidden)) return;
+function showDesktopNotification(title, body, otherChannel) {
+    if (!desktopNotifyOn) return;
+    if (document.hasFocus() && !document.hidden) {
+        // Открытый канал и так перед глазами
+        if (otherChannel) MuteUI.toast({ title, text: body, ms: 4500 });
+        return;
+    }
     const t = window.__TAURI__;
     if (t && t.core && typeof t.core.invoke === 'function') {
         t.core.invoke('show_notification', { title, body }).catch(e => console.warn('[notify]', e));
@@ -10672,13 +10677,13 @@ function notifyIncomingMessage(payload, room, senderName) {
 
     if (isWhisper) {
         playMentionSound(room);
-        showToast(`${senderName} прошептал(а) вам${where}`);
+        if (isCurrent || !desktopNotifyOn) showToast(`${senderName} прошептал(а) вам${where}`);
     } else if (iAmMentioned) {
         playMentionSound(room);
-        showToast(`${senderName} упомянул(а) вас в чате${where}`);
+        if (isCurrent || !desktopNotifyOn) showToast(`${senderName} упомянул(а) вас в чате${where}`);
     } else if (everyoneMentioned) {
         playMentionSound(room);
-        showToast(`${senderName} отметил(а) всех участников${where}`);
+        if (isCurrent || !desktopNotifyOn) showToast(`${senderName} отметил(а) всех участников${where}`);
     } else {
         playMessageSound(room);
     }
@@ -10688,7 +10693,7 @@ function notifyIncomingMessage(payload, room, senderName) {
     if (isSoundEnabledForChannel(soundKey, room)) {
         const text = String(payload.text || '').trim() || 'Вложение';
         const kindLabel = isWhisper ? ' (шёпот)' : (iAmMentioned ? ' (упоминание)' : '');
-        showDesktopNotification(`${senderName}${kindLabel}${where}`, text.length > 160 ? text.slice(0, 160) + '…' : text);
+        showDesktopNotification(`${senderName}${kindLabel}${where}`, text.length > 160 ? text.slice(0, 160) + '…' : text, !isCurrent);
     }
 
     // Оверлей поверх игр: показываем сообщение на несколько секунд (если включено в настройках).
