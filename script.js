@@ -8050,7 +8050,7 @@ function startDesktopCapture(match, opts) {
                     } catch (e) { console.warn('[capture] decode:', e); needKey = true; }
                 }
             };
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec });
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: (wantCodec === 'h264' && localStorage.getItem('mute:capture-codec') === 'h264-cpu') ? 'h264-cpu' : wantCodec });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
