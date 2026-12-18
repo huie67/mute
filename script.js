@@ -7407,7 +7407,13 @@ function ensureDesktopSourcesBox() {
     refresh.title = 'Обновить список';
     refresh.textContent = 'Обновить';
     refresh.addEventListener('click', () => loadDesktopSources(true));
-    head.append(tabs, refresh);
+    const wgcBtn = document.createElement('button');
+    wgcBtn.type = 'button';
+    wgcBtn.className = 'stream-src-refresh';
+    wgcBtn.title = 'Проверить новый нативный захват выбранного окна или экрана';
+    wgcBtn.textContent = 'Тест нового захвата';
+    wgcBtn.addEventListener('click', () => toggleWgcTest(wgcBtn));
+    head.append(tabs, wgcBtn, refresh);
 
     const grid = document.createElement('div');
     grid.className = 'stream-src-grid';
@@ -7418,6 +7424,47 @@ function ensureDesktopSourcesBox() {
     return box;
 }
 
+// ---- Пробный запуск нового захвата (Windows Graphics Capture): предпросмотр и FPS ----
+let wgcTest = null;
+async function stopWgcTest() {
+    const t = wgcTest; wgcTest = null;
+    if (!t) return;
+    try { t.unlisten && t.unlisten(); } catch (e) {}
+    try { await window.__TAURI__.core.invoke('wgc_stop'); } catch (e) {}
+    t.panel.remove();
+    t.btn.textContent = 'Тест нового захвата';
+}
+async function toggleWgcTest(btn) {
+    if (wgcTest) { stopWgcTest(); return; }
+    if (!dsrc.selected) { uiAlert('Сначала выбери окно или экран'); return; }
+    const { invoke } = window.__TAURI__.core;
+    const panel = document.createElement('div');
+    panel.className = 'wgc-test';
+    const img = document.createElement('img');
+    img.alt = '';
+    const info = document.createElement('div');
+    info.textContent = 'Запуск…';
+    panel.append(img, info);
+    dsrc.box.appendChild(panel);
+    const t = wgcTest = { panel, btn, unlisten: null };
+    btn.textContent = 'Остановить тест';
+    const sid = 'wgctest' + Date.now();
+    let size = '';
+    try {
+        t.unlisten = await window.__TAURI__.event.listen('wgc-stats', (ev) => {
+            const p = ev.payload || {};
+            if (p.sid !== sid) return;
+            if (p.preview) { img.src = p.preview; size = p.width + '×' + p.height; }
+            info.textContent = (size ? size + ', ' : '') + 'FPS: ' + Number(p.fps || 0).toFixed(1);
+        });
+        await window.__TAURI__.event.listen('wgc-closed', () => { info.textContent = 'Окно закрыто'; });
+        await invoke('wgc_start', { source: dsrc.selected, sid });
+        setTimeout(() => { if (wgcTest === t && info.textContent === 'Запуск…') info.textContent = 'Кадров нет: окно не меняется или не захватывается'; }, 3000);
+    } catch (e) {
+        info.textContent = 'Ошибка: ' + String(e);
+    }
+}
+
 function showDesktopSources() {
     ensureDesktopSourcesBox().style.display = '';
     const saved = loadVideoSettings();
@@ -7426,6 +7473,7 @@ function showDesktopSources() {
 }
 
 function hideDesktopSources() {
+    stopWgcTest();
     dsrc.token++; // отменяет загрузку превью
     if (dsrc.box) dsrc.box.style.display = 'none';
 }
