@@ -7461,7 +7461,9 @@ async function toggleWgcTest(btn) {
         await invoke('wgc_start', { source: dsrc.selected, sid });
         setTimeout(() => { if (wgcTest === t && info.textContent === 'Запуск…') info.textContent = 'Кадров нет: окно не меняется или не захватывается'; }, 3000);
     } catch (e) {
-        info.textContent = 'Ошибка: ' + String(e);
+        info.textContent = /not allowed by ACL/i.test(String(e))
+            ? 'Запущена старая сборка приложения: в ней нет нового захвата. Установи свежую сборку.'
+            : 'Ошибка: ' + String(e);
     }
 }
 
