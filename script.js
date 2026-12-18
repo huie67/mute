@@ -6431,8 +6431,38 @@ function setCodecBadge(wrap, info, fallbackText) {
     b.title = info ? info.tip : '';
 }
 
+// Видео демонстрации зрителям: по умолчанию WebRTC ограничивает битрейт 1080p примерно 2,5–5 Мбит/с
+// и долго «разгоняется», из-за чего картинка мыльная. Задаём потолок битрейта по выбранному качеству
+// и просим не снижать разрешение (для режима «плавность» — не снижать FPS).
+function ensureVideoSenderQuality() {
+    const kbps = window.__videoMaxKbps;
+    if (!kbps || !activeVideoStream) return;
+    const degradation = window.__videoDegradation || 'maintain-resolution';
+    for (const peerId in activeCalls) {
+        const pc = activeCalls[peerId] && activeCalls[peerId].peerConnection;
+        if (!pc) continue;
+        const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'video');
+        if (!sender) continue;
+        try {
+            const params = sender.getParameters();
+            if (!params.encodings || !params.encodings.length) continue;
+            const enc = params.encodings[0];
+            const fps = window.__videoMaxFps || 0;
+            if (enc.maxBitrate === kbps * 1000 && params.degradationPreference === degradation && (!fps || enc.maxFramerate === fps)) continue;
+            enc.maxBitrate = kbps * 1000;
+            if (fps) enc.maxFramerate = fps;
+            enc.scaleResolutionDownBy = 1;
+            params.degradationPreference = degradation;
+            sender.setParameters(params).catch(err => console.warn('[Видео] не удалось задать битрейт:', err));
+        } catch (err) {
+            console.warn('[Видео] параметры отправки:', err);
+        }
+    }
+}
+
 let codecBadgeBusy = false;
 async function updateCodecBadges() {
+    try { ensureVideoSenderQuality(); } catch (e) {}
     if (codecBadgeBusy) return;
     codecBadgeBusy = true;
     try {
@@ -8035,7 +8065,12 @@ function startDesktopCapture(match, opts) {
             if (audio && audio.track) stream.addTrack(audio.track);
             liveStream = stream;
             window.__muteCaptureCleanup = cleanup;
+            // Потолок битрейта для зрителей: ~0,09 бита на пиксель; 1080p60 ≈ 11 Мбит/с, 1080p30 ≈ 5,6 Мбит/с.
+            window.__videoMaxKbps = Math.max(2500, Math.min(15000, Math.round(preset.width * preset.height * preset.frameRate * 0.09 / 1000)));
+            window.__videoMaxFps = preset.frameRate;
+            window.__videoDegradation = opts.priority === 'motion' ? 'maintain-framerate' : (opts.priority === 'auto' ? 'balanced' : 'maintain-resolution');
             startVideoStream(stream);
+            setTimeout(ensureVideoSenderQuality, 400);
             resolve(true);
         } catch (e) {
             if (finished) return; // уже обработано (откат на JPEG, закрытое окно и т.п.)
@@ -8113,6 +8148,8 @@ function showLocalVideo(stream) {
 }
 
 function stopVideoStream() {
+    window.__videoMaxKbps = 0;
+    window.__videoMaxFps = 0;
     // Если демонстрация шла через нативный захват десктопного клиента — останавливаем его.
     if (typeof window.__muteCaptureCleanup === 'function') window.__muteCaptureCleanup();
     if (activeVideoStream) {
