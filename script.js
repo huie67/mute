@@ -7413,7 +7413,15 @@ function ensureDesktopSourcesBox() {
     wgcBtn.title = 'Проверить новый нативный захват выбранного окна или экрана';
     wgcBtn.textContent = 'Тест нового захвата';
     wgcBtn.addEventListener('click', () => toggleWgcTest(wgcBtn));
-    head.append(tabs, wgcBtn, refresh);
+    const nativeLabel = document.createElement('label');
+    nativeLabel.className = 'checkbox-label';
+    nativeLabel.title = 'Нативный захват Windows: видит проводник и все окна браузера. Выключи, если что-то пошло не так.';
+    const nativeChk = document.createElement('input');
+    nativeChk.type = 'checkbox';
+    nativeChk.checked = nativeCaptureEnabled();
+    nativeChk.addEventListener('change', () => { try { localStorage.setItem('mute_native_capture', nativeChk.checked ? '1' : '0'); } catch (e) {} });
+    nativeLabel.append(nativeChk, ' Новый захват');
+    head.append(tabs, nativeLabel, wgcBtn, refresh);
 
     const grid = document.createElement('div');
     grid.className = 'stream-src-grid';
@@ -7422,6 +7430,10 @@ function ensureDesktopSourcesBox() {
     dsrc.box = box;
     dsrc.grid = grid;
     return box;
+}
+
+function nativeCaptureEnabled() {
+    try { return localStorage.getItem('mute_native_capture') !== '0'; } catch (e) { return true; }
 }
 
 // ---- Пробный запуск нового захвата (Windows Graphics Capture): предпросмотр и FPS ----
@@ -7754,7 +7766,8 @@ function startDesktopCapture(match, opts) {
                 width: preset.width,
                 height: preset.height,
                 fps: preset.frameRate,
-                audio: opts.withAudio !== false
+                audio: opts.withAudio !== false,
+                native: nativeCaptureEnabled()
             });
         } catch (e) { fail(e && e.message || e); }
     });
