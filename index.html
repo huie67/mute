@@ -900,6 +900,14 @@
                     </select>
                 </div>
                 <div class="control-group">
+                    <label>Видеокодек</label>
+                    <select id="video-codec-select">
+                        <option value="h264">H.264 (предпочтительно: кодирует видеокарта)</option>
+                        <option value="auto">Авто (выбирает браузер)</option>
+                    </select>
+                    <div class="profile-hint">Какой кодек работает сейчас, написано на плитке демонстрации. Применяется к новым соединениям.</div>
+                </div>
+                <div class="control-group">
                     <label>Качество камеры</label>
                     <select id="camera-quality-select">
                         <option value="720p30">720p, 30 FPS</option>

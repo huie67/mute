@@ -642,6 +642,7 @@ const noiseCheck = document.getElementById('noise-suppression-check');
 const echoCheck = document.getElementById('echo-cancellation-check');
 const agcCheck = document.getElementById('agc-check');
 const screenQualitySelect = document.getElementById('screen-quality-select');
+const videoCodecSelect = document.getElementById('video-codec-select');
 const cameraQualitySelect = document.getElementById('camera-quality-select');
 const micVolumeSlider = document.getElementById('mic-volume-slider');
 const micVolumeValueDisplay = document.getElementById('mic-volume-value');
@@ -2447,7 +2448,14 @@ function getCameraQualityPreset() {
     const saved = loadVideoSettings();
     if (screenQualitySelect) screenQualitySelect.value = saved.screenQuality || '720p30';
     if (cameraQualitySelect) cameraQualitySelect.value = saved.cameraQuality || '720p30';
+    if (videoCodecSelect) videoCodecSelect.value = saved.videoCodec === 'auto' ? 'auto' : 'h264';
 })();
+if (videoCodecSelect) {
+    videoCodecSelect.addEventListener('change', () => {
+        saveVideoSettings({ videoCodec: videoCodecSelect.value });
+        showToast('Кодек применится к новым соединениям: перезайди в канал.', 5000);
+    });
+}
 if (screenQualitySelect) {
     screenQualitySelect.addEventListener('change', () => {
         saveVideoSettings({ screenQuality: screenQualitySelect.value });
@@ -4631,7 +4639,7 @@ async function initPeer() {
 
     myPeer.on('call', (call) => {
         console.log('[Звонок] Входящий звонок от:', call.peer);
-        call.answer(localMediaStream, { sdpTransform: enableOpusDtx });
+        call.answer(localMediaStream, { sdpTransform: callSdpTransform });
         // ВАЖНО: обновлять connectedUsers по call.metadata можно только здесь, на
         // ПРИНИМАЮЩЕЙ стороне — тут call.metadata реально описывает того, кто звонит
         // (call.peer). На звонящей стороне (см. myPeer.call(...) ниже) в metadata
@@ -6327,11 +6335,136 @@ function enableOpusDtx(sdp) {
     }
 }
 
+// ---------- Видеокодек: предпочитаем H.264 и показываем, какой работает на самом деле ----------
+// H.264 Chromium на Windows умеет кодировать на видеокарте, VP8/VP9 — почти всегда на процессоре.
+function preferredVideoCodec() {
+    return loadVideoSettings().videoCodec === 'auto' ? 'auto' : 'h264';
+}
+
+// Ставит H.264 первым в списке видеокодеков SDP (вместе с их RTX). Если H.264 в SDP нет — не трогает.
+function preferH264(sdp) {
+    try {
+        if (preferredVideoCodec() !== 'h264') return sdp;
+        const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
+        const lines = sdp.split(eol);
+        const start = lines.findIndex(l => l.startsWith('m=video'));
+        if (start < 0) return sdp;
+        let end = lines.findIndex((l, i) => i > start && l.startsWith('m='));
+        if (end < 0) end = lines.length;
+        const sec = lines.slice(start, end);
+        const mParts = sec[0].split(' ');
+        const pts = mParts.slice(3);
+        const name = {}, fmtp = {};
+        sec.forEach(l => {
+            let m = l.match(/^a=rtpmap:(\d+) ([^\/\s]+)/);
+            if (m) name[m[1]] = m[2].toUpperCase();
+            m = l.match(/^a=fmtp:(\d+) (.*)$/);
+            if (m) fmtp[m[1]] = m[2];
+        });
+        const h264 = pts.filter(pt => name[pt] === 'H264');
+        if (!h264.length) return sdp;
+        // packetization-mode=1 нужен аппаратным кодерам — такие вперёд.
+        const mode1 = (pt) => (/packetization-mode=1/.test(fmtp[pt] || '') ? 1 : 0);
+        h264.sort((a, b) => mode1(b) - mode1(a));
+        const rtxOf = (pt) => pts.filter(p => name[p] === 'RTX' && new RegExp('(^|;)apt=' + pt + '(;|$)').test(fmtp[p] || ''));
+        const front = [];
+        h264.forEach(pt => { front.push(pt); rtxOf(pt).forEach(r => front.push(r)); });
+        const rest = pts.filter(pt => !front.includes(pt));
+        sec[0] = mParts.slice(0, 3).concat(front, rest).join(' ');
+        return lines.slice(0, start).concat(sec, lines.slice(end)).join(eol);
+    } catch (e) {
+        return sdp;
+    }
+}
+
+function callSdpTransform(sdp) {
+    return preferH264(enableOpusDtx(sdp));
+}
+
+function describeVideoCodec(r, codec, dir) {
+    const mime = (codec && codec.mimeType ? codec.mimeType : '').replace(/^video\//i, '').toUpperCase();
+    const name = mime === 'H264' ? 'H.264' : (mime || '?');
+    const impl = (dir === 'out' ? r.encoderImplementation : r.decoderImplementation) || '';
+    const eff = dir === 'out' ? r.powerEfficientEncoder : r.powerEfficientDecoder;
+    // В Chromium аппаратный кодер/декодер отдаётся как ExternalEncoder/ExternalDecoder
+    // (или с флагом powerEfficient*), программные — OpenH264, libvpx, libaom, dav1d и т.п.
+    let how = '';
+    if (eff === true || /^External|MediaFoundation|D3D11|VideoToolbox|VAAPI|NVENC|AMF|QuickSync/i.test(impl)) how = 'видеокарта';
+    else if (impl || eff === false) how = 'процессор';
+    const parts = [name];
+    if (how) parts.push(how);
+    if (r.frameWidth && r.frameHeight) parts.push(r.frameWidth + '×' + r.frameHeight);
+    if (r.framesPerSecond) parts.push(Math.round(r.framesPerSecond) + ' FPS');
+    if (dir === 'out') {
+        if (r.qualityLimitationReason === 'cpu') parts.push('упёрлось в процессор');
+        else if (r.qualityLimitationReason === 'bandwidth') parts.push('упёрлось в сеть');
+    }
+    return { text: parts.join(' · '), tip: (dir === 'out' ? 'Кодер: ' : 'Декодер: ') + (impl || 'неизвестно') };
+}
+
+async function readVideoCodecInfo(pc, dir) {
+    const stats = await pc.getStats();
+    let best = null;
+    stats.forEach(r => {
+        if (r.type !== (dir === 'out' ? 'outbound-rtp' : 'inbound-rtp')) return;
+        if ((r.kind || r.mediaType) !== 'video') return;
+        if (!(r.frameWidth > 0)) return; // кадров ещё нет
+        const bytes = r.bytesSent || r.bytesReceived || 0;
+        if (!best || bytes > (best.bytesSent || best.bytesReceived || 0)) best = r;
+    });
+    if (!best) return null;
+    return describeVideoCodec(best, best.codecId ? stats.get(best.codecId) : null, dir);
+}
+
+function setCodecBadge(wrap, info, fallbackText) {
+    let b = wrap.querySelector('.video-codec-badge');
+    if (!b) {
+        b = document.createElement('div');
+        b.className = 'video-codec-badge';
+        wrap.appendChild(b);
+    }
+    const text = info ? info.text : fallbackText;
+    if (b.textContent !== text) {
+        b.textContent = text;
+        if (info) console.log('[Видео] ' + (wrap.id || 'видео') + ': ' + info.text + ' (' + info.tip + ')');
+    }
+    b.title = info ? info.tip : '';
+}
+
+let codecBadgeBusy = false;
+async function updateCodecBadges() {
+    if (codecBadgeBusy) return;
+    codecBadgeBusy = true;
+    try {
+        const local = document.getElementById('local-video-wrap');
+        if (local) {
+            let info = null;
+            for (const peerId in activeCalls) {
+                const pc = activeCalls[peerId] && activeCalls[peerId].peerConnection;
+                if (!pc) continue;
+                try { info = await readVideoCodecInfo(pc, 'out'); } catch (e) {}
+                if (info) break;
+            }
+            setCodecBadge(local, info, 'кодек определится, когда кто-то подключится');
+        }
+        const remotes = document.querySelectorAll('#remote-videos .video-wrapper[id^="video-"]');
+        for (const wrap of remotes) {
+            const call = activeCalls[wrap.id.slice('video-'.length)];
+            if (!call || !call.peerConnection) continue;
+            let info = null;
+            try { info = await readVideoCodecInfo(call.peerConnection, 'in'); } catch (e) {}
+            setCodecBadge(wrap, info, 'кодек определяется…');
+        }
+    } catch (e) { /* ignore */ }
+    codecBadgeBusy = false;
+}
+setInterval(updateCodecBadges, 2000);
+
 function startCall(peerId) {
     if (!myPeer || myPeer.destroyed || !localMediaStream) { scheduleCallRetry(peerId); return; }
     const call = myPeer.call(peerId, localMediaStream, {
         metadata: { username: currentUser.username, avatar: currentUser.avatar, displayName: currentUser.displayName || '', banner: currentUser.banner || '' },
-        sdpTransform: enableOpusDtx
+        sdpTransform: callSdpTransform
     });
     // PeerJS возвращает undefined, если сигнальное соединение сейчас разорвано.
     if (!call) { scheduleCallRetry(peerId); return; }
@@ -7371,8 +7504,9 @@ streamEls.startBtn.addEventListener('click', async () => {
 });
 
 // ---------- Демонстрация в десктопном клиенте: свой выбор источника ----------
-// Rust (capture.rs) поднимает скрытое окно-пустышку, которое захватывает выбранное окно/экран
-// без системного диалога и отдаёт поток нам по локальному WebRTC (сигнализация — события Tauri).
+// Rust (wgc.rs) захватывает выбранное окно/экран по HWND (Windows Graphics Capture) и присылает кадры
+// прямо в это окно: они рисуются на canvas и становятся обычной видеодорожкой. Звук приложения
+// приходит событием capture-audio (capture.rs). Скрытого окна-пустышки больше нет.
 function isDesktopCaptureAvailable() {
     return !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event);
 }
@@ -7413,15 +7547,7 @@ function ensureDesktopSourcesBox() {
     wgcBtn.title = 'Проверить новый нативный захват выбранного окна или экрана';
     wgcBtn.textContent = 'Тест нового захвата';
     wgcBtn.addEventListener('click', () => toggleWgcTest(wgcBtn));
-    const nativeLabel = document.createElement('label');
-    nativeLabel.className = 'checkbox-label';
-    nativeLabel.title = 'Нативный захват Windows: видит проводник и все окна браузера. Выключи, если что-то пошло не так.';
-    const nativeChk = document.createElement('input');
-    nativeChk.type = 'checkbox';
-    nativeChk.checked = nativeCaptureEnabled();
-    nativeChk.addEventListener('change', () => { try { localStorage.setItem('mute_native_capture', nativeChk.checked ? '1' : '0'); } catch (e) {} });
-    nativeLabel.append(nativeChk, ' Новый захват');
-    head.append(tabs, nativeLabel, wgcBtn, refresh);
+    head.append(tabs, wgcBtn, refresh);
 
     const grid = document.createElement('div');
     grid.className = 'stream-src-grid';
@@ -7430,10 +7556,6 @@ function ensureDesktopSourcesBox() {
     dsrc.box = box;
     dsrc.grid = grid;
     return box;
-}
-
-function nativeCaptureEnabled() {
-    try { return localStorage.getItem('mute_native_capture') !== '0'; } catch (e) { return true; }
 }
 
 // ---- Пробный запуск нового захвата (Windows Graphics Capture): предпросмотр и FPS ----
@@ -7668,29 +7790,90 @@ async function openDesktopSourcePicker(opts) {
     worker(); worker(); worker();
 }
 
+// Звук демки от Rust: PCM f32, 48 кГц, 2 канала -> AudioWorklet -> аудиодорожка.
+function b64ToF32(b64) {
+    const bin = atob(b64);
+    const buf = new ArrayBuffer(bin.length);
+    const u8 = new Uint8Array(buf);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Float32Array(buf, 0, bin.length >> 2);
+}
+
+async function createDemoAudioSink() {
+    const code = `
+    class P extends AudioWorkletProcessor {
+        constructor() {
+            super();
+            this.size = 48000;
+            this.buf = new Float32Array(this.size * 2);
+            this.r = 0; this.w = 0; this.n = 0;
+            this.port.onmessage = (e) => {
+                const d = e.data, frames = d.length >> 1;
+                for (let i = 0; i < frames; i++) {
+                    this.buf[this.w * 2] = d[i * 2];
+                    this.buf[this.w * 2 + 1] = d[i * 2 + 1];
+                    this.w = (this.w + 1) % this.size;
+                    if (this.n < this.size) this.n++; else this.r = (this.r + 1) % this.size;
+                }
+                // Не копим задержку: больше ~150 мс -> оставляем последние ~100 мс.
+                if (this.n > 7200) {
+                    const drop = this.n - 4800;
+                    this.r = (this.r + drop) % this.size;
+                    this.n -= drop;
+                }
+            };
+        }
+        process(inputs, outputs) {
+            const out = outputs[0], L = out[0], R = out[1] || out[0];
+            for (let i = 0; i < L.length; i++) {
+                if (this.n > 0) {
+                    L[i] = this.buf[this.r * 2];
+                    R[i] = this.buf[this.r * 2 + 1];
+                    this.r = (this.r + 1) % this.size;
+                    this.n--;
+                } else { L[i] = 0; R[i] = 0; }
+            }
+            return true;
+        }
+    }
+    registerProcessor('pcm-player', P);`;
+    const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    try {
+        await ctx.audioWorklet.addModule(url);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+    const node = new AudioWorkletNode(ctx, 'pcm-player', { numberOfInputs: 0, outputChannelCount: [2] });
+    const dest = ctx.createMediaStreamDestination();
+    node.connect(dest);
+    try { await ctx.resume(); } catch (e) {}
+    return { ctx, node, track: dest.stream.getAudioTracks()[0] || null };
+}
+
+// Демка без окна-пустышки: кадры от Rust (Windows Graphics Capture, JPEG) рисуются на canvas
+// прямо в этом окне, canvas.captureStream() даёт видеодорожку, звук приходит от Rust отдельно.
 function startDesktopCapture(match, opts) {
     opts = opts || {};
-    const { invoke } = window.__TAURI__.core;
-    const { listen, emit } = window.__TAURI__.event;
+    const { invoke, Channel } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
     const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const preset = opts.preset || VIDEO_QUALITY_PRESETS['720p30'];
-    const pc = new RTCPeerConnection({ iceServers: [] });
-    const stream = new MediaStream();
+    const wantAudio = opts.withAudio !== false;
     const unlisten = [];
-    const pendingIce = [];
-    let remoteSet = false;
     let finished = false;
-    let timer = null;
+    let audio = null;
+    let videoTrack = null;
+    let liveStream = null;
 
     const cleanup = () => {
         if (finished) return;
         finished = true;
-        clearTimeout(timer);
         window.__muteCaptureCleanup = null;
         unlisten.forEach(fn => { try { fn(); } catch (e) {} });
-        try { emit('capture-stop', { sid }); } catch (e) {}
-        try { pc.close(); } catch (e) {}
-        invoke('capture_helper_stop').catch(() => {});
+        invoke('capture_native_stop').catch(() => {});
+        try { if (videoTrack) videoTrack.stop(); } catch (e) {}
+        try { if (audio && audio.ctx) audio.ctx.close(); } catch (e) {}
     };
 
     return new Promise(async (resolve) => {
@@ -7701,75 +7884,86 @@ function startDesktopCapture(match, opts) {
             resolve(false);
         };
 
-        pc.ontrack = (e) => { stream.addTrack(e.track); };
-        pc.onicecandidate = (e) => {
-            if (e.candidate) emit('capture-ice-main', { sid, c: e.candidate.toJSON() });
-        };
-        pc.onconnectionstatechange = () => {
-            if (pc.connectionState === 'connected' && !finished && stream.getVideoTracks().length) {
-                clearTimeout(timer);
-                // Остановка из интерфейса вызовет это и закроет пустышку.
-                window.__muteCaptureCleanup = cleanup;
-                const vt = stream.getVideoTracks()[0];
-                if (vt && opts.priority && opts.priority !== 'auto') vt.contentHint = opts.priority; // 'motion' / 'detail'
-                startVideoStream(stream);
-                resolve(true);
-            } else if ((pc.connectionState === 'failed' || pc.connectionState === 'closed') && !finished) {
-                // Соединение с пустышкой оборвалось уже во время показа — останавливаем демонстрацию.
-                const wasLive = activeVideoStream === stream;
-                cleanup();
-                if (wasLive) stopVideoStream();
-            }
-        };
-
         try {
-            unlisten.push(await listen('capture-offer', async (ev) => {
-                if (ev.payload.sid !== sid || finished) return;
+            // Звук: дорожка из AudioWorklet, в неё льются куски PCM от Rust.
+            if (wantAudio) {
                 try {
-                    await pc.setRemoteDescription(ev.payload.sdp);
-                    remoteSet = true;
-                    while (pendingIce.length) await pc.addIceCandidate(pendingIce.shift());
-                    const answer = await pc.createAnswer();
-                    await pc.setLocalDescription(answer);
-                    emit('capture-answer', { sid, sdp: pc.localDescription.toJSON() });
-                } catch (e) { fail('offer: ' + (e && e.message || e)); }
-            }));
-            unlisten.push(await listen('capture-ice-helper', async (ev) => {
-                if (ev.payload.sid !== sid || finished) return;
-                if (!remoteSet) { pendingIce.push(ev.payload.c); return; }
-                try { await pc.addIceCandidate(ev.payload.c); } catch (e) {}
-            }));
+                    audio = await createDemoAudioSink();
+                } catch (e) {
+                    console.warn('[capture] звук не настроился:', e);
+                    audio = null;
+                }
+                unlisten.push(await listen('capture-audio', (ev) => {
+                    if (ev.payload.sid !== sid || !audio) return;
+                    const f32 = b64ToF32(ev.payload.d);
+                    audio.node.port.postMessage(f32, [f32.buffer]);
+                }));
+            }
             unlisten.push(await listen('capture-audio-log', (ev) => {
                 if (ev.payload.sid !== sid) return;
                 console.log('[capture] звук:', ev.payload.msg);
             }));
-            unlisten.push(await listen('capture-info', (ev) => {
-                if (ev.payload.sid !== sid) return;
-                console.log('[capture] пустышка получила:', ev.payload);
-            }));
-            unlisten.push(await listen('capture-error', (ev) => {
-                if (ev.payload.sid === sid) fail(ev.payload.message);
-            }));
-            unlisten.push(await listen('capture-ended', (ev) => {
+            unlisten.push(await listen('wgc-closed', (ev) => {
                 if (ev.payload.sid !== sid) return;
                 // Закрыли показываемое окно (или выбранный источник пропал).
-                const wasLive = activeVideoStream === stream;
+                const wasLive = !!liveStream && activeVideoStream === liveStream;
                 cleanup();
                 if (wasLive) stopVideoStream();
                 else resolve(false);
             }));
 
-            timer = setTimeout(() => fail('таймаут: источник не ответил (проверьте выбранное окно)'), 15000);
-            await invoke('capture_helper_start', {
-                sid,
-                source: match,
-                width: preset.width,
-                height: preset.height,
-                fps: preset.frameRate,
-                audio: opts.withAudio !== false,
-                native: nativeCaptureEnabled()
-            });
-        } catch (e) { fail(e && e.message || e); }
+            // Разворачивает свёрнутое окно и запускает запись звука приложения.
+            await invoke('capture_native_start', { sid, source: match, audio: wantAudio && !!audio });
+            if (finished) return;
+
+            // Кадры: берём только самый свежий, порядок проверяем по номеру кадра.
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+            const ch = new Channel();
+            let latest = null, busy = false, lastSeq = -1, gotFirst = false;
+            let firstFrame = null;
+            const first = new Promise((res) => { firstFrame = res; });
+            const draw = async () => {
+                if (busy || !latest || finished) return;
+                busy = true;
+                const buf = latest; latest = null;
+                try {
+                    // Первые 4 байта — номер кадра: кадры кодируются параллельно и могут прийти не по порядку.
+                    const seq = new DataView(buf).getUint32(0, true);
+                    if (!(seq < lastSeq && lastSeq - seq < 1000000)) {
+                        lastSeq = seq;
+                        const bm = await createImageBitmap(new Blob([new Uint8Array(buf, 4)], { type: 'image/jpeg' }));
+                        if (canvas.width !== bm.width || canvas.height !== bm.height) { canvas.width = bm.width; canvas.height = bm.height; }
+                        ctx.drawImage(bm, 0, 0);
+                        bm.close();
+                        if (!gotFirst) { gotFirst = true; firstFrame(); }
+                    }
+                } catch (e) { console.warn('[capture] кадр:', e); }
+                busy = false;
+                if (latest) draw();
+            };
+            ch.onmessage = (m) => {
+                latest = (m instanceof ArrayBuffer) ? m : (ArrayBuffer.isView(m) ? m.buffer : new Uint8Array(m).buffer);
+                draw();
+            };
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch });
+            let timeoutId = null;
+            const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
+            try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
+            if (finished) return;
+
+            const cs = canvas.captureStream(preset.frameRate);
+            videoTrack = cs.getVideoTracks()[0];
+            if (!videoTrack) throw new Error('не удалось получить видеодорожку');
+            // «detail» — чёткость важнее плавности (окна, текст); пользователь может выбрать «motion».
+            try { videoTrack.contentHint = (opts.priority && opts.priority !== 'auto') ? opts.priority : 'detail'; } catch (e) {}
+            const stream = new MediaStream([videoTrack]);
+            if (audio && audio.track) stream.addTrack(audio.track);
+            liveStream = stream;
+            window.__muteCaptureCleanup = cleanup;
+            startVideoStream(stream);
+            resolve(true);
+        } catch (e) { fail((e && e.message) || String(e)); }
     });
 }
 
@@ -7838,7 +8032,7 @@ function showLocalVideo(stream) {
 }
 
 function stopVideoStream() {
-    // Если демонстрация шла через окно-пустышку десктопного клиента — закрываем и его.
+    // Если демонстрация шла через нативный захват десктопного клиента — останавливаем его.
     if (typeof window.__muteCaptureCleanup === 'function') window.__muteCaptureCleanup();
     if (activeVideoStream) {
         activeVideoStream.getTracks().forEach(t => t.stop());
