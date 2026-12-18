@@ -6445,7 +6445,8 @@ async function updateCodecBadges() {
                 try { info = await readVideoCodecInfo(pc, 'out'); } catch (e) {}
                 if (info) break;
             }
-            setCodecBadge(local, info, 'кодек определится, когда кто-то подключится');
+            const capture = window.__captureEncoder && activeVideoStream ? ' | захват: ' + window.__captureEncoder : '';
+            setCodecBadge(local, info ? { text: info.text + capture, tip: info.tip } : null, 'кодек определится, когда кто-то подключится' + capture);
         }
         const remotes = document.querySelectorAll('#remote-videos .video-wrapper[id^="video-"]');
         for (const wrap of remotes) {
@@ -7865,18 +7866,30 @@ function startDesktopCapture(match, opts) {
     let audio = null;
     let videoTrack = null;
     let liveStream = null;
+    let decoder = null;
+    let gotFirst = false;
+    let wantCodec = 'jpeg';
 
     const cleanup = () => {
-        if (finished) return;
+        if (finished) return Promise.resolve();
         finished = true;
         window.__muteCaptureCleanup = null;
         unlisten.forEach(fn => { try { fn(); } catch (e) {} });
-        invoke('capture_native_stop').catch(() => {});
+        const stopped = invoke('capture_native_stop').catch(() => {});
         try { if (videoTrack) videoTrack.stop(); } catch (e) {}
         try { if (audio && audio.ctx) audio.ctx.close(); } catch (e) {}
+        try { if (decoder && decoder.state !== 'closed') decoder.close(); } catch (e) {}
+        return stopped;
     };
 
     return new Promise(async (resolve) => {
+        // Аппаратный путь не завёлся — тихо пробуем запасной (JPEG). Сначала дожидаемся остановки прежней сессии.
+        const retryJpeg = async (why) => {
+            if (finished) return;
+            console.warn('[capture] H.264 не заработал, пробую JPEG:', why);
+            await cleanup();
+            resolve(await startDesktopCapture(match, Object.assign({}, opts, { forceJpeg: true })));
+        };
         const fail = (msg) => {
             cleanup();
             console.error('[capture]', msg);
@@ -7916,37 +7929,98 @@ function startDesktopCapture(match, opts) {
             await invoke('capture_native_start', { sid, source: match, audio: wantAudio && !!audio });
             if (finished) return;
 
-            // Кадры: берём только самый свежий, порядок проверяем по номеру кадра.
+            // Кадры приходят от Rust двумя способами:
+            //  - H.264 (кодирует видеокарта): декодируем через WebCodecs и рисуем на canvas;
+            //  - JPEG (запасной путь, если аппаратного кодера нет): рисуем через createImageBitmap.
+            // Формат сообщения: [тип u8][значение u64 LE][данные]. Типы: 1 JPEG, 2/3 H.264 ключевой/обычный, 4 настройка декодера.
+            if (typeof VideoDecoder !== 'undefined' && !opts.forceJpeg && localStorage.getItem('mute:capture-codec') !== 'jpeg') {
+                try {
+                    const sup = await VideoDecoder.isConfigSupported({ codec: 'avc1.640028', codedWidth: 1920, codedHeight: 1080, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true, avc: { format: 'annexb' } });
+                    if (sup && sup.supported) wantCodec = 'h264';
+                } catch (e) { console.warn('[capture] проверка H.264:', e); }
+            }
+            unlisten.push(await listen('wgc-encoder', (ev) => {
+                if (ev.payload.sid !== sid) return;
+                const p = ev.payload;
+                window.__captureEncoder = p.name + (p.mode === 'jpeg' && p.reason ? ' (' + p.reason + ')' : '');
+                console.log('[capture] кодирование кадров:', window.__captureEncoder);
+                if (p.mode === 'jpeg' && wantCodec === 'h264') showToast('Аппаратное кодирование H.264 недоступно: захват идёт через JPEG, нагрузка на процессор выше.', 7000);
+            }));
+
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d', { alpha: false });
             const ch = new Channel();
-            let latest = null, busy = false, lastSeq = -1, gotFirst = false;
             let firstFrame = null;
             const first = new Promise((res) => { firstFrame = res; });
+            const drawSource = (src, w, h) => {
+                if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+                ctx.drawImage(src, 0, 0);
+                if (!gotFirst) { gotFirst = true; firstFrame(); }
+            };
+
+            // --- JPEG: берём только самый свежий кадр, порядок проверяем по номеру ---
+            let latest = null, busy = false, lastSeq = -1;
             const draw = async () => {
                 if (busy || !latest || finished) return;
                 busy = true;
                 const buf = latest; latest = null;
                 try {
-                    // Первые 4 байта — номер кадра: кадры кодируются параллельно и могут прийти не по порядку.
-                    const seq = new DataView(buf).getUint32(0, true);
+                    const seq = Number(new DataView(buf).getBigUint64(1, true));
                     if (!(seq < lastSeq && lastSeq - seq < 1000000)) {
                         lastSeq = seq;
-                        const bm = await createImageBitmap(new Blob([new Uint8Array(buf, 4)], { type: 'image/jpeg' }));
-                        if (canvas.width !== bm.width || canvas.height !== bm.height) { canvas.width = bm.width; canvas.height = bm.height; }
-                        ctx.drawImage(bm, 0, 0);
+                        const bm = await createImageBitmap(new Blob([new Uint8Array(buf, 9)], { type: 'image/jpeg' }));
+                        drawSource(bm, bm.width, bm.height);
                         bm.close();
-                        if (!gotFirst) { gotFirst = true; firstFrame(); }
                     }
                 } catch (e) { console.warn('[capture] кадр:', e); }
                 busy = false;
                 if (latest) draw();
             };
-            ch.onmessage = (m) => {
-                latest = (m instanceof ArrayBuffer) ? m : (ArrayBuffer.isView(m) ? m.buffer : new Uint8Array(m).buffer);
-                draw();
+
+            // --- H.264: WebCodecs ---
+            let decCfg = null, needKey = true, decErrors = 0;
+            const makeDecoder = (cfg) => {
+                try { if (decoder && decoder.state !== 'closed') decoder.close(); } catch (e) {}
+                decCfg = cfg;
+                needKey = true;
+                decoder = new VideoDecoder({
+                    output: (frame) => {
+                        try { drawSource(frame, frame.displayWidth, frame.displayHeight); } finally { frame.close(); }
+                    },
+                    error: (e) => {
+                        console.warn('[capture] декодер H.264:', e);
+                        if (finished || !decCfg) return;
+                        if (!gotFirst && !opts.forceJpeg) { retryJpeg(e); return; }
+                        if (++decErrors > 3) { fail('декодер H.264 не работает: ' + ((e && e.message) || e)); return; }
+                        makeDecoder(decCfg);
+                    }
+                });
+                decoder.configure({ codec: cfg.codec, codedWidth: cfg.w, codedHeight: cfg.h, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true, avc: { format: 'annexb' } });
             };
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch });
+
+            ch.onmessage = (m) => {
+                const buf = (m instanceof ArrayBuffer) ? m : (ArrayBuffer.isView(m) ? m.buffer : new Uint8Array(m).buffer);
+                if (buf.byteLength < 9 || finished) return;
+                const dv = new DataView(buf);
+                const kind = dv.getUint8(0);
+                if (kind === 1) {
+                    latest = buf;
+                    draw();
+                } else if (kind === 4) {
+                    try { makeDecoder(JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 9)))); }
+                    catch (e) { console.warn('[capture] настройка декодера:', e); }
+                } else if ((kind === 2 || kind === 3) && decoder && decoder.state === 'configured') {
+                    const key = kind === 2;
+                    if (needKey && !key) return;
+                    // Декодер не успевает: пропускаем кадры до следующего ключевого, чтобы не копить задержку.
+                    if (!key && decoder.decodeQueueSize > 8) { needKey = true; return; }
+                    if (key) needKey = false;
+                    try {
+                        decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Number(dv.getBigUint64(1, true)), data: new Uint8Array(buf, 9) }));
+                    } catch (e) { console.warn('[capture] decode:', e); needKey = true; }
+                }
+            };
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
@@ -7963,7 +8037,14 @@ function startDesktopCapture(match, opts) {
             window.__muteCaptureCleanup = cleanup;
             startVideoStream(stream);
             resolve(true);
-        } catch (e) { fail((e && e.message) || String(e)); }
+        } catch (e) {
+            if (finished) return; // уже обработано (откат на JPEG, закрытое окно и т.п.)
+            if (wantCodec === 'h264' && !gotFirst && !opts.forceJpeg) {
+                await retryJpeg(e);
+                return;
+            }
+            fail((e && e.message) || String(e));
+        }
     });
 }
 
