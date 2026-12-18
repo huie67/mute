@@ -181,7 +181,7 @@
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d', { alpha: false });
             const ch = new tauri.core.Channel();
-            let latest = null, busy = false;
+            let latest = null, busy = false, lastSeq = -1;
             let firstFrame = null;
             const first = new Promise((res) => { firstFrame = res; });
             let gotFirst = false;
@@ -190,7 +190,11 @@
                 busy = true;
                 const buf = latest; latest = null;
                 try {
-                    const bm = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' }));
+                    // Первые 4 байта — номер кадра: кадры кодируются параллельно и могут прийти не по порядку.
+                    const seq = new DataView(buf).getUint32(0, true);
+                    if (seq < lastSeq && lastSeq - seq < 1000000) { busy = false; if (latest) draw(); return; }
+                    lastSeq = seq;
+                    const bm = await createImageBitmap(new Blob([new Uint8Array(buf, 4)], { type: 'image/jpeg' }));
                     if (canvas.width !== bm.width || canvas.height !== bm.height) { canvas.width = bm.width; canvas.height = bm.height; }
                     ctx.drawImage(bm, 0, 0);
                     bm.close();
