@@ -11,7 +11,8 @@
     var CSS = [
         '#un-stack{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;pointer-events:none;align-items:flex-end}',
         '.un-card{--un-c:var(--accent,#517dda);pointer-events:auto;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;position:relative;overflow:hidden;',
-        'background:var(--bg-card,#1f2126);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:18px 20px;',
+        'background:var(--glass-bg,var(--bg-card,#1f2126));-webkit-backdrop-filter:blur(var(--glass-blur,12px));backdrop-filter:blur(var(--glass-blur,12px));',
+        'color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:18px 20px;',
         'box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;',
         'animation:un-in .3s cubic-bezier(.2,.8,.2,1)}',
         '.un-card::before{content:none}',
