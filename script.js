@@ -7384,11 +7384,11 @@ function applyStreamKind(kind) {
 
 // Режимы демонстрации. Значения select (detail / auto / motion) остались прежними, поэтому сохранённый выбор не сбивается.
 // hint — подсказка кодеру WebRTC, degradation — что жертвовать при нехватке канала или процессора,
-// bpp — потолок битрейта в битах на пиксель (1080p60: 0,11 ≈ 13,7; 0,09 ≈ 11,2; 0,07 ≈ 8,7 Мбит/с).
+// bpp — потолок битрейта в битах на пиксель (1080p60: 0,14 ≈ 17,4; 0,11 ≈ 13,7; 0,08 ≈ 10 Мбит/с).
 const STREAM_MODES = {
-    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.11, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
-    auto: { hint: '', degradation: 'balanced', bpp: 0.09, text: 'Авто: золотая середина. При нехватке канала понемногу снижаются и чёткость, и частота кадров.' },
-    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.07, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
+    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.14, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
+    auto: { hint: '', degradation: 'balanced', bpp: 0.11, text: 'Авто: золотая середина. При нехватке канала понемногу снижаются и чёткость, и частота кадров.' },
+    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.08, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
 };
 
 function updateStreamModeHint() {
@@ -7402,7 +7402,7 @@ function applyStreamMode(track, priority, preset, screen) {
     const m = STREAM_MODES[priority] || STREAM_MODES.auto;
     if (track) { try { track.contentHint = m.hint; } catch (e) {} }
     if (screen && preset) {
-        window.__videoMaxKbps = Math.max(2500, Math.min(15000, Math.round(preset.width * preset.height * preset.frameRate * m.bpp / 1000)));
+        window.__videoMaxKbps = Math.max(2500, Math.min(20000, Math.round(preset.width * preset.height * preset.frameRate * m.bpp / 1000)));
         window.__videoMaxFps = preset.frameRate;
         window.__videoDegradation = m.degradation;
     } else {
@@ -12235,7 +12235,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---------- Изменение размера панелей перетаскиванием (как в Discord) ----------
-function makeColumnResizable(resizerEl, targetEl, { min, max, storageKey, invert = false }) {
+function makeColumnResizable(resizerEl, targetEl, { min, max, storageKey, invert = false, onResize = null }) {
     if (!resizerEl || !targetEl) return;
 
     // Восстанавливаем сохранённую ширину
@@ -12247,30 +12247,53 @@ function makeColumnResizable(resizerEl, targetEl, { min, max, storageKey, invert
 
     let startX = 0;
     let startWidth = 0;
+    let pendingX = null;
+    let raf = 0;
 
-    function onMouseMove(e) {
-        const delta = e.clientX - startX;
+    // Ширина меняется не чаще одного раза за кадр: с открытой демкой каждое изменение перестраивает видео,
+    // и по событию на каждое движение мыши всё дёргалось.
+    function apply() {
+        raf = 0;
+        if (pendingX === null) return;
+        const delta = pendingX - startX;
         const rawWidth = invert ? startWidth - delta : startWidth + delta;
         const newWidth = Math.min(max, Math.max(min, rawWidth));
         targetEl.style.width = newWidth + 'px';
+        if (onResize) onResize();
     }
 
-    function onMouseUp() {
-        document.removeEventListener('mousemove', onMouseMove);
-        document.removeEventListener('mouseup', onMouseUp);
+    function onMove(e) {
+        pendingX = e.clientX;
+        if (!raf) raf = requestAnimationFrame(apply);
+    }
+
+    function finish(e) {
+        resizerEl.removeEventListener('pointermove', onMove);
+        resizerEl.removeEventListener('pointerup', finish);
+        resizerEl.removeEventListener('pointercancel', finish);
+        resizerEl.removeEventListener('lostpointercapture', finish);
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        apply();
+        pendingX = null;
+        try { if (e && e.pointerId !== undefined) resizerEl.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         document.body.classList.remove('resizing-col');
         resizerEl.classList.remove('resizing');
         localStorage.setItem(storageKey, parseInt(targetEl.style.width, 10));
     }
 
-    resizerEl.addEventListener('mousedown', (e) => {
+    resizerEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
         startX = e.clientX;
         startWidth = targetEl.getBoundingClientRect().width;
         document.body.classList.add('resizing-col');
         resizerEl.classList.add('resizing');
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
+        // Захват указателя: движения доходят до разделителя и над видео, и над iframe, и за краем окна.
+        try { resizerEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        resizerEl.addEventListener('pointermove', onMove);
+        resizerEl.addEventListener('pointerup', finish);
+        resizerEl.addEventListener('pointercancel', finish);
+        resizerEl.addEventListener('lostpointercapture', finish);
     });
 }
 
@@ -12345,8 +12368,21 @@ makeColumnResizable(
 makeColumnResizable(
     document.getElementById('chat-resizer'),
     document.getElementById('chat-panel'),
-    { min: 260, max: 640, storageKey: 'mute:chatWidth', invert: true }
+    {
+        min: 260, max: 640, storageKey: 'mute:chatWidth', invert: true,
+        // Если чат был прокручен до конца, при смене ширины остаёмся внизу (иначе при переносе строк список «уезжает»).
+        onResize: () => {
+            const m = document.getElementById('messages');
+            if (m && m.dataset.stick === '1') m.scrollTop = m.scrollHeight;
+        }
+    }
 );
+(function trackChatStick() {
+    const m = document.getElementById('messages');
+    if (!m) return;
+    m.addEventListener('scroll', () => { m.dataset.stick = (m.scrollHeight - m.scrollTop - m.clientHeight < 40) ? '1' : '0'; }, { passive: true });
+    m.dataset.stick = '1';
+})();
 
 
 // ---------- Оверлей поверх игр (только десктоп) ----------

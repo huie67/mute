@@ -419,6 +419,12 @@
         body.resizing-col * {
             user-select: none !important;
         }
+        /* Пока тянем разделитель: видео и iframe не ловят мышь, анимации и плавная прокрутка не мешают */
+        body.resizing-col video, body.resizing-col iframe, body.resizing-col .video-wrapper { pointer-events: none !important; }
+        body.resizing-col .chat-panel, body.resizing-col .call-area, body.resizing-col .video-wrapper, body.resizing-col #messages {
+            transition: none !important; scroll-behavior: auto !important;
+        }
+        .resizer { touch-action: none; }
 
         .sidebar-section h3 {
             font-size: 11px;
