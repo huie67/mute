@@ -188,3 +188,60 @@
 
     window.MuteUI = { toast: toast, confirm: confirmDialog, card: card, stack: stack, icons: ICONS, ensureStyle: ensureStyle };
 })();
+
+// ---- Свои подсказки вместо системных (title) ----
+// Системная подсказка браузера серая и не меняется по теме. Берём любой title, переносим его в data-mute-tip
+// (так системная не появляется) и показываем карточку в стиле остальных уведомлений.
+(function () {
+    var tip = null, cur = null, timer = null;
+    function ensure() {
+        if (tip) return tip;
+        var st = document.createElement('style');
+        st.textContent = '.mute-tip{position:fixed;z-index:2147483000;max-width:260px;padding:7px 11px;border-radius:10px;pointer-events:none;' +
+            'background:var(--bg-card,#1f2126);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.1));' +
+            'box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12.5px;line-height:1.35;font-family:inherit;opacity:0;transition:opacity .12s;overflow-wrap:anywhere;white-space:pre-line}' +
+            '.mute-tip.on{opacity:1}';
+        document.head.appendChild(st);
+        tip = document.createElement('div');
+        tip.className = 'mute-tip';
+        tip.setAttribute('role', 'tooltip');
+        document.body.appendChild(tip);
+        return tip;
+    }
+    function hide() {
+        clearTimeout(timer); timer = null; cur = null;
+        if (tip) tip.classList.remove('on');
+    }
+    function show(el, text) {
+        var t = ensure();
+        t.textContent = text;
+        t.style.left = '0px'; t.style.top = '0px';
+        var r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight, m = 8;
+        var x = Math.min(Math.max(m, r.left + r.width / 2 - w / 2), window.innerWidth - w - m);
+        var y = r.bottom + 8;
+        if (y + h > window.innerHeight - m) y = Math.max(m, r.top - h - 8);
+        t.style.left = Math.round(x) + 'px';
+        t.style.top = Math.round(y) + 'px';
+        t.classList.add('on');
+    }
+    document.addEventListener('mouseover', function (e) {
+        var el = e.target && e.target.closest ? e.target.closest('[title],[data-mute-tip]') : null;
+        if (!el) { if (cur) hide(); return; }
+        if (el === cur) return;
+        hide();
+        var title = el.getAttribute('title');
+        if (title) {
+            el.setAttribute('data-mute-tip', title);
+            if (!el.getAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', title);
+            el.removeAttribute('title'); // иначе поверх нашей появится системная
+        }
+        var text = el.getAttribute('data-mute-tip');
+        if (!text) return;
+        cur = el;
+        timer = setTimeout(function () { if (cur === el && document.body.contains(el)) show(el, text); }, 350);
+    }, true);
+    document.addEventListener('mouseout', function (e) {
+        if (cur && !(e.relatedTarget && cur.contains(e.relatedTarget))) hide();
+    }, true);
+    ['mousedown', 'keydown', 'wheel', 'scroll', 'blur'].forEach(function (ev) { window.addEventListener(ev, hide, true); });
+})();
