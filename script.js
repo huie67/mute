@@ -6378,8 +6378,40 @@ function preferH264(sdp) {
     }
 }
 
+// Chrome/WebView2 стартует видео примерно с 300 кбит/с и поднимает битрейт медленно: первые секунды (а при
+// любой просадке канала и дольше) демка мыльная. Подсказываем кодеру нормальный старт и нижнюю границу.
+function addVideoBitrateHints(sdp) {
+    try {
+        const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
+        const lines = sdp.split(eol);
+        const start = lines.findIndex(l => l.startsWith('m=video'));
+        if (start < 0) return sdp;
+        let end = lines.findIndex((l, i) => i > start && l.startsWith('m='));
+        if (end < 0) end = lines.length;
+        const hint = 'x-google-start-bitrate=4000;x-google-min-bitrate=1500';
+        const names = {};
+        for (let i = start; i < end; i++) {
+            const m = lines[i].match(/^a=rtpmap:(\d+) ([^\/\s]+)/);
+            if (m) names[m[1]] = m[2].toUpperCase();
+        }
+        const out = [];
+        for (let i = 0; i < lines.length; i++) {
+            const l = lines[i];
+            const m = (i >= start && i < end) ? l.match(/^a=fmtp:(\d+) (.*)$/) : null;
+            if (m && ['H264', 'VP8', 'VP9', 'AV1'].includes(names[m[1]]) && !/x-google-start-bitrate/.test(m[2])) {
+                out.push(l + ';' + hint);
+            } else {
+                out.push(l);
+            }
+        }
+        return out.join(eol);
+    } catch (e) {
+        return sdp;
+    }
+}
+
 function callSdpTransform(sdp) {
-    return preferH264(enableOpusDtx(sdp));
+    return addVideoBitrateHints(preferH264(enableOpusDtx(sdp)));
 }
 
 // Видео демонстрации зрителям: по умолчанию WebRTC ограничивает битрейт 1080p примерно 2,5–5 Мбит/с
@@ -7384,11 +7416,11 @@ function applyStreamKind(kind) {
 
 // Режимы демонстрации. Значения select (detail / auto / motion) остались прежними, поэтому сохранённый выбор не сбивается.
 // hint — подсказка кодеру WebRTC, degradation — что жертвовать при нехватке канала или процессора,
-// bpp — потолок битрейта в битах на пиксель (1080p60: 0,14 ≈ 17,4; 0,11 ≈ 13,7; 0,08 ≈ 10 Мбит/с).
+// bpp — потолок битрейта в битах на пиксель (1080p30: 0,20 ≈ 12,4; 0,15 ≈ 9,3; 0,10 ≈ 6,2 Мбит/с; 1080p60 упирается в потолок 25 Мбит/с).
 const STREAM_MODES = {
-    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.14, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
-    auto: { hint: '', degradation: 'balanced', bpp: 0.11, text: 'Авто: золотая середина. При нехватке канала понемногу снижаются и чёткость, и частота кадров.' },
-    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.08, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
+    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.20, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
+    auto: { hint: '', degradation: 'maintain-resolution', bpp: 0.15, text: 'Авто: разрешение держится как выбрано (720p или 1080p), при нехватке канала понемногу снижается частота кадров.' },
+    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.10, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
 };
 
 function updateStreamModeHint() {
@@ -7402,7 +7434,7 @@ function applyStreamMode(track, priority, preset, screen) {
     const m = STREAM_MODES[priority] || STREAM_MODES.auto;
     if (track) { try { track.contentHint = m.hint; } catch (e) {} }
     if (screen && preset) {
-        window.__videoMaxKbps = Math.max(2500, Math.min(20000, Math.round(preset.width * preset.height * preset.frameRate * m.bpp / 1000)));
+        window.__videoMaxKbps = Math.max(3000, Math.min(25000, Math.round(preset.width * preset.height * preset.frameRate * m.bpp / 1000)));
         window.__videoMaxFps = preset.frameRate;
         window.__videoDegradation = m.degradation;
     } else {

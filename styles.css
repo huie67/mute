@@ -5446,3 +5446,19 @@ body .stream-modal .stream-options .checkbox-label { grid-column: 1 / -1; }
 body .stream-modal .modal-footer { margin-top: auto; }
 
 .stream-mode-hint { margin-top: 6px; font-size: 12px; line-height: 1.4; opacity: 0.7; }
+
+
+/* ---- Окно не на весь экран: чат не должен уезжать за правый край ----
+   Раньше .workspace и .call-area не умели сжиматься меньше содержимого (плитка демки 320px + чат до 640px),
+   а у чата стояло flex-shrink: 0 — как только левый край чата упирался в демку, чат выталкивало вправо
+   за окно (поле ввода обрезалось). Теперь все колонки могут сжиматься, а чат занимает не больше
+   части окна и оставляет место демке. */
+.workspace { min-width: 0; overflow: hidden; }
+.main-content { min-width: 0; }
+.call-area { min-width: 0; }
+#remote-videos { min-width: 0; }
+.video-wrapper { max-width: 100%; }
+.chat-panel { flex-shrink: 1; min-width: 260px; max-width: calc(100% - 220px); }
+.chat-panel .chat-dock, .chat-panel .chat-input-area, .chat-panel #messages { min-width: 0; }
+.chat-input-area textarea { min-width: 0; }
+.main-content:not(.has-videos) .chat-panel { max-width: none; }
