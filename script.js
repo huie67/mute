@@ -10902,16 +10902,23 @@ function askNotifyPermission() {
     document.addEventListener('click', () => { if (desktopNotifyOn) askNotifyPermission(); }, { once: true });
 })();
 
-function showDesktopNotification(title, body, otherChannel, test) {
+async function showDesktopNotification(title, body, otherChannel, test) {
     if (!desktopNotifyOn && !test) return;
-    // В WebView2 document.hasFocus() часто остаётся true, когда окно уже не активно (игра поверх, другое окно),
-    // поэтому в десктопном клиенте опираемся на события окна Tauri (windowIsInactive).
-    const inTauri = !!(window.__TAURI__ && window.__TAURI__.core);
-    const appActive = inTauri ? !windowIsInactive() : (document.hasFocus() && !document.hidden);
-    if (!test && appActive) {
-        // Открытый канал и так перед глазами
-        if (otherChannel) MuteUI.toast({ title, text: body, ms: 4500 });
-        return;
+    if (!test) {
+        const inTauri = !!(window.__TAURI__ && window.__TAURI__.core);
+        // Окно действительно не на экране: свёрнуто или спрятано в трей (visibilitychange в WebView2 приходит не всегда).
+        let offscreen = document.visibilityState === 'hidden' || windowMinimized;
+        if (!offscreen && inTauri && typeof window.__nativeWindowHidden === 'function') {
+            try { offscreen = await window.__nativeWindowHidden(); } catch (e) { /* ignore */ }
+        }
+        if (!offscreen && !inTauri) offscreen = !document.hasFocus();
+        // Чат, в который пришло сообщение, открыт и виден: системное уведомление не нужно.
+        if (!otherChannel && !offscreen) return;
+        // Другой канал: пока окно в фокусе, хватит тоста внутри приложения.
+        if (otherChannel && !windowIsInactive()) {
+            MuteUI.toast({ title, text: body, ms: 4500 });
+            return;
+        }
     }
     const t = window.__TAURI__;
     if (t && t.core && typeof t.core.invoke === 'function') {
