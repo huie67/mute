@@ -7464,9 +7464,40 @@ function applyStreamKind(kind) {
     }
 }
 
+// Режимы демонстрации. Значения select (detail / auto / motion) остались прежними, поэтому сохранённый выбор не сбивается.
+// hint — подсказка кодеру WebRTC, degradation — что жертвовать при нехватке канала или процессора,
+// bpp — потолок битрейта в битах на пиксель (1080p60: 0,11 ≈ 13,7; 0,09 ≈ 11,2; 0,07 ≈ 8,7 Мбит/с).
+const STREAM_MODES = {
+    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.11, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
+    auto: { hint: '', degradation: 'balanced', bpp: 0.09, text: 'Авто: золотая середина. При нехватке канала понемногу снижаются и чёткость, и частота кадров.' },
+    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.07, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
+};
+
+function updateStreamModeHint() {
+    const el = document.getElementById('stream-priority-hint');
+    const m = STREAM_MODES[streamEls.priority.value] || STREAM_MODES.auto;
+    if (el) el.textContent = m.text;
+}
+
+// Применяет режим к видеодорожке и к параметрам отправки зрителям (их подхватывает ensureVideoSenderQuality).
+function applyStreamMode(track, priority, preset, screen) {
+    const m = STREAM_MODES[priority] || STREAM_MODES.auto;
+    if (track) { try { track.contentHint = m.hint; } catch (e) {} }
+    if (screen && preset) {
+        window.__videoMaxKbps = Math.max(2500, Math.min(15000, Math.round(preset.width * preset.height * preset.frameRate * m.bpp / 1000)));
+        window.__videoMaxFps = preset.frameRate;
+        window.__videoDegradation = m.degradation;
+    } else {
+        window.__videoMaxKbps = 0;
+        window.__videoMaxFps = 0;
+    }
+}
+streamEls.priority.addEventListener('change', updateStreamModeHint);
+
 function openStreamModal() {
     const saved = loadVideoSettings();
-    streamEls.priority.value = saved.streamPriority || 'auto';
+    streamEls.priority.value = STREAM_MODES[saved.streamPriority] ? saved.streamPriority : 'auto';
+    updateStreamModeHint();
     streamEls.audio.checked = saved.streamAudio !== false;
     streamEls.surface.value = saved.streamSurface || 'auto';
     streamSelectModal.style.display = 'flex';
@@ -7529,8 +7560,9 @@ streamEls.startBtn.addEventListener('click', async () => {
             }
         }
         const vt = stream.getVideoTracks()[0];
-        if (vt && priority !== 'auto') vt.contentHint = priority; // 'motion' держит FPS, 'detail' — резкость
+        applyStreamMode(vt, priority, preset, kind === 'screen');
         startVideoStream(stream);
+        if (kind === 'screen') setTimeout(ensureVideoSenderQuality, 400);
     } catch (e) { console.error(e); }
 });
 
@@ -8059,16 +8091,12 @@ function startDesktopCapture(match, opts) {
             const cs = canvas.captureStream(preset.frameRate);
             videoTrack = cs.getVideoTracks()[0];
             if (!videoTrack) throw new Error('не удалось получить видеодорожку');
-            // «detail» — чёткость важнее плавности (окна, текст); пользователь может выбрать «motion».
-            try { videoTrack.contentHint = (opts.priority && opts.priority !== 'auto') ? opts.priority : 'detail'; } catch (e) {}
             const stream = new MediaStream([videoTrack]);
             if (audio && audio.track) stream.addTrack(audio.track);
             liveStream = stream;
             window.__muteCaptureCleanup = cleanup;
-            // Потолок битрейта для зрителей: ~0,09 бита на пиксель; 1080p60 ≈ 11 Мбит/с, 1080p30 ≈ 5,6 Мбит/с.
-            window.__videoMaxKbps = Math.max(2500, Math.min(15000, Math.round(preset.width * preset.height * preset.frameRate * 0.09 / 1000)));
-            window.__videoMaxFps = preset.frameRate;
-            window.__videoDegradation = opts.priority === 'motion' ? 'maintain-framerate' : (opts.priority === 'auto' ? 'balanced' : 'maintain-resolution');
+            // Режим «Качество / Авто / Плавность»: подсказка кодеру, потолок битрейта и что жертвовать при нехватке канала.
+            applyStreamMode(videoTrack, opts.priority, preset, true);
             startVideoStream(stream);
             setTimeout(ensureVideoSenderQuality, 400);
             resolve(true);

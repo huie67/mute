@@ -434,12 +434,13 @@
                     </select>
                 </div>
                 <div class="input-group">
-                    <label>Приоритет</label>
+                    <label>Режим</label>
                     <select id="stream-priority-select">
-                        <option value="auto">Авто</option>
+                        <option value="detail">Качество (текст, код)</option>
                         <option value="motion">Плавность (игры, видео)</option>
-                        <option value="detail">Чёткость (текст, код)</option>
+                        <option value="auto">Авто (золотая середина)</option>
                     </select>
+                    <div class="stream-mode-hint" id="stream-priority-hint"></div>
                 </div>
                 <label class="checkbox-label" id="stream-audio-group"><input type="checkbox" id="stream-audio-check" checked> Передавать звук демонстрации</label>
             </div>
