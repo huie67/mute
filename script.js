@@ -4667,6 +4667,7 @@ async function initPeer() {
     // плейлиста (см. handleIncomingListenDataConnection ниже).
     myPeer.on('connection', (conn) => {
         if (conn.label === 'profile') { attachProfileConn(conn); return; }
+        if (conn.label === 'demo-video') { attachDemoRxConn(conn); return; }
         handleIncomingListenDataConnection(conn);
     });
 
@@ -6605,6 +6606,7 @@ function renderRemoteVideoState(peerId) {
 
     if (!remoteStream || !sharingPeers.has(peerId)) {
         if (wrap) wrap.remove();
+        if (demoRx[peerId]) closeDemoRx(peerId);
         return;
     }
 
@@ -6645,8 +6647,9 @@ function renderRemoteVideoState(peerId) {
     // ползунков: громкость человека (пока он показывает экран) и громкость демки ничего не меняли,
     // голос ещё и звучал дважды. Реальный звук идёт только через gain-узлы (см. attachRemoteStream).
     videoEl.muted = true;
-    if (videoEl.srcObject !== remoteStream) {
-        videoEl.srcObject = remoteStream;
+    const shownStream = getDemoRxStream(peerId) || remoteStream; // прямой поток H.264, если он идёт, иначе видеотрек WebRTC
+    if (videoEl.srcObject !== shownStream) {
+        videoEl.srcObject = shownStream;
         videoEl.play().catch(err => console.log("[Внимание] Автоплей заблокирован:", err));
     }
 }
@@ -7814,6 +7817,257 @@ async function createDemoAudioSink() {
     return { ctx, node, track: dest.stream.getAudioTracks()[0] || null };
 }
 
+// ---------- Демка «напрямую»: готовый H.264 от Rust уходит зрителям без повторного кодирования ----------
+// Раньше: Rust кодирует H.264 -> страница декодирует в canvas -> браузер кодирует canvas заново для каждого зрителя
+// (два прохода сжатия, плюс отдельный кодер на каждого зрителя). Теперь тот же поток H.264 пересылается зрителям
+// по DataConnection (надёжный, упорядоченный канал, кадры режутся на куски), а у зрителя декодируется через WebCodecs.
+// Звук идёт как прежде по WebRTC. Если у зрителя нет WebCodecs/H.264, канал не поднялся или не хватает скорости,
+// для него автоматически включается старый путь (видеотрек по WebRTC): остальных зрителей это не затрагивает.
+const DEMO_CHUNK = 60000;          // размер куска сообщения (у SCTP есть предел на размер одного сообщения)
+const DEMO_BUF_LIMIT = 1500000;    // сколько байт можно держать в очереди канала зрителя; больше — кадр пропускаем
+const DEMO_NET_BPP = { detail: 0.16, auto: 0.12, motion: 0.09 }; // бит на пиксель для потока, который уходит зрителям
+const demoRx = {};                 // зритель: peerId демонстрирующего -> состояние приёма
+
+function demoDirectEnabled() {
+    try {
+        return loadVideoSettings().demoDirect !== false && !!myPeer && !myPeer.destroyed
+            && !!(window.__TAURI__ && window.__TAURI__.core);
+    } catch (e) { return false; }
+}
+
+function demoChunks(buf, id) {
+    const src = new Uint8Array(buf);
+    const total = Math.max(1, Math.ceil(src.length / DEMO_CHUNK));
+    const out = [];
+    for (let i = 0; i < total; i++) {
+        const part = src.subarray(i * DEMO_CHUNK, Math.min(src.length, (i + 1) * DEMO_CHUNK));
+        const m = new Uint8Array(8 + part.length);
+        const dv = new DataView(m.buffer);
+        dv.setUint32(0, id >>> 0, true);
+        dv.setUint16(4, i, true);
+        dv.setUint16(6, total, true);
+        m.set(part, 8);
+        out.push(m);
+    }
+    return out;
+}
+
+function setPeerVideoTrack(peerId, track) {
+    const call = activeCalls[peerId];
+    const pc = call && call.peerConnection;
+    if (!pc || !track) return;
+    const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'video');
+    if (sender && sender.track !== track) sender.replaceTrack(track).catch(err => console.warn('[Демка] замена видеотрека:', err));
+}
+
+// ----- Демонстрирующий -----
+function createDemoTx(realTrack) {
+    const tx = { peers: {}, cfg: null, msgId: 0, timer: 0, closed: false };
+
+    const toRtc = (peerId, dead) => {
+        const p = tx.peers[peerId];
+        if (!p || tx.closed) return;
+        if (p.mode !== 'rtc') console.warn(`[Демка] ${peerId}: обычный видеотрек по WebRTC` + (dead ? ' (прямой канал отключён)' : ''));
+        p.mode = 'rtc';
+        if (dead) p.dead = true;
+        setPeerVideoTrack(peerId, realTrack);
+        if (dead) { try { p.conn && p.conn.close(); } catch (e) {} }
+    };
+    const toData = (peerId) => {
+        const p = tx.peers[peerId];
+        if (!p || p.dead || tx.closed) return;
+        p.mode = 'data';
+        p.needKey = true;
+        setPeerVideoTrack(peerId, placeholderVideoTrack); // отдельный кодер браузера этому зрителю больше не нужен
+        if (tx.cfg) sendChunks(p, demoChunks(tx.cfg, ++tx.msgId));
+    };
+    const sendChunks = (p, chunks) => {
+        try { for (const c of chunks) p.conn.send(c); } catch (e) { console.warn('[Демка] отправка:', e); }
+    };
+    const open = (peerId) => {
+        let conn = null;
+        try { conn = myPeer.connect(peerId, { label: 'demo-video', reliable: true, serialization: 'raw' }); } catch (e) {}
+        const p = { conn, mode: 'pending', needKey: true, drops: [], at: Date.now(), dead: false };
+        tx.peers[peerId] = p;
+        if (!conn) { toRtc(peerId, true); return; }
+        conn.on('data', (d) => {
+            if (d === 'ready') toData(peerId);
+            else if (d === 'fail') toRtc(peerId, true);
+        });
+        conn.on('close', () => { if (tx.peers[peerId] === p && !tx.closed) toRtc(peerId, true); });
+        conn.on('error', () => { if (tx.peers[peerId] === p && !tx.closed) toRtc(peerId, true); });
+    };
+    tx.sync = () => {
+        if (tx.closed) return;
+        for (const peerId in activeCalls) {
+            if (peerId === myPeerId) continue;
+            const call = activeCalls[peerId];
+            if (!call || !call.peerConnection) continue;
+            if (!tx.peers[peerId]) open(peerId);
+        }
+        for (const peerId in tx.peers) {
+            const p = tx.peers[peerId];
+            if (!activeCalls[peerId]) {
+                try { p.conn && p.conn.close(); } catch (e) {}
+                delete tx.peers[peerId];
+            } else if (p.mode === 'pending' && Date.now() - p.at > 6000) {
+                toRtc(peerId, false); // зритель не ответил: пока показываем старым путём, ответит позже — переключим
+            }
+        }
+    };
+    tx.pushConfig = (buf) => {
+        tx.cfg = buf;
+        for (const peerId in tx.peers) {
+            const p = tx.peers[peerId];
+            if (p.mode !== 'data') continue;
+            p.needKey = true;
+            sendChunks(p, demoChunks(buf, ++tx.msgId));
+        }
+    };
+    tx.pushFrame = (buf, kind) => {
+        let chunks = null;
+        const key = kind === 2;
+        for (const peerId in tx.peers) {
+            const p = tx.peers[peerId];
+            if (p.mode !== 'data') continue;
+            if (p.needKey && !key) continue;
+            const dc = p.conn && p.conn.dataChannel;
+            if (!dc || dc.readyState !== 'open') continue;
+            if (dc.bufferedAmount > DEMO_BUF_LIMIT) {
+                // Зритель не успевает принимать: пропускаем кадр и ждём следующий ключевой.
+                p.needKey = true;
+                const now = Date.now();
+                p.drops = p.drops.filter(t => now - t < 10000);
+                p.drops.push(now);
+                if (p.drops.length >= 4) toRtc(peerId, true); // канал не тянет: адаптивный WebRTC для этого зрителя
+                continue;
+            }
+            if (key) p.needKey = false;
+            if (!chunks) chunks = demoChunks(buf, ++tx.msgId);
+            sendChunks(p, chunks);
+        }
+    };
+    tx.destroy = () => {
+        tx.closed = true;
+        clearInterval(tx.timer);
+        for (const peerId in tx.peers) { try { tx.peers[peerId].conn && tx.peers[peerId].conn.close(); } catch (e) {} }
+        tx.peers = {};
+    };
+    tx.timer = setInterval(() => { try { tx.sync(); } catch (e) {} }, 1500);
+    setTimeout(() => { try { tx.sync(); } catch (e) {} }, 0);
+    return tx;
+}
+
+// ----- Зритель -----
+function getDemoRxStream(peerId) {
+    const r = demoRx[peerId];
+    return r && r.shown ? r.stream : null;
+}
+
+function closeDemoRx(peerId) {
+    const rx = demoRx[peerId];
+    if (!rx) return;
+    delete demoRx[peerId];
+    try { if (rx.decoder && rx.decoder.state !== 'closed') rx.decoder.close(); } catch (e) {}
+    try { rx.conn.close(); } catch (e) {}
+    try { if (rx.stream) rx.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    renderRemoteVideoState(peerId); // вернёт плитку на обычный видеотрек WebRTC (если демка ещё идёт)
+}
+
+function attachDemoRxConn(conn) {
+    const peerId = conn.peer;
+    if (demoRx[peerId]) closeDemoRx(peerId);
+    const rx = { conn, canvas: null, ctx: null, stream: null, shown: false, decoder: null, cfg: null, needKey: true, errors: 0, parts: [] };
+    demoRx[peerId] = rx;
+
+    const fail = (why) => {
+        console.warn('[Демка] приём напрямую не работает:', why);
+        try { conn.send('fail'); } catch (e) {}
+        setTimeout(() => { if (demoRx[peerId] === rx) closeDemoRx(peerId); }, 150);
+    };
+
+    const draw = (frame) => {
+        const w = frame.displayWidth, h = frame.displayHeight;
+        if (!rx.canvas) {
+            rx.canvas = document.createElement('canvas');
+            rx.ctx = rx.canvas.getContext('2d', { alpha: false });
+        }
+        if (rx.canvas.width !== w || rx.canvas.height !== h) { rx.canvas.width = w; rx.canvas.height = h; }
+        rx.ctx.drawImage(frame, 0, 0);
+        if (!rx.shown) {
+            rx.stream = rx.canvas.captureStream();
+            rx.shown = true;
+            renderRemoteVideoState(peerId);
+        }
+    };
+
+    const makeDecoder = (cfg) => {
+        try { if (rx.decoder && rx.decoder.state !== 'closed') rx.decoder.close(); } catch (e) {}
+        rx.cfg = cfg;
+        rx.needKey = true;
+        rx.decoder = new VideoDecoder({
+            output: (frame) => { try { draw(frame); } finally { frame.close(); } },
+            error: (e) => {
+                if (demoRx[peerId] !== rx) return;
+                console.warn('[Демка] декодер:', e);
+                if (!rx.shown || ++rx.errors > 3) fail((e && e.message) || e);
+                else makeDecoder(rx.cfg);
+            }
+        });
+        rx.decoder.configure({ codec: cfg.codec, codedWidth: cfg.w, codedHeight: cfg.h, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true, avc: { format: 'annexb' } });
+    };
+
+    const onMessage = (u8) => {
+        if (u8.length < 9) return;
+        const kind = u8[0];
+        if (kind === 4) {
+            try { makeDecoder(JSON.parse(new TextDecoder().decode(u8.subarray(9)))); }
+            catch (e) { fail(e); }
+        } else if ((kind === 2 || kind === 3) && rx.decoder && rx.decoder.state === 'configured') {
+            const key = kind === 2;
+            if (rx.needKey && !key) return;
+            if (!key && rx.decoder.decodeQueueSize > 8) { rx.needKey = true; return; } // не успеваем: ждём ключевой, чтобы не копить задержку
+            if (key) rx.needKey = false;
+            const ts = Number(new DataView(u8.buffer, u8.byteOffset, u8.byteLength).getBigUint64(1, true));
+            try { rx.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data: u8.subarray(9) })); }
+            catch (e) { console.warn('[Демка] decode:', e); rx.needKey = true; }
+        }
+    };
+
+    conn.on('data', (d) => {
+        if (demoRx[peerId] !== rx) return;
+        const u8 = d instanceof ArrayBuffer ? new Uint8Array(d) : (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : null);
+        if (!u8 || u8.length < 8) return;
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        const idx = dv.getUint16(4, true), total = dv.getUint16(6, true);
+        if (idx === 0) rx.parts = [];
+        rx.parts.push(u8.subarray(8));
+        if (idx !== total - 1) return;
+        let len = 0;
+        rx.parts.forEach(x => { len += x.length; });
+        const whole = new Uint8Array(len);
+        let o = 0;
+        rx.parts.forEach(x => { whole.set(x, o); o += x.length; });
+        rx.parts = [];
+        onMessage(whole);
+    });
+    conn.on('close', () => { if (demoRx[peerId] === rx) closeDemoRx(peerId); });
+    conn.on('error', () => { if (demoRx[peerId] === rx) closeDemoRx(peerId); });
+
+    const announce = async () => {
+        let ok = false;
+        try {
+            if (typeof VideoDecoder !== 'undefined' && typeof EncodedVideoChunk !== 'undefined') {
+                const sup = await VideoDecoder.isConfigSupported({ codec: 'avc1.640028', codedWidth: 1920, codedHeight: 1080, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true, avc: { format: 'annexb' } });
+                ok = !!(sup && sup.supported);
+            }
+        } catch (e) { ok = false; }
+        if (demoRx[peerId] !== rx) return;
+        if (ok) { try { conn.send('ready'); } catch (e) {} } else fail('нет WebCodecs/H.264');
+    };
+    if (conn.open) announce(); else conn.on('open', announce);
+}
+
 // Демка без окна-пустышки: кадры от Rust (Windows Graphics Capture, JPEG) рисуются на canvas
 // прямо в этом окне, canvas.captureStream() даёт видеодорожку, звук приходит от Rust отдельно.
 function startDesktopCapture(match, opts) {
@@ -7831,11 +8085,15 @@ function startDesktopCapture(match, opts) {
     let decoder = null;
     let gotFirst = false;
     let wantCodec = 'jpeg';
+    let demoTx = null;
+    let lastCfgBuf = null;
 
     const cleanup = () => {
         if (finished) return Promise.resolve();
         finished = true;
         window.__muteCaptureCleanup = null;
+        if (demoTx) { try { demoTx.destroy(); } catch (e) {} demoTx = null; }
+        window.__demoTx = null;
         unlisten.forEach(fn => { try { fn(); } catch (e) {} });
         const stopped = invoke('capture_native_stop').catch(() => {});
         try { if (videoTrack) videoTrack.stop(); } catch (e) {}
@@ -7961,10 +8219,13 @@ function startDesktopCapture(match, opts) {
                     latest = buf;
                     draw();
                 } else if (kind === 4) {
+                    lastCfgBuf = buf;
+                    if (demoTx) demoTx.pushConfig(buf);
                     try { makeDecoder(JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 9)))); }
                     catch (e) { console.warn('[capture] настройка декодера:', e); }
                 } else if ((kind === 2 || kind === 3) && decoder && decoder.state === 'configured') {
                     const key = kind === 2;
+                    if (demoTx) demoTx.pushFrame(buf, kind);
                     if (needKey && !key) return;
                     // Декодер не успевает: пропускаем кадры до следующего ключевого, чтобы не копить задержку.
                     if (!key && decoder.decodeQueueSize > 8) { needKey = true; return; }
@@ -7974,7 +8235,9 @@ function startDesktopCapture(match, opts) {
                     } catch (e) { console.warn('[capture] decode:', e); needKey = true; }
                 }
             };
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec });
+            const directPath = wantCodec === 'h264' && demoDirectEnabled();
+            // netBpp: битрейт потока считается из размера кадра (бит на пиксель), а не «с запасом на повторное сжатие».
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec, netBpp: directPath ? (DEMO_NET_BPP[opts.priority] || DEMO_NET_BPP.auto) : undefined });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
@@ -7989,6 +8252,11 @@ function startDesktopCapture(match, opts) {
             window.__muteCaptureCleanup = cleanup;
             // Режим «Качество / Авто / Плавность»: подсказка кодеру, потолок битрейта и что жертвовать при нехватке канала.
             applyStreamMode(videoTrack, opts.priority, preset, true);
+            if (directPath) {
+                demoTx = createDemoTx(videoTrack);
+                window.__demoTx = demoTx;
+                if (lastCfgBuf) demoTx.pushConfig(lastCfgBuf);
+            }
             startVideoStream(stream);
             setTimeout(ensureVideoSenderQuality, 400);
             resolve(true);
@@ -8010,18 +8278,22 @@ function startVideoStream(stream) {
     const realTrack = activeVideoStream.getVideoTracks()[0];
     realTrack.onended = () => stopVideoStream();
 
-    // Меняем в локальном потоке заглушку на реальный трек — это важно для тех,
-    // кто присоединится к комнате ПОЗЖЕ: им звонок уйдёт уже с реальным видео.
-    if (localMediaStream.getVideoTracks().includes(placeholderVideoTrack)) {
-        localMediaStream.removeTrack(placeholderVideoTrack);
-    }
-    if (!localMediaStream.getVideoTracks().includes(realTrack)) {
-        localMediaStream.addTrack(realTrack);
-    }
+    // Демка «напрямую» (см. createDemoTx): видео уходит зрителям по DataConnection, а в WebRTC остаётся заглушка.
+    // Реальный трек получит только тот зритель, для которого прямой канал не заработал (делает сам createDemoTx).
+    if (!window.__demoTx) {
+        // Меняем в локальном потоке заглушку на реальный трек — это важно для тех,
+        // кто присоединится к комнате ПОЗЖЕ: им звонок уйдёт уже с реальным видео.
+        if (localMediaStream.getVideoTracks().includes(placeholderVideoTrack)) {
+            localMediaStream.removeTrack(placeholderVideoTrack);
+        }
+        if (!localMediaStream.getVideoTracks().includes(realTrack)) {
+            localMediaStream.addTrack(realTrack);
+        }
 
-    // А для тех, кто УЖЕ в звонке — просто подменяем трек в существующем
-    // соединении, без его пересоздания.
-    replaceVideoTrackForAllPeers(realTrack);
+        // А для тех, кто УЖЕ в звонке — просто подменяем трек в существующем
+        // соединении, без его пересоздания.
+        replaceVideoTrackForAllPeers(realTrack);
+    }
 
     // Если демонстрация экрана захвачена со звуком (системный аудиовывод) — передаём
     // его отдельным аудиотреком, подменяя тем же способом "слот" звука демонстрации.
@@ -8070,6 +8342,7 @@ function showLocalVideo(stream) {
 function stopVideoStream() {
     window.__videoMaxKbps = 0;
     window.__videoMaxFps = 0;
+    if (window.__demoTx) { try { window.__demoTx.destroy(); } catch (e) {} window.__demoTx = null; }
     // Если демонстрация шла через нативный захват десктопного клиента — останавливаем его.
     if (typeof window.__muteCaptureCleanup === 'function') window.__muteCaptureCleanup();
     if (activeVideoStream) {
@@ -12627,7 +12900,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function pickDemo() {
         if (typeof sharingPeers === 'undefined') return null;
         for (const id of sharingPeers) {
-            const st = remoteStreamsByPeer[id];
+            const st = getDemoRxStream(id) || remoteStreamsByPeer[id];
             const tr = st && st.getVideoTracks().find((x) => x.readyState === 'live');
             if (tr) return { id, track: tr, name: (connectedUsers[id] && connectedUsers[id].username) || '' };
         }
