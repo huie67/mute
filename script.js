@@ -1023,6 +1023,7 @@ let pendingAvatarFile = null; // выбранный файл аватарки, �
     };
     try { tauriWindow.onFocusChanged(({ payload }) => { windowHasFocus = !!payload; if (payload) windowMinimized = false; applyLowPerfState(); }); } catch (e) { /* ignore */ }
     try { tauriWindow.onResized(refreshWindowActivity); } catch (e) { /* ignore */ }
+    refreshWindowActivity(); // начальное состояние: окно может быть запущено не в фокусе
 
     if (minimizeBtn) minimizeBtn.addEventListener('click', () => { windowMinimized = true; applyLowPerfState(); tauriWindow.minimize(); });
     if (closeBtn) closeBtn.addEventListener('click', () => tauriWindow.close());
@@ -2418,16 +2419,19 @@ const VIDEO_QUALITY_PRESETS = {
     '720p30': { width: 1280, height: 720, frameRate: 30 },
     '720p60': { width: 1280, height: 720, frameRate: 60 },
     '1080p30': { width: 1920, height: 1080, frameRate: 30 },
-    '1080p60': { width: 1920, height: 1080, frameRate: 60 },
-    '1440p30': { width: 2560, height: 1440, frameRate: 30 },
-    '1440p60': { width: 2560, height: 1440, frameRate: 60 },
-    '2160p30': { width: 3840, height: 2160, frameRate: 30 }
+    '1080p60': { width: 1920, height: 1080, frameRate: 60 }
 };
 const VIDEO_SETTINGS_KEY = 'mute:videoSettings';
 function loadVideoSettings() {
     try {
         const raw = localStorage.getItem(VIDEO_SETTINGS_KEY);
-        return raw ? JSON.parse(raw) : {};
+        const data = raw ? JSON.parse(raw) : {};
+        // Максимум теперь Full HD: сохранённые раньше 2K/4K сами заменяются на 1080p с тем же FPS.
+        ['screenQuality', 'cameraQuality'].forEach((k) => {
+            const m = /^(\d+)p(\d+)$/.exec(data[k] || '');
+            if (m && Number(m[1]) > 1080) data[k] = '1080p' + (m[2] === '60' ? '60' : '30');
+        });
+        return data;
     } catch (e) { return {}; }
 }
 function saveVideoSettings(patch) {
@@ -5146,7 +5150,7 @@ function setupRemoteDemoAudio(stream, peerId) {
         remoteDemoAudioSources[peerId] = source;
         const gainNode = audioContext.createGain();
         const initialVolume = demoVolumes[peerId] ?? 100;
-        gainNode.gain.value = isDeafened ? 0 : (initialVolume / 100);
+        gainNode.gain.value = 0; // реальную громкость выставит refreshDemoAudioGains (звук только на полном экране)
         source.connect(gainNode);
         gainNode.connect(audioContext.destination);
 
@@ -5164,16 +5168,15 @@ function getFullscreenPeerId() {
     return el.id.slice('video-'.length);
 }
 
-// Громкость звука демонстрации у каждого собеседника управляется ползунком
-// (см. setupDemoVolumeControl) и запоминается в demoVolumes — раньше звук
-// демки был слышен только в полноэкранном режиме, теперь он всегда играет
-// с той громкостью, которую выставил слушатель (по умолчанию 100%).
-// Дефен по-прежнему полностью глушит всё входящее аудио, включая демку.
+// Звук демонстрации слышен только пока её плитка открыта на весь экран; громкость задаёт ползунок
+// (см. setupDemoVolumeControl, значение запоминается в demoVolumes). Вне полного экрана демка молчит.
+// Дефен полностью глушит всё входящее аудио, включая демку.
 function refreshDemoAudioGains() {
+    const fsPeer = getFullscreenPeerId();
     Object.keys(remoteGainNodes).forEach(id => {
         if (!remoteGainNodes[id]) return;
         const volumePercent = demoVolumes[id] ?? 100;
-        remoteGainNodes[id].gain.value = isDeafened ? 0 : (volumePercent / 100);
+        remoteGainNodes[id].gain.value = (isDeafened || id !== fsPeer) ? 0 : (volumePercent / 100);
     });
 }
 
@@ -5199,9 +5202,7 @@ function setupDemoVolumeControl(peerId) {
         const percent = parseInt(e.target.value, 10);
         demoVolumes[peerId] = percent;
         if (valueLabel) valueLabel.innerText = `${percent}%`;
-        if (remoteGainNodes[peerId]) {
-            remoteGainNodes[peerId].gain.value = isDeafened ? 0 : (percent / 100);
-        }
+        refreshDemoAudioGains();
         saveDemoVolumes();
     });
 
@@ -6381,56 +6382,6 @@ function callSdpTransform(sdp) {
     return preferH264(enableOpusDtx(sdp));
 }
 
-function describeVideoCodec(r, codec, dir) {
-    const mime = (codec && codec.mimeType ? codec.mimeType : '').replace(/^video\//i, '').toUpperCase();
-    const name = mime === 'H264' ? 'H.264' : (mime || '?');
-    const impl = (dir === 'out' ? r.encoderImplementation : r.decoderImplementation) || '';
-    const eff = dir === 'out' ? r.powerEfficientEncoder : r.powerEfficientDecoder;
-    // В Chromium аппаратный кодер/декодер отдаётся как ExternalEncoder/ExternalDecoder
-    // (или с флагом powerEfficient*), программные — OpenH264, libvpx, libaom, dav1d и т.п.
-    let how = '';
-    if (eff === true || /^External|MediaFoundation|D3D11|VideoToolbox|VAAPI|NVENC|AMF|QuickSync/i.test(impl)) how = 'видеокарта';
-    else if (impl || eff === false) how = 'процессор';
-    const parts = [name];
-    if (how) parts.push(how);
-    if (r.frameWidth && r.frameHeight) parts.push(r.frameWidth + '×' + r.frameHeight);
-    if (r.framesPerSecond) parts.push(Math.round(r.framesPerSecond) + ' FPS');
-    if (dir === 'out') {
-        if (r.qualityLimitationReason === 'cpu') parts.push('упёрлось в процессор');
-        else if (r.qualityLimitationReason === 'bandwidth') parts.push('упёрлось в сеть');
-    }
-    return { text: parts.join(' · '), tip: (dir === 'out' ? 'Кодер: ' : 'Декодер: ') + (impl || 'неизвестно') };
-}
-
-async function readVideoCodecInfo(pc, dir) {
-    const stats = await pc.getStats();
-    let best = null;
-    stats.forEach(r => {
-        if (r.type !== (dir === 'out' ? 'outbound-rtp' : 'inbound-rtp')) return;
-        if ((r.kind || r.mediaType) !== 'video') return;
-        if (!(r.frameWidth > 0)) return; // кадров ещё нет
-        const bytes = r.bytesSent || r.bytesReceived || 0;
-        if (!best || bytes > (best.bytesSent || best.bytesReceived || 0)) best = r;
-    });
-    if (!best) return null;
-    return describeVideoCodec(best, best.codecId ? stats.get(best.codecId) : null, dir);
-}
-
-function setCodecBadge(wrap, info, fallbackText) {
-    let b = wrap.querySelector('.video-codec-badge');
-    if (!b) {
-        b = document.createElement('div');
-        b.className = 'video-codec-badge';
-        wrap.appendChild(b);
-    }
-    const text = info ? info.text : fallbackText;
-    if (b.textContent !== text) {
-        b.textContent = text;
-        if (info) console.log('[Видео] ' + (wrap.id || 'видео') + ': ' + info.text + ' (' + info.tip + ')');
-    }
-    b.title = info ? info.tip : '';
-}
-
 // Видео демонстрации зрителям: по умолчанию WebRTC ограничивает битрейт 1080p примерно 2,5–5 Мбит/с
 // и долго «разгоняется», из-за чего картинка мыльная. Задаём потолок битрейта по выбранному качеству
 // и просим не снижать разрешение (для режима «плавность» — не снижать FPS).
@@ -6460,36 +6411,8 @@ function ensureVideoSenderQuality() {
     }
 }
 
-let codecBadgeBusy = false;
-async function updateCodecBadges() {
-    try { ensureVideoSenderQuality(); } catch (e) {}
-    if (codecBadgeBusy) return;
-    codecBadgeBusy = true;
-    try {
-        const local = document.getElementById('local-video-wrap');
-        if (local) {
-            let info = null;
-            for (const peerId in activeCalls) {
-                const pc = activeCalls[peerId] && activeCalls[peerId].peerConnection;
-                if (!pc) continue;
-                try { info = await readVideoCodecInfo(pc, 'out'); } catch (e) {}
-                if (info) break;
-            }
-            const capture = window.__captureEncoder && activeVideoStream ? ' | захват: ' + window.__captureEncoder : '';
-            setCodecBadge(local, info ? { text: info.text + capture, tip: info.tip } : null, 'кодек определится, когда кто-то подключится' + capture);
-        }
-        const remotes = document.querySelectorAll('#remote-videos .video-wrapper[id^="video-"]');
-        for (const wrap of remotes) {
-            const call = activeCalls[wrap.id.slice('video-'.length)];
-            if (!call || !call.peerConnection) continue;
-            let info = null;
-            try { info = await readVideoCodecInfo(call.peerConnection, 'in'); } catch (e) {}
-            setCodecBadge(wrap, info, 'кодек определяется…');
-        }
-    } catch (e) { /* ignore */ }
-    codecBadgeBusy = false;
-}
-setInterval(updateCodecBadges, 2000);
+// Параметры отправки (битрейт, режим деградации) подхватываются и у зрителей, зашедших после старта демки.
+setInterval(() => { try { ensureVideoSenderQuality(); } catch (e) {} }, 2000);
 
 function startCall(peerId) {
     if (!myPeer || myPeer.destroyed || !localMediaStream) { scheduleCallRetry(peerId); return; }
@@ -7389,13 +7312,8 @@ function parseQualityKey(key) {
     return m ? { res: m[1], fps: m[2] } : { res: '720', fps: '30' };
 }
 
-// 4K доступен только в 30 FPS (так в списке пресетов), поэтому 60 для него блокируем
-function syncStreamFpsOptions() {
-    const fps60 = streamEls.fps.querySelector('option[value="60"]');
-    const is4k = streamEls.res.value === '2160';
-    if (fps60) fps60.disabled = is4k;
-    if (is4k && streamEls.fps.value === '60') streamEls.fps.value = '30';
-}
+// Разрешения 720p и 1080p доступны и в 30, и в 60 FPS, блокировать нечего.
+function syncStreamFpsOptions() {}
 
 async function refreshStreamCameraList(preferId) {
     let devices = [];
@@ -7604,13 +7522,7 @@ function ensureDesktopSourcesBox() {
     refresh.title = 'Обновить список';
     refresh.textContent = 'Обновить';
     refresh.addEventListener('click', () => loadDesktopSources(true));
-    const wgcBtn = document.createElement('button');
-    wgcBtn.type = 'button';
-    wgcBtn.className = 'stream-src-refresh';
-    wgcBtn.title = 'Проверить новый нативный захват выбранного окна или экрана';
-    wgcBtn.textContent = 'Тест нового захвата';
-    wgcBtn.addEventListener('click', () => toggleWgcTest(wgcBtn));
-    head.append(tabs, wgcBtn, refresh);
+    head.append(tabs, refresh);
 
     const grid = document.createElement('div');
     grid.className = 'stream-src-grid';
@@ -7621,49 +7533,6 @@ function ensureDesktopSourcesBox() {
     return box;
 }
 
-// ---- Пробный запуск нового захвата (Windows Graphics Capture): предпросмотр и FPS ----
-let wgcTest = null;
-async function stopWgcTest() {
-    const t = wgcTest; wgcTest = null;
-    if (!t) return;
-    try { t.unlisten && t.unlisten(); } catch (e) {}
-    try { await window.__TAURI__.core.invoke('wgc_stop'); } catch (e) {}
-    t.panel.remove();
-    t.btn.textContent = 'Тест нового захвата';
-}
-async function toggleWgcTest(btn) {
-    if (wgcTest) { stopWgcTest(); return; }
-    if (!dsrc.selected) { uiAlert('Сначала выбери окно или экран'); return; }
-    const { invoke } = window.__TAURI__.core;
-    const panel = document.createElement('div');
-    panel.className = 'wgc-test';
-    const img = document.createElement('img');
-    img.alt = '';
-    const info = document.createElement('div');
-    info.textContent = 'Запуск…';
-    panel.append(img, info);
-    dsrc.box.appendChild(panel);
-    const t = wgcTest = { panel, btn, unlisten: null };
-    btn.textContent = 'Остановить тест';
-    const sid = 'wgctest' + Date.now();
-    let size = '';
-    try {
-        t.unlisten = await window.__TAURI__.event.listen('wgc-stats', (ev) => {
-            const p = ev.payload || {};
-            if (p.sid !== sid) return;
-            if (p.preview) { img.src = p.preview; size = p.width + '×' + p.height; }
-            info.textContent = (size ? size + ', ' : '') + 'FPS: ' + Number(p.fps || 0).toFixed(1);
-        });
-        await window.__TAURI__.event.listen('wgc-closed', () => { info.textContent = 'Окно закрыто'; });
-        await invoke('wgc_start', { source: dsrc.selected, sid });
-        setTimeout(() => { if (wgcTest === t && info.textContent === 'Запуск…') info.textContent = 'Кадров нет: окно не меняется или не захватывается'; }, 3000);
-    } catch (e) {
-        info.textContent = /not allowed by ACL/i.test(String(e))
-            ? 'Запущена старая сборка приложения: в ней нет нового захвата. Установи свежую сборку.'
-            : 'Ошибка: ' + String(e);
-    }
-}
-
 function showDesktopSources() {
     ensureDesktopSourcesBox().style.display = '';
     const saved = loadVideoSettings();
@@ -7672,7 +7541,6 @@ function showDesktopSources() {
 }
 
 function hideDesktopSources() {
-    stopWgcTest();
     dsrc.token++; // отменяет загрузку превью
     if (dsrc.box) dsrc.box.style.display = 'none';
 }
@@ -7995,20 +7863,12 @@ function startDesktopCapture(match, opts) {
             //  - H.264 (кодирует видеокарта): декодируем через WebCodecs и рисуем на canvas;
             //  - JPEG (запасной путь, если аппаратного кодера нет): рисуем через createImageBitmap.
             // Формат сообщения: [тип u8][значение u64 LE][данные]. Типы: 1 JPEG, 2/3 H.264 ключевой/обычный, 4 настройка декодера.
-            if (typeof VideoDecoder !== 'undefined' && !opts.forceJpeg && localStorage.getItem('mute:capture-codec') !== 'jpeg') {
+            if (typeof VideoDecoder !== 'undefined' && !opts.forceJpeg) {
                 try {
                     const sup = await VideoDecoder.isConfigSupported({ codec: 'avc1.640028', codedWidth: 1920, codedHeight: 1080, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true, avc: { format: 'annexb' } });
                     if (sup && sup.supported) wantCodec = 'h264';
                 } catch (e) { console.warn('[capture] проверка H.264:', e); }
             }
-            unlisten.push(await listen('wgc-encoder', (ev) => {
-                if (ev.payload.sid !== sid) return;
-                const p = ev.payload;
-                window.__captureEncoder = p.name + (p.mode === 'jpeg' && p.reason ? ' (' + p.reason + ')' : '');
-                console.log('[capture] кодирование кадров:', window.__captureEncoder);
-                if (p.mode === 'jpeg' && wantCodec === 'h264') showToast('Аппаратное кодирование H.264 недоступно: захват идёт через JPEG, нагрузка на процессор выше.', 7000);
-            }));
-
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d', { alpha: false });
             const ch = new Channel();
@@ -8082,7 +7942,7 @@ function startDesktopCapture(match, opts) {
                     } catch (e) { console.warn('[capture] decode:', e); needKey = true; }
                 }
             };
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: (wantCodec === 'h264' && localStorage.getItem('mute:capture-codec') === 'h264-cpu') ? 'h264-cpu' : wantCodec });
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
@@ -8494,6 +8354,11 @@ try {
 
 document.addEventListener('fullscreenchange', () => {
     refreshDemoAudioGains();
+    // На полном экране кнопка должна предлагать выйти, а не открыть ещё раз.
+    document.querySelectorAll('.fullscreen-btn').forEach((b) => {
+        const w = b.closest('.video-wrapper');
+        b.textContent = (w && w === document.fullscreenElement) ? 'Свернуть' : 'На весь экран';
+    });
 });
 
 // Сообщает остальным участникам комнаты раздельный статус: выключен ли у нас
@@ -11039,7 +10904,11 @@ function askNotifyPermission() {
 
 function showDesktopNotification(title, body, otherChannel, test) {
     if (!desktopNotifyOn && !test) return;
-    if (!test && document.hasFocus() && !document.hidden) {
+    // В WebView2 document.hasFocus() часто остаётся true, когда окно уже не активно (игра поверх, другое окно),
+    // поэтому в десктопном клиенте опираемся на события окна Tauri (windowIsInactive).
+    const inTauri = !!(window.__TAURI__ && window.__TAURI__.core);
+    const appActive = inTauri ? !windowIsInactive() : (document.hasFocus() && !document.hidden);
+    if (!test && appActive) {
         // Открытый канал и так перед глазами
         if (otherChannel) MuteUI.toast({ title, text: body, ms: 4500 });
         return;
