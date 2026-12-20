@@ -6650,7 +6650,7 @@ function renderRemoteVideoState(peerId) {
     const shownStream = getDemoRxStream(peerId) || remoteStream; // прямой поток H.264, если он идёт, иначе видеотрек WebRTC
     if (videoEl.srcObject !== shownStream) {
         videoEl.srcObject = shownStream;
-        videoEl.play().catch(err => console.log("[Внимание] Автоплей заблокирован:", err));
+        videoEl.play().catch(err => { if (err && err.name === 'AbortError') return; /* srcObject сменили (WebRTC -> прямой поток), это нормально */ console.log("[Внимание] Автоплей заблокирован:", err); });
     }
 }
 
@@ -6749,7 +6749,7 @@ function buildOffCallRows(users, room) {
         rememberProfile(m.username, m);
         row.innerHTML = `
             <div class="user-avatar-wrap" data-user="${escapeHtml(m.username)}">
-                <img src="${m.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(m.username)}`}" class="user-avatar" alt="">
+                <img src="${/^(https?:|data:|blob:|\/)/.test(m.avatar || '') ? m.avatar : `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(m.username)}`}" class="user-avatar" alt="">
                 <span class="presence-dot${m.online ? ' online' : ''}" title="${m.online ? 'В сети' : 'Не в сети'}"></span>
             </div>
             ${(() => {
@@ -7852,6 +7852,18 @@ function demoChunks(buf, id) {
     return out;
 }
 
+// Просим Rust выдать внеочередной ключевой кадр (вошёл зритель, кадр потерялся). Чаще раза в 400 мс не шлём.
+let demoKeyAt = 0;
+function demoRequestKey() {
+    const now = Date.now();
+    if (now - demoKeyAt < 400) return;
+    demoKeyAt = now;
+    try {
+        const t = window.__TAURI__;
+        if (t && t.core) t.core.invoke('wgc_request_key').catch(() => {});
+    } catch (e) {}
+}
+
 function setPeerVideoTrack(peerId, track) {
     const call = activeCalls[peerId];
     const pc = call && call.peerConnection;
@@ -7880,6 +7892,7 @@ function createDemoTx(realTrack) {
         p.needKey = true;
         setPeerVideoTrack(peerId, placeholderVideoTrack); // отдельный кодер браузера этому зрителю больше не нужен
         if (tx.cfg) sendChunks(p, demoChunks(tx.cfg, ++tx.msgId));
+        demoRequestKey(); // не ждём планового ключевого кадра
     };
     const sendChunks = (p, chunks) => {
         try { for (const c of chunks) p.conn.send(c); } catch (e) { console.warn('[Демка] отправка:', e); }
@@ -7892,6 +7905,7 @@ function createDemoTx(realTrack) {
         if (!conn) { toRtc(peerId, true); return; }
         conn.on('data', (d) => {
             if (d === 'ready') toData(peerId);
+            else if (d === 'key') demoRequestKey();
             else if (d === 'fail') toRtc(peerId, true);
         });
         conn.on('close', () => { if (tx.peers[peerId] === p && !tx.closed) toRtc(peerId, true); });
@@ -7899,6 +7913,7 @@ function createDemoTx(realTrack) {
     };
     tx.sync = () => {
         if (tx.closed) return;
+        for (const id in tx.peers) { if (tx.peers[id].mode === 'data' && tx.peers[id].needKey) { demoRequestKey(); break; } }
         for (const peerId in activeCalls) {
             if (peerId === myPeerId) continue;
             const call = activeCalls[peerId];
@@ -7912,6 +7927,9 @@ function createDemoTx(realTrack) {
                 delete tx.peers[peerId];
             } else if (p.mode === 'pending' && Date.now() - p.at > 6000) {
                 toRtc(peerId, false); // зритель не ответил: пока показываем старым путём, ответит позже — переключим
+            } else if (p.mode === 'rtc') {
+                // Звонок могли пересоздать (ICE упал): новый звонок стартует с заглушкой, возвращаем реальный трек.
+                setPeerVideoTrack(peerId, realTrack);
             }
         }
     };
@@ -7936,6 +7954,7 @@ function createDemoTx(realTrack) {
             if (dc.bufferedAmount > DEMO_BUF_LIMIT) {
                 // Зритель не успевает принимать: пропускаем кадр и ждём следующий ключевой.
                 p.needKey = true;
+                demoRequestKey();
                 const now = Date.now();
                 p.drops = p.drops.filter(t => now - t < 10000);
                 p.drops.push(now);
@@ -7979,6 +7998,14 @@ function attachDemoRxConn(conn) {
     if (demoRx[peerId]) closeDemoRx(peerId);
     const rx = { conn, canvas: null, ctx: null, stream: null, shown: false, decoder: null, cfg: null, needKey: true, errors: 0, parts: [] };
     demoRx[peerId] = rx;
+
+    let keyAskAt = 0;
+    const askKey = () => {
+        const now = Date.now();
+        if (now - keyAskAt < 500) return;
+        keyAskAt = now;
+        try { conn.send('key'); } catch (e) {}
+    };
 
     const fail = (why) => {
         console.warn('[Демка] приём напрямую не работает:', why);
@@ -8026,11 +8053,11 @@ function attachDemoRxConn(conn) {
         } else if ((kind === 2 || kind === 3) && rx.decoder && rx.decoder.state === 'configured') {
             const key = kind === 2;
             if (rx.needKey && !key) return;
-            if (!key && rx.decoder.decodeQueueSize > 8) { rx.needKey = true; return; } // не успеваем: ждём ключевой, чтобы не копить задержку
+            if (!key && rx.decoder.decodeQueueSize > 8) { rx.needKey = true; askKey(); return; } // не успеваем: ждём ключевой, чтобы не копить задержку
             if (key) rx.needKey = false;
             const ts = Number(new DataView(u8.buffer, u8.byteOffset, u8.byteLength).getBigUint64(1, true));
             try { rx.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data: u8.subarray(9) })); }
-            catch (e) { console.warn('[Демка] decode:', e); rx.needKey = true; }
+            catch (e) { console.warn('[Демка] decode:', e); rx.needKey = true; askKey(); }
         }
     };
 
