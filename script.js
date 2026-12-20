@@ -7828,14 +7828,6 @@ const DEMO_BUF_LIMIT = 1500000;    // сколько байт можно дер�
 const DEMO_NET_BPP = { detail: 0.16, auto: 0.12, motion: 0.09 }; // бит на пиксель для потока, который уходит зрителям
 const demoRx = {};                 // зритель: peerId демонстрирующего -> состояние приёма
 
-// Потолок QP кодера (меньше = чётче, но больше битрейт). Для опытов: localStorage.setItem('mute:maxQp', '22') и перезапустить демку.
-function demoMaxQp() {
-    try {
-        const v = parseInt(localStorage.getItem('mute:maxQp'), 10);
-        return v >= 10 && v <= 51 ? v : undefined;
-    } catch (e) { return undefined; }
-}
-
 function demoDirectEnabled() {
     try {
         return loadVideoSettings().demoDirect !== false && !!myPeer && !myPeer.destroyed
@@ -8000,38 +7992,6 @@ function closeDemoRx(peerId) {
     try { if (rx.stream) rx.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     renderRemoteVideoState(peerId); // вернёт плитку на обычный видеотрек WebRTC (если демка ещё идёт)
 }
-
-// Индикатор в углу плитки чужой демки: идёт ли прямой H.264, какое разрешение, битрейт и частота кадров.
-// Включить: в консоли setDemoHud(true), выключить: setDemoHud(false).
-function demoHudOn() {
-    try { return localStorage.getItem('mute:demoHud') === '1'; } catch (e) { return false; }
-}
-window.setDemoHud = (on) => {
-    try { localStorage.setItem('mute:demoHud', on ? '1' : '0'); } catch (e) {}
-    updateDemoHud();
-    return on ? 'индикатор включён' : 'индикатор выключен';
-};
-function updateDemoHud() {
-    const on = demoHudOn();
-    document.querySelectorAll('.video-wrapper[id^="video-"]').forEach((wrap) => {
-        let el = wrap.querySelector('.demo-hud');
-        if (!on) { if (el) el.remove(); return; }
-        if (!el) { el = document.createElement('div'); el.className = 'demo-hud'; wrap.appendChild(el); }
-        const rx = demoRx[wrap.id.slice(6)];
-        if (rx && rx.shown) {
-            const now = Date.now();
-            const prev = rx.hudPrev || { t: now - 1000, b: 0, f: 0 };
-            const dt = Math.max(0.2, (now - prev.t) / 1000);
-            const mbps = ((rx.bytes - prev.b) * 8 / 1e6 / dt).toFixed(1);
-            const fps = Math.round((rx.frames - prev.f) / dt);
-            rx.hudPrev = { t: now, b: rx.bytes, f: rx.frames };
-            el.textContent = `прямой H.264 · ${rx.w}×${rx.h} · ${mbps} Мбит/с · ${fps} к/с`;
-        } else {
-            el.textContent = 'WebRTC (прямой путь не активен)';
-        }
-    });
-}
-setInterval(updateDemoHud, 1000);
 
 function attachDemoRxConn(conn) {
     const peerId = conn.peer;
@@ -8306,7 +8266,7 @@ function startDesktopCapture(match, opts) {
             };
             const directPath = wantCodec === 'h264' && demoDirectEnabled();
             // netBpp: битрейт потока считается из размера кадра (бит на пиксель), а не «с запасом на повторное сжатие».
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec, netBpp: directPath ? (DEMO_NET_BPP[opts.priority] || DEMO_NET_BPP.auto) : undefined, maxQp: directPath ? demoMaxQp() : undefined });
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec, netBpp: directPath ? (DEMO_NET_BPP[opts.priority] || DEMO_NET_BPP.auto) : undefined });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
