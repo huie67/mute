@@ -5162,6 +5162,39 @@ function setupRemoteDemoAudio(stream, peerId) {
     }
 }
 
+// Чью демку слушаем (выбирается кликом по плитке). Пока ничего не выбрано, все демки молчат.
+let listenDemoPeer = null;
+
+function refreshDemoTiles() {
+    if (listenDemoPeer && !document.getElementById(`video-${listenDemoPeer}`)) listenDemoPeer = null;
+    // Две и больше плитки: показываем их все сразу сеткой (как в Discord).
+    remoteVideos.classList.toggle('multi-view', remoteVideos.children.length >= 2);
+    remoteVideos.querySelectorAll('.video-wrapper[id^="video-"]').forEach((w) => {
+        const on = w.id === `video-${listenDemoPeer}`;
+        w.classList.toggle('demo-listening', on);
+        w.title = on ? 'Нажмите, чтобы выключить звук' : 'Нажмите, чтобы слушать эту демку';
+        let badge = w.querySelector('.demo-listen-badge');
+        if (on && !badge) {
+            badge = document.createElement('div');
+            badge.className = 'demo-listen-badge';
+            badge.textContent = 'Звук включён';
+            w.appendChild(badge);
+        } else if (!on && badge) {
+            badge.remove();
+        }
+    });
+    refreshDemoAudioGains();
+}
+
+remoteVideos.addEventListener('click', (e) => {
+    const w = e.target.closest('.video-wrapper[id^="video-"]');
+    if (!w || e.target.closest('button, input, .demo-volume-popup')) return;
+    const id = w.id.slice('video-'.length);
+    listenDemoPeer = listenDemoPeer === id ? null : id;
+    refreshDemoTiles();
+});
+new MutationObserver(refreshDemoTiles).observe(remoteVideos, { childList: true });
+
 // Определяет, чей video-wrapper сейчас на полном экране (или null, если никто)
 function getFullscreenPeerId() {
     const el = document.fullscreenElement;
@@ -5169,15 +5202,15 @@ function getFullscreenPeerId() {
     return el.id.slice('video-'.length);
 }
 
-// Звук демонстрации слышен только пока её плитка открыта на весь экран; громкость задаёт ползунок
-// (см. setupDemoVolumeControl, значение запоминается в demoVolumes). Вне полного экрана демка молчит.
+// Звук демонстрации слышен только у демки, открытой на весь экран, или выбранной кликом по плитке (listenDemoPeer);
+// громкость задаёт ползунок (см. setupDemoVolumeControl, значение запоминается в demoVolumes). Остальные демки молчат.
 // Дефен полностью глушит всё входящее аудио, включая демку.
 function refreshDemoAudioGains() {
-    const fsPeer = getFullscreenPeerId();
+    const active = getFullscreenPeerId() || listenDemoPeer;
     Object.keys(remoteGainNodes).forEach(id => {
         if (!remoteGainNodes[id]) return;
         const volumePercent = demoVolumes[id] ?? 100;
-        remoteGainNodes[id].gain.value = (isDeafened || id !== fsPeer) ? 0 : (volumePercent / 100);
+        remoteGainNodes[id].gain.value = (isDeafened || id !== active) ? 0 : (volumePercent / 100);
     });
 }
 
@@ -7317,7 +7350,8 @@ const streamEls = {
     preview: document.getElementById('stream-preview'),
     previewVideo: document.getElementById('stream-preview-video'),
     previewNote: document.getElementById('stream-preview-note'),
-    screenNote: document.getElementById('stream-screen-note'),
+    mirrorGroup: document.getElementById('stream-mirror-group'),
+    mirror: document.getElementById('stream-mirror-check'),
     startBtn: document.getElementById('stream-start-btn'),
     cancelBtn: document.getElementById('stream-cancel-btn')
 };
@@ -7404,7 +7438,8 @@ function applyStreamKind(kind) {
     streamEls.deviceGroup.style.display = isCam ? '' : 'none';
     streamEls.preview.style.display = isCam ? '' : 'none';
     const desk = !isCam && isDesktopCaptureAvailable();
-    streamEls.screenNote.style.display = (isCam || desk) ? 'none' : '';
+    streamEls.mirrorGroup.style.display = isCam ? '' : 'none';
+    applyPreviewMirror();
     streamEls.audioGroup.style.display = isCam ? 'none' : '';
     streamEls.surfaceGroup.style.display = (isCam || desk) ? 'none' : '';
     const streamCard = streamSelectModal.querySelector('.stream-modal');
@@ -7421,16 +7456,16 @@ function applyStreamKind(kind) {
 // hint — подсказка кодеру WebRTC, degradation — что жертвовать при нехватке канала или процессора,
 // bpp — потолок битрейта в битах на пиксель (1080p30: 0,20 ≈ 12,4; 0,15 ≈ 9,3; 0,10 ≈ 6,2 Мбит/с; 1080p60 упирается в потолок 25 Мбит/с).
 const STREAM_MODES = {
-    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.20, text: 'Качество: максимум чёткости, текст и мелкие детали читаются. Битрейт выше; если канала не хватает, падает частота кадров.' },
-    auto: { hint: '', degradation: 'maintain-resolution', bpp: 0.15, text: 'Авто: разрешение держится как выбрано (720p или 1080p), при нехватке канала понемногу снижается частота кадров.' },
-    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.10, text: 'Плавность: частота кадров важнее чёткости. Битрейт ниже, меньше рывков на слабом канале, лучше для игр и видео.' }
+    detail: { hint: 'detail', degradation: 'maintain-resolution', bpp: 0.20 },
+    auto: { hint: '', degradation: 'maintain-resolution', bpp: 0.15 },
+    motion: { hint: 'motion', degradation: 'maintain-framerate', bpp: 0.10 }
 };
 
-function updateStreamModeHint() {
-    const el = document.getElementById('stream-priority-hint');
-    const m = STREAM_MODES[streamEls.priority.value] || STREAM_MODES.auto;
-    if (el) el.textContent = m.text;
+// Отражение камеры: в предпросмотре — через CSS, а в трансляции кадры зеркалятся на canvas (см. makeMirroredCameraStream).
+function applyPreviewMirror() {
+    streamEls.previewVideo.style.transform = (streamKind === 'cam' && streamEls.mirror.checked) ? 'scaleX(-1)' : '';
 }
+streamEls.mirror.addEventListener('change', applyPreviewMirror);
 
 // Применяет режим к видеодорожке и к параметрам отправки зрителям (их подхватывает ensureVideoSenderQuality).
 function applyStreamMode(track, priority, preset, screen) {
@@ -7445,12 +7480,11 @@ function applyStreamMode(track, priority, preset, screen) {
         window.__videoMaxFps = 0;
     }
 }
-streamEls.priority.addEventListener('change', updateStreamModeHint);
 
 function openStreamModal() {
     const saved = loadVideoSettings();
     streamEls.priority.value = STREAM_MODES[saved.streamPriority] ? saved.streamPriority : 'auto';
-    updateStreamModeHint();
+    streamEls.mirror.checked = saved.cameraMirror === true;
     streamEls.audio.checked = saved.streamAudio !== false;
     streamEls.surface.value = saved.streamSurface || 'auto';
     streamSelectModal.style.display = 'flex';
@@ -7475,7 +7509,7 @@ streamEls.startBtn.addEventListener('click', async () => {
 
     // Запоминаем выбор: следующий запуск открывается с теми же настройками, а страница настроек видео остаётся в синхроне
     const surface = streamEls.surface.value;
-    const patch = { streamKind: kind, streamPriority: priority, streamAudio: withAudio, streamSurface: surface };
+    const patch = { streamKind: kind, streamPriority: priority, streamAudio: withAudio, streamSurface: surface, cameraMirror: streamEls.mirror.checked };
     if (kind === 'screen') { patch.screenQuality = key; if (screenQualitySelect) screenQualitySelect.value = key; }
     else { patch.cameraQuality = key; if (cameraQualitySelect) cameraQualitySelect.value = key; if (deviceId) patch.cameraDeviceId = deviceId; }
     saveVideoSettings(patch);
@@ -7512,6 +7546,7 @@ streamEls.startBtn.addEventListener('click', async () => {
                 stream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); // выбранной камеры уже нет — берём любую
             }
         }
+        if (kind === 'cam' && streamEls.mirror.checked) stream = makeMirroredCameraStream(stream, preset.frameRate);
         const vt = stream.getVideoTracks()[0];
         applyStreamMode(vt, priority, preset, kind === 'screen');
         startVideoStream(stream);
@@ -7562,7 +7597,7 @@ function ensureDesktopSourcesBox() {
     const grid = document.createElement('div');
     grid.className = 'stream-src-grid';
     box.append(head, grid);
-    streamEls.screenNote.parentNode.insertBefore(box, streamEls.screenNote);
+    streamEls.preview.parentNode.insertBefore(box, streamEls.preview.nextSibling);
     dsrc.box = box;
     dsrc.grid = grid;
     return box;
@@ -8298,6 +8333,46 @@ function startDesktopCapture(match, opts) {
             fail((e && e.message) || String(e));
         }
     });
+}
+
+// Камера с отражением: кадры рисуются на canvas зеркально, поэтому отражённое видео видят и зрители, и ты сам.
+// Рисование идёт по таймеру, а не по requestAnimationFrame: тот замирает, когда окно свёрнуто.
+function makeMirroredCameraStream(src, fps) {
+    const camTrack = src.getVideoTracks()[0];
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = src;
+    video.play().catch(() => {});
+    const canvas = document.createElement('canvas');
+    const st = camTrack.getSettings();
+    canvas.width = st.width || 1280;
+    canvas.height = st.height || 720;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const rate = fps || 30;
+    const timer = setInterval(() => {
+        if (video.readyState < 2) return;
+        if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+        }
+        ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    }, Math.round(1000 / rate));
+    const out = canvas.captureStream(rate);
+    const outTrack = out.getVideoTracks()[0];
+    let done = false;
+    const cleanup = () => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        src.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+    };
+    const origStop = outTrack.stop.bind(outTrack);
+    outTrack.stop = () => { origStop(); cleanup(); };
+    camTrack.onended = () => { if (!done) { cleanup(); outTrack.dispatchEvent(new Event('ended')); } };
+    return out;
 }
 
 function startVideoStream(stream) {
