@@ -2737,17 +2737,42 @@ function stopNotifySound(key) {
 // доступно и для звуков входа/выхода из голосового канала.
 const NOTIFY_SETTINGS_KEY = 'mute:notifySettings';
 
+// Стартовые громкости снижены (звуки уведомлений, плейлист, саундпад). Чтобы это почувствовали и те,
+// у кого ползунки стоят на старых значениях по умолчанию, один раз сбрасываем ровно такие значения
+// на новые. Всё, что менялось вручную, не трогаем.
+(function migrateVolumeDefaultsV2() {
+    const FLAG = 'mute:volumeDefaultsV2';
+    try {
+        if (localStorage.getItem(FLAG)) return;
+        const OLD = { messageVolume: 0.5, joinVolume: 0.6, leaveVolume: 0.6, muteVolume: 0.5, deafenVolume: 0.5, screenshareVolume: 0.5, mentionVolume: 0.7, callstartVolume: 0.4 };
+        const raw = localStorage.getItem('mute:notifySettings');
+        if (raw) {
+            const s = JSON.parse(raw) || {};
+            let changed = false;
+            Object.keys(OLD).forEach((k) => { if (s[k] === OLD[k]) { delete s[k]; changed = true; } });
+            if (changed) localStorage.setItem('mute:notifySettings', JSON.stringify(s));
+        }
+        if (localStorage.getItem('mute_playlist_volume') === '70') localStorage.removeItem('mute_playlist_volume');
+        const spRaw = localStorage.getItem('mute_soundpad_meta_v1');
+        if (spRaw) {
+            const sp0 = JSON.parse(spRaw);
+            if (sp0 && sp0.master === 100) { sp0.master = 60; localStorage.setItem('mute_soundpad_meta_v1', JSON.stringify(sp0)); }
+        }
+        localStorage.setItem(FLAG, '1');
+    } catch (e) { /* не критично */ }
+})();
+
 // Описание каждого настраиваемого типа звука: под каким ключом хранить громкость,
 // свой файл и его имя в localStorage, и какая громкость по умолчанию.
 const CUSTOM_SOUND_TYPES = {
-    message: { volumeKey: 'messageVolume', customKey: 'customMessageSound', nameKey: 'customMessageSoundName', defaultVolume: 0.5 },
-    join: { volumeKey: 'joinVolume', customKey: 'customJoinSound', nameKey: 'customJoinSoundName', defaultVolume: 0.6 },
-    leave: { volumeKey: 'leaveVolume', customKey: 'customLeaveSound', nameKey: 'customLeaveSoundName', defaultVolume: 0.6 },
-    mute: { volumeKey: 'muteVolume', customKey: 'customMuteSound', nameKey: 'customMuteSoundName', defaultVolume: 0.5 },
-    deafen: { volumeKey: 'deafenVolume', customKey: 'customDeafenSound', nameKey: 'customDeafenSoundName', defaultVolume: 0.5 },
-    screenshare: { volumeKey: 'screenshareVolume', customKey: 'customScreenshareSound', nameKey: 'customScreenshareSoundName', defaultVolume: 0.5 },
-    mention: { volumeKey: 'mentionVolume', customKey: 'customMentionSound', nameKey: 'customMentionSoundName', defaultVolume: 0.7 },
-    callstart: { volumeKey: 'callstartVolume', customKey: 'customCallstartSound', nameKey: 'customCallstartSoundName', defaultVolume: 0.4 }
+    message: { volumeKey: 'messageVolume', customKey: 'customMessageSound', nameKey: 'customMessageSoundName', defaultVolume: 0.3 },
+    join: { volumeKey: 'joinVolume', customKey: 'customJoinSound', nameKey: 'customJoinSoundName', defaultVolume: 0.35 },
+    leave: { volumeKey: 'leaveVolume', customKey: 'customLeaveSound', nameKey: 'customLeaveSoundName', defaultVolume: 0.35 },
+    mute: { volumeKey: 'muteVolume', customKey: 'customMuteSound', nameKey: 'customMuteSoundName', defaultVolume: 0.3 },
+    deafen: { volumeKey: 'deafenVolume', customKey: 'customDeafenSound', nameKey: 'customDeafenSoundName', defaultVolume: 0.3 },
+    screenshare: { volumeKey: 'screenshareVolume', customKey: 'customScreenshareSound', nameKey: 'customScreenshareSoundName', defaultVolume: 0.3 },
+    mention: { volumeKey: 'mentionVolume', customKey: 'customMentionSound', nameKey: 'customMentionSoundName', defaultVolume: 0.45 },
+    callstart: { volumeKey: 'callstartVolume', customKey: 'customCallstartSound', nameKey: 'customCallstartSoundName', defaultVolume: 0.25 }
 };
 
 // ---------- Звук начала созвона: включение/выключение отдельно по каждому каналу ----------
@@ -3707,9 +3732,9 @@ function playlistVolumeToGain(percent) {
 function loadPlaylistVolumePercent() {
     try {
         const raw = localStorage.getItem(PLAYLIST_VOLUME_KEY);
-        const n = raw === null ? 70 : parseInt(raw, 10);
-        return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 70;
-    } catch (e) { return 70; }
+        const n = raw === null ? 50 : parseInt(raw, 10);
+        return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
+    } catch (e) { return 50; }
 }
 function setPlaylistVolumePercent(percent) {
     const clamped = Math.min(100, Math.max(0, percent));
@@ -5712,7 +5737,7 @@ function selectRoomButton(btn) {
     const displayName = btn.getAttribute('data-display-name') || roomName;
     roomButtons.forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.custom-room-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    btn.classList.add('mixer-open');
     const previousRoom = selectedRoom;
     const roomChanged = selectedRoom !== roomName;
     selectedRoom = roomName;
@@ -7653,7 +7678,7 @@ var refreshVolumeMixer = null;
         clearInterval(timer); timer = null;
         document.removeEventListener('mousedown', onDown, true);
         document.removeEventListener('keydown', onKey, true);
-        btn.classList.remove('active');
+        btn.classList.remove('mixer-open');
     }
     function onDown(e) { if (panel && !panel.contains(e.target) && !btn.contains(e.target)) close(); }
     function onKey(e) { if (e.key === 'Escape') close(); }
@@ -7696,7 +7721,7 @@ var refreshVolumeMixer = null;
         document.body.appendChild(panel);
         render(true);
         position();
-        btn.classList.add('active');
+        btn.classList.add('mixer-open');
         panel.addEventListener('input', onInput);
         panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.vm-range')) dragging = true; });
         window.addEventListener('pointerup', () => { dragging = false; render(false); }, true);
@@ -13663,7 +13688,7 @@ document.addEventListener('error', (e) => {
 const SP_META_KEY = 'mute_soundpad_meta_v1';
 const SP_MAX_BYTES = 10 * 1024 * 1024;
 const SP_MAX_SOUNDS = 100;
-let sp = { sounds: [], groups: [], master: 100 };
+let sp = { sounds: [], groups: [], master: 60 };
 try {
     const raw = JSON.parse(localStorage.getItem(SP_META_KEY) || 'null');
     if (raw && typeof raw === 'object') {

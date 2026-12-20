@@ -5536,16 +5536,16 @@ body .user-volume-popover, body .volume-mixer {
 
 /* Кнопка микшера: ручки плавно «выезжают» при открытии, при нажатии — упругий отклик */
 #mixer-btn .mx-k { transform-box: fill-box; transform-origin: center; transition: transform 0.38s cubic-bezier(0.3, 1.5, 0.5, 1); }
-#mixer-btn.active { color: var(--accent); }
-#mixer-btn.active .mx-k1 { transform: translateY(-6px); }
-#mixer-btn.active .mx-k2 { transform: translateY(7px); }
-#mixer-btn.active .mx-k3 { transform: translateY(-8px); }
+#mixer-btn.mixer-open { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#mixer-btn.mixer-open .mx-k1 { transform: translateY(-6px); }
+#mixer-btn.mixer-open .mx-k2 { transform: translateY(7px); }
+#mixer-btn.mixer-open .mx-k3 { transform: translateY(-8px); }
 #mixer-btn:hover .mx-k1 { transform: translateY(-2px); }
 #mixer-btn:hover .mx-k2 { transform: translateY(2px); }
 #mixer-btn:hover .mx-k3 { transform: translateY(-3px); }
-#mixer-btn.active:hover .mx-k1 { transform: translateY(-6px); }
-#mixer-btn.active:hover .mx-k2 { transform: translateY(7px); }
-#mixer-btn.active:hover .mx-k3 { transform: translateY(-8px); }
+#mixer-btn.mixer-open:hover .mx-k1 { transform: translateY(-6px); }
+#mixer-btn.mixer-open:hover .mx-k2 { transform: translateY(7px); }
+#mixer-btn.mixer-open:hover .mx-k3 { transform: translateY(-8px); }
 #mixer-btn.mixer-pop { animation: mixer-pop 0.34s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes mixer-pop { 0% { transform: scale(1); } 35% { transform: scale(0.84); } 100% { transform: scale(1); } }
 .volume-mixer.fade-in { animation: mixer-rise 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); transform-origin: bottom left; }
