@@ -2523,7 +2523,64 @@ function setRemoteLocallyMuted(username, muted) {
 }
 // Итоговая громкость голоса участника: 0 при дефене или локальном мьюте, иначе выставленная.
 function remoteGainValue(username) {
-    return (isDeafened || isRemoteLocallyMuted(username) || isUserMicRevoked(username)) ? 0 : getRemoteVolumePercent(username) / 100;
+    return (isDeafened || isRemoteLocallyMuted(username) || isUserMicRevoked(username)) ? 0 : volumePercentToGain(getRemoteVolumePercent(username));
+}
+
+// Ползунок громкости собеседника — по ощущаемой громкости, а не по амплитуде. Раньше gain был
+// равен процентам (200% = ×2 = всего +6 дБ), и на слух 100% и 200% почти не отличались.
+// Человеку «в два раза громче» соответствуют примерно +10 дБ, поэтому gain = (процент/100)^1,66:
+// 200% ≈ +10 дБ, 300% ≈ +16 дБ, 500% ≈ +23 дБ, 50% ≈ −10 дБ. 100% по-прежнему без изменений.
+const VOLUME_CURVE_EXP = Math.log2(Math.pow(10, 10 / 20));
+function volumePercentToGain(percent) {
+    const p = Math.max(0, Number(percent) || 0) / 100;
+    return p <= 0 ? 0 : Math.pow(p, VOLUME_CURVE_EXP);
+}
+function volumePercentToDbLabel(percent) {
+    const g = volumePercentToGain(percent);
+    if (g <= 0) return '−∞ дБ';
+    const db = Math.round(20 * Math.log10(g));
+    return (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(db) + ' дБ';
+}
+
+// Мягкий ограничитель на выходе голосов. При усилении сигнал собеседника (он уже нормализован
+// его браузером) упирался в 0 дБ и жёстко клиппировался — громче не становилось, только хрипело.
+// Линейно до 0,6, выше — плавное сжатие пиков (без авто-усиления, как у DynamicsCompressor).
+let remoteVoiceBus = null;
+let remoteVoiceBusCtx = null;
+function getRemoteVoiceBus() {
+    if (!audioContext) return null;
+    if (remoteVoiceBus && remoteVoiceBusCtx === audioContext) return remoteVoiceBus;
+    try {
+        const shaper = audioContext.createWaveShaper();
+        const N = 2048, knee = 0.6, curve = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+            const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x);
+            curve[i] = Math.sign(x) * (a <= knee ? a : knee + (1 - knee) * Math.tanh((a - knee) / (1 - knee)));
+        }
+        shaper.curve = curve;
+        shaper.oversample = '2x';
+        shaper.connect(audioContext.destination);
+        remoteVoiceBus = shaper;
+        remoteVoiceBusCtx = audioContext;
+        return shaper;
+    } catch (e) { return null; }
+}
+
+// Применяет громкость к голосу: и к конкретному peerId, и ко ВСЕМ соединениям с тем же ником
+// (например, зависшее старое соединение после перезахода или второе устройство) — раньше
+// менялся только один узел, и «не тот» продолжал играть со старой громкостью.
+function applyRemoteVoiceGains(username, peerId) {
+    Object.keys(remoteVoiceGainNodes).forEach((pid) => {
+        const node = remoteVoiceGainNodes[pid];
+        if (!node) return;
+        const un = (connectedUsers[pid] && connectedUsers[pid].username) || '';
+        if (pid === peerId || (username && un === username)) node.gain.value = remoteGainValue(un || username || '');
+    });
+}
+function setRemoteVolumeForUser(username, percent, peerId) {
+    saveRemoteVolume(username, percent);
+    applyRemoteVoiceGains(username, peerId);
+    try { if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {}); } catch (e) {}
 }
 // Участнику забрали микрофон — его звук не воспроизводим (на случай, если его клиент всё равно шлёт аудио).
 function isUserMicRevoked(username) {
@@ -5395,17 +5452,19 @@ async function setupRemoteAudioAnalyzer(stream, peerId) {
         const source = audioContext.createMediaStreamSource(micStream);
         remoteAudioSources[peerId] = source;
 
-        const remoteAnalyser = await createLevelMeterNode(audioContext);
-        source.connect(remoteAnalyser);
-        remoteAnalysers[peerId] = remoteAnalyser;
-        sendRemoteMeterRate(remoteAnalyser);
-
+        // Узел громкости создаём ДО асинхронной загрузки анализатора: если она упадёт, голос всё равно
+        // слышно, а ползунок громкости сразу есть что менять.
         const username = (connectedUsers[peerId] && connectedUsers[peerId].username) || '';
         const voiceGain = audioContext.createGain();
         voiceGain.gain.value = remoteGainValue(username);
         source.connect(voiceGain);
-        voiceGain.connect(audioContext.destination);
+        voiceGain.connect(getRemoteVoiceBus() || audioContext.destination);
         remoteVoiceGainNodes[peerId] = voiceGain;
+
+        const remoteAnalyser = await createLevelMeterNode(audioContext);
+        source.connect(remoteAnalyser);
+        remoteAnalysers[peerId] = remoteAnalyser;
+        sendRemoteMeterRate(remoteAnalyser);
 
         if (remoteAnalyser.__isWorklet) {
             processRemoteAudioLevel(peerId, remoteAnalyser);
@@ -6467,6 +6526,7 @@ socket.on('room users', (usersInRoom, room, meta) => {
         const un = (connectedUsers[pid] && connectedUsers[pid].username) || '';
         if (remoteVoiceGainNodes[pid]) remoteVoiceGainNodes[pid].gain.value = remoteGainValue(un);
     });
+    if (typeof refreshVolumeMixer === 'function') refreshVolumeMixer();
     // Профили (ник, баннер) собеседников по звонку: связываемся напрямую и применяем то, что уже пришло.
     if (currentUser.room) Object.keys(usersInRoom || {}).forEach(ensureProfileConn);
     applyPeerProfiles();
@@ -7425,7 +7485,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
     pop.innerHTML = `
         <div class="user-volume-popover-title">Громкость: <span style="color:${getUserColor(username)}">${escapeHtml(username)}</span></div>
         <input type="range" id="user-volume-range" min="0" max="500" step="1" value="${percent}">
-        <div class="user-volume-popover-value">${percent}%</div>
+        <div class="user-volume-popover-value">${percent}% · ${volumePercentToDbLabel(percent)}</div>
         <span class="profile-hint">Меняется только у вас — собеседник об этом не узнает</span>
         <button type="button" class="listen-invite-btn" id="user-profile-btn"><span>Открыть профиль</span></button>
         <button type="button" class="listen-invite-btn" id="user-local-mute-btn"></button>
@@ -7479,7 +7539,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
     localMuteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         setRemoteLocallyMuted(username, !isRemoteLocallyMuted(username));
-        if (remoteVoiceGainNodes[peerId]) remoteVoiceGainNodes[peerId].gain.value = remoteGainValue(username);
+        applyRemoteVoiceGains(username, peerId);
         const av = document.getElementById(`avatar-${peerId}`);
         const rowEl = av && av.closest('.voice-user-row');
         if (rowEl) rowEl.classList.toggle('local-muted', isRemoteLocallyMuted(username));
@@ -7490,16 +7550,154 @@ function openUserVolumePopover(peerId, anchorEl, username) {
     const valueLabel = pop.querySelector('.user-volume-popover-value');
     rangeInput.addEventListener('input', (e) => {
         const val = parseInt(e.target.value, 10);
-        valueLabel.innerText = `${val}%`;
-        saveRemoteVolume(username, val);
-        if (remoteVoiceGainNodes[peerId]) {
-            remoteVoiceGainNodes[peerId].gain.value = remoteGainValue(username);
-        }
+        valueLabel.innerText = `${val}% · ${volumePercentToDbLabel(val)}`;
+        setRemoteVolumeForUser(username, val, peerId);
     });
     rangeInput.addEventListener('click', (e) => e.stopPropagation());
 
     setTimeout(() => document.addEventListener('mousedown', onDocMouseDownForVolumePopover, true), 0);
 }
+
+// ---------- Микшер громкости (панель со стеклом/блюром) ----------
+// Одна панель вместо россыпи ползунков: громкость каждого участника, музыки, демки и микрофона.
+// Участники/музыка/демка меняются только у вас; микрофон — ваша исходящая громкость.
+var refreshVolumeMixer = null;
+(function setupVolumeMixer() {
+    const btn = document.getElementById('mixer-btn');
+    if (!btn) return;
+    let panel = null, sig = '', timer = null, dragging = false;
+
+    const peers = () => Object.keys(connectedUsers || {})
+        .filter((id) => id !== myPeerId && connectedUsers[id] && connectedUsers[id].username)
+        .map((id) => ({ id, name: connectedUsers[id].username, avatar: connectedUsers[id].avatar || '' }));
+    const sharers = () => Array.from(sharingPeers || []).filter((id) => id !== myPeerId && connectedUsers[id]);
+
+    function slider(kind, id, min, max, value, label) {
+        return `<input type="range" class="vm-range" data-kind="${kind}" data-id="${escapeHtml(String(id))}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${escapeHtml(label)}">`;
+    }
+    function build() {
+        const ps = peers(), ss = sharers();
+        const music = loadPlaylistVolumePercent();
+        const mic = Math.round((typeof micVolume === 'number' ? micVolume : 1) * 100);
+        let h = `<div class="vm-head"><span>Громкость</span><button type="button" class="vm-close" data-act="close" aria-label="Закрыть">×</button></div>`;
+        h += `<div class="vm-section"><div class="vm-title">Участники</div>`;
+        if (!ps.length) h += `<div class="vm-empty">В звонке пока никого</div>`;
+        ps.forEach((u) => {
+            const pct = getRemoteVolumePercent(u.name), muted = isRemoteLocallyMuted(u.name);
+            h += `<div class="vm-row${muted ? ' is-muted' : ''}" data-name="${escapeHtml(u.name)}">
+                <div class="vm-line"><span class="vm-name" style="color:${getUserColor(u.name)}">${escapeHtml(u.name)}</span>
+                <span class="vm-val" data-val-for="user:${escapeHtml(u.id)}">${pct}% · ${volumePercentToDbLabel(pct)}</span>
+                <button type="button" class="vm-mute${muted ? ' on' : ''}" data-act="mute" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}" title="${muted ? 'Включить звук' : 'Заглушить для себя'}">${volumeIconSvg(muted ? 0 : 100, 13)}</button></div>
+                ${slider('user', u.id, 0, 500, pct, 'Громкость ' + u.name)}</div>`;
+        });
+        h += `</div><div class="vm-section"><div class="vm-title">Музыка</div><div class="vm-row">
+            <div class="vm-line"><span class="vm-name">Плейлист</span><span class="vm-val" data-val-for="music:m">${music}%</span></div>
+            ${slider('music', 'm', 0, 100, music, 'Громкость музыки')}</div></div>`;
+        if (ss.length) {
+            h += `<div class="vm-section"><div class="vm-title">Демонстрация экрана</div>`;
+            ss.forEach((id) => {
+                const v = demoVolumes[id] ?? 100;
+                h += `<div class="vm-row"><div class="vm-line"><span class="vm-name" style="color:${getUserColor(connectedUsers[id].username)}">${escapeHtml(connectedUsers[id].username)}</span><span class="vm-val" data-val-for="demo:${escapeHtml(id)}">${v}%</span></div>
+                ${slider('demo', id, 0, 150, v, 'Громкость демки')}</div>`;
+            });
+            h += `</div>`;
+        }
+        h += `<div class="vm-section"><div class="vm-title">Мой микрофон</div><div class="vm-row">
+            <div class="vm-line"><span class="vm-name">Исходящая громкость</span><span class="vm-val" data-val-for="mic:m">${mic}%</span></div>
+            ${slider('mic', 'm', 0, 200, mic, 'Громкость микрофона')}</div></div>`;
+        h += `<div class="vm-note">Громкость участников, музыки и демки меняется только у вас.</div>`;
+        return h;
+    }
+    function signature() {
+        return JSON.stringify([peers().map((u) => [u.id, u.name, isRemoteLocallyMuted(u.name)]), sharers()]);
+    }
+    function render(force) {
+        if (!panel) return;
+        const s = signature();
+        if (!force && (s === sig || dragging)) return;
+        sig = s;
+        const top = panel.scrollTop;
+        panel.innerHTML = build();
+        panel.scrollTop = top;
+    }
+    function position() {
+        const r = btn.getBoundingClientRect();
+        const w = 300;
+        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+        panel.style.bottom = Math.max(8, window.innerHeight - r.top + 8) + 'px';
+    }
+    function close() {
+        if (!panel) return;
+        panel.remove(); panel = null;
+        clearInterval(timer); timer = null;
+        document.removeEventListener('mousedown', onDown, true);
+        document.removeEventListener('keydown', onKey, true);
+        btn.classList.remove('active');
+    }
+    function onDown(e) { if (panel && !panel.contains(e.target) && !btn.contains(e.target)) close(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    function setVal(kind, id, text) {
+        const el = panel && panel.querySelector(`[data-val-for="${kind}:${id}"]`);
+        if (el) el.textContent = text;
+    }
+
+    function onInput(e) {
+        const r = e.target.closest('.vm-range');
+        if (!r) return;
+        const kind = r.dataset.kind, id = r.dataset.id, v = parseInt(r.value, 10);
+        if (kind === 'user') {
+            const name = (connectedUsers[id] && connectedUsers[id].username) || '';
+            setRemoteVolumeForUser(name, v, id);
+            setVal('user', id, `${v}% · ${volumePercentToDbLabel(v)}`);
+        } else if (kind === 'music') {
+            setPlaylistVolumePercent(v);
+            setVal('music', id, `${v}%`);
+        } else if (kind === 'demo') {
+            demoVolumes[id] = v;
+            refreshDemoAudioGains(); saveDemoVolumes();
+            const own = document.getElementById(`demo-vol-slider-${id}`), lbl = document.getElementById(`demo-vol-value-${id}`);
+            if (own) own.value = v;
+            if (lbl) lbl.innerText = `${v}%`;
+            setVal('demo', id, `${v}%`);
+        } else if (kind === 'mic' && micVolumeSlider) {
+            micVolumeSlider.value = v;
+            micVolumeSlider.dispatchEvent(new Event('input', { bubbles: true }));
+            setVal('mic', id, `${v}%`);
+        }
+    }
+    function open() {
+        close();
+        panel = document.createElement('div');
+        panel.id = 'volume-mixer';
+        panel.className = 'volume-mixer fade-in';
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', 'Микшер громкости');
+        document.body.appendChild(panel);
+        render(true);
+        position();
+        btn.classList.add('active');
+        panel.addEventListener('input', onInput);
+        panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.vm-range')) dragging = true; });
+        window.addEventListener('pointerup', () => { dragging = false; render(false); }, true);
+        panel.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-act]');
+            if (!b) return;
+            if (b.dataset.act === 'close') close();
+            else if (b.dataset.act === 'mute') {
+                const name = b.dataset.name;
+                setRemoteLocallyMuted(name, !isRemoteLocallyMuted(name));
+                applyRemoteVoiceGains(name, b.dataset.id);
+                const av = document.getElementById(`avatar-${b.dataset.id}`), rowEl = av && av.closest('.voice-user-row');
+                if (rowEl) rowEl.classList.toggle('local-muted', isRemoteLocallyMuted(name));
+                render(true);
+            }
+        });
+        setTimeout(() => { document.addEventListener('mousedown', onDown, true); document.addEventListener('keydown', onKey, true); }, 0);
+        timer = setInterval(() => render(false), 1000);
+    }
+    btn.addEventListener('click', (e) => { e.stopPropagation(); panel ? close() : open(); });
+    refreshVolumeMixer = () => render(false);
+})();
 
 // ---------- Качество связи с участниками ----------
 // Раз в несколько секунд читаем статистику WebRTC каждого соединения: пинг (RTT) и долю
