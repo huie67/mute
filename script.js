@@ -7993,10 +7993,42 @@ function closeDemoRx(peerId) {
     renderRemoteVideoState(peerId); // вернёт плитку на обычный видеотрек WebRTC (если демка ещё идёт)
 }
 
+// Индикатор в углу плитки чужой демки: идёт ли прямой H.264, какое разрешение, битрейт и частота кадров.
+// Включить: в консоли setDemoHud(true), выключить: setDemoHud(false).
+function demoHudOn() {
+    try { return localStorage.getItem('mute:demoHud') === '1'; } catch (e) { return false; }
+}
+window.setDemoHud = (on) => {
+    try { localStorage.setItem('mute:demoHud', on ? '1' : '0'); } catch (e) {}
+    updateDemoHud();
+    return on ? 'индикатор включён' : 'индикатор выключен';
+};
+function updateDemoHud() {
+    const on = demoHudOn();
+    document.querySelectorAll('.video-wrapper[id^="video-"]').forEach((wrap) => {
+        let el = wrap.querySelector('.demo-hud');
+        if (!on) { if (el) el.remove(); return; }
+        if (!el) { el = document.createElement('div'); el.className = 'demo-hud'; wrap.appendChild(el); }
+        const rx = demoRx[wrap.id.slice(6)];
+        if (rx && rx.shown) {
+            const now = Date.now();
+            const prev = rx.hudPrev || { t: now - 1000, b: 0, f: 0 };
+            const dt = Math.max(0.2, (now - prev.t) / 1000);
+            const mbps = ((rx.bytes - prev.b) * 8 / 1e6 / dt).toFixed(1);
+            const fps = Math.round((rx.frames - prev.f) / dt);
+            rx.hudPrev = { t: now, b: rx.bytes, f: rx.frames };
+            el.textContent = `прямой H.264 · ${rx.w}×${rx.h} · ${mbps} Мбит/с · ${fps} к/с`;
+        } else {
+            el.textContent = 'WebRTC (прямой путь не активен)';
+        }
+    });
+}
+setInterval(updateDemoHud, 1000);
+
 function attachDemoRxConn(conn) {
     const peerId = conn.peer;
     if (demoRx[peerId]) closeDemoRx(peerId);
-    const rx = { conn, canvas: null, ctx: null, stream: null, shown: false, decoder: null, cfg: null, needKey: true, errors: 0, parts: [] };
+    const rx = { conn, canvas: null, ctx: null, stream: null, shown: false, decoder: null, cfg: null, needKey: true, errors: 0, parts: [], bytes: 0, frames: 0, w: 0, h: 0, hudPrev: null };
     demoRx[peerId] = rx;
 
     let keyAskAt = 0;
@@ -8015,6 +8047,7 @@ function attachDemoRxConn(conn) {
 
     const draw = (frame) => {
         const w = frame.displayWidth, h = frame.displayHeight;
+        rx.frames++; rx.w = w; rx.h = h;
         if (!rx.canvas) {
             rx.canvas = document.createElement('canvas');
             rx.ctx = rx.canvas.getContext('2d', { alpha: false });
@@ -8065,6 +8098,7 @@ function attachDemoRxConn(conn) {
         if (demoRx[peerId] !== rx) return;
         const u8 = d instanceof ArrayBuffer ? new Uint8Array(d) : (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : null);
         if (!u8 || u8.length < 8) return;
+        rx.bytes += u8.length;
         const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
         const idx = dv.getUint16(4, true), total = dv.getUint16(6, true);
         if (idx === 0) rx.parts = [];
