@@ -9,6 +9,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
 <title>Mute — оверлей</title>
 <style>
   :root {
+    --glass-blur: 12px;          /* тот же блюр, что у остальных блоков приложения */
     --accent: #5b8cff;
     --ok: #3ddc84;
     --danger: #ff5d6c;
@@ -16,6 +17,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     --muted: #a7adbb;
     --ov-bg-rgb: 18, 19, 26;     /* цвет окна приложения (задаётся из темы) */
     --ov-fg-rgb: 242, 244, 248;  /* цвет текста темы */
+    --glass-bg: rgba(var(--ov-bg-rgb), 0.5); /* как --glass-bg приложения: цвет окна на 50% */
   }
   * { box-sizing: border-box; }
   body.away .widget { display: none !important; }
@@ -52,25 +54,23 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   }
   body.edit .widget-label { display: block; }
 
-  /* Подложка цветом окна приложения (включается в настройках оверлея): стекло с блюром */
-  body.plate .widget {
-    background:
-      linear-gradient(155deg, rgba(var(--ov-fg-rgb), 0.12), rgba(var(--ov-fg-rgb), 0.03) 60%),
-      rgba(var(--ov-bg-rgb), 0.60);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
-    backdrop-filter: blur(20px) saturate(1.5);
-    border: 1px solid rgba(var(--ov-fg-rgb), 0.16);
-    border-radius: 18px;
-    padding: 10px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(var(--ov-fg-rgb), 0.12);
+  /* Подложка включается отдельно у каждого блока (класс .plate на самом блоке). Стекло и блюр такие же, как
+     у остальных блоков приложения. Размеры блока не меняются: контур рисуется box-shadow, а не рамкой,
+     отступы остаются прежними, обрезки по краю (overflow) нет — поэтому подпись над блоком не пропадает. */
+  .widget.plate {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(var(--ov-fg-rgb), 0.10), 0 8px 24px rgba(0, 0, 0, 0.28);
     --text: rgb(var(--ov-fg-rgb));
     --muted: rgba(var(--ov-fg-rgb), 0.65);
     color: var(--text);
   }
-  body.plate #w-video { padding: 0; overflow: hidden; }
-  body.plate .widget * { text-shadow: none !important; }
-  body.plate .music-kicker, body.plate .music-time { color: var(--text); }
-  body.plate .music-bar { background: rgba(var(--ov-fg-rgb), 0.25); box-shadow: none; }
+  #w-video.plate { border-radius: 12px; }
+  .widget.plate *:not(#demo-name) { text-shadow: none !important; }
+  .widget.plate .music-kicker, .widget.plate .music-time { color: var(--text); }
+  .widget.plate .music-bar { background: rgba(var(--ov-fg-rgb), 0.25); box-shadow: none; }
 
   /* Участники */
   #w-voice { min-width: 190px; max-width: 320px; }
@@ -124,9 +124,10 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   #demo-video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #demo-video.off { display: none; }
   #demo-name {
-    position: absolute; left: 8px; bottom: 6px; font-weight: 600; font-size: 13px;
+    position: absolute; left: 8px; bottom: 6px; font-weight: 600; font-size: 13px; color: #f2f4f8;
     text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9);
   }
+  #demo-name:not(:empty) { padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); }
   #demo-ph { display: none; position: absolute; inset: 0; place-items: center; color: #cfd4df; font-size: 14px; }
   body.edit #demo-ph { display: grid; }
 
@@ -140,14 +141,13 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     --muted: rgba(var(--ov-fg-rgb), 0.65);
     color: var(--text);
     background:
-      linear-gradient(160deg, rgba(var(--ov-fg-rgb), 0.10), rgba(var(--ov-fg-rgb), 0.02) 55%),
-      rgba(var(--ov-bg-rgb), 0.72);
-    -webkit-backdrop-filter: blur(28px) saturate(1.5);
-    backdrop-filter: blur(28px) saturate(1.5);
-    border: 1px solid rgba(var(--ov-fg-rgb), 0.18);
-    border-radius: 22px;
+      rgba(var(--ov-bg-rgb), 0.82);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid rgba(var(--ov-fg-rgb), 0.14);
+    border-radius: 20px;
     padding: 16px 18px;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(var(--ov-fg-rgb), 0.12);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
     cursor: default;
   }
   body.edit #panel { display: block; animation: panelIn 0.2s cubic-bezier(0.2, 0, 0, 1); }
@@ -164,7 +164,6 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     padding: 12px; border-radius: 14px;
     background: rgba(var(--ov-fg-rgb), 0.07);
     border: 1px solid rgba(var(--ov-fg-rgb), 0.10);
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
   .phead, .popt { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
   .phead { font-weight: 700; font-size: 14px; }
@@ -245,20 +244,22 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     <div class="slider"><span>Прозрачность: <b class="v-opacity"></b></span><input type="range" class="r-opacity" min="20" max="100" step="5"></div>
     <div class="slider"><span>Размер: <b class="v-scale"></b></span><input type="range" class="r-scale" min="60" max="200" step="5"></div>
     <label class="popt"><span>Только говорящие</span><input type="checkbox" id="c-only-speaking"></label>
+    <label class="popt"><span>Подложка</span><input type="checkbox" class="c-plate"></label>
   </section>
   <section class="pblock prow" data-key="music">
     <label class="phead"><span>Музыка</span><input type="checkbox" class="c-visible"></label>
     <div class="slider"><span>Прозрачность: <b class="v-opacity"></b></span><input type="range" class="r-opacity" min="20" max="100" step="5"></div>
     <div class="slider"><span>Размер: <b class="v-scale"></b></span><input type="range" class="r-scale" min="60" max="200" step="5"></div>
+    <label class="popt"><span>Подложка</span><input type="checkbox" class="c-plate"></label>
   </section>
   <section class="pblock prow" data-key="video">
     <label class="phead"><span>Демонстрация экрана</span><input type="checkbox" class="c-visible"></label>
     <div class="slider"><span>Прозрачность: <b class="v-opacity"></b></span><input type="range" class="r-opacity" min="20" max="100" step="5"></div>
     <div class="slider"><span>Размер: <b class="v-scale"></b></span><input type="range" class="r-scale" min="60" max="200" step="5"></div>
+    <label class="popt"><span>Подложка</span><input type="checkbox" class="c-plate"></label>
   </section>
   </div>
   <div class="pfoot">
-    <label class="popt"><span>Фон блоков цветом окна</span><input type="checkbox" id="c-plate"></label>
     <div class="pbtns">
       <button type="button" id="b-reset">Сбросить</button>
       <button type="button" class="primary" id="b-done">Готово</button>
@@ -274,11 +275,10 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
 
   var STORAGE_KEY = 'mute_overlay_v1';
   var DEFAULTS = {
-    voice: { x: 0.015, y: 0.30, opacity: 100, scale: 100, visible: true },
-    music: { x: 0.015, y: 0.88, opacity: 100, scale: 100, visible: true },
-    video: { x: 0.70, y: 0.30, opacity: 100, scale: 100, visible: false },
-    onlySpeaking: false,
-    plate: false
+    voice: { x: 0.015, y: 0.30, opacity: 100, scale: 100, visible: true, plate: false },
+    music: { x: 0.015, y: 0.88, opacity: 100, scale: 100, visible: true, plate: false },
+    video: { x: 0.70, y: 0.30, opacity: 100, scale: 100, visible: false, plate: false },
+    onlySpeaking: false
   };
 
   var KEYS = ['voice', 'music', 'video'];
@@ -294,7 +294,8 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       }
     });
     if (typeof raw.onlySpeaking === 'boolean') s.onlySpeaking = raw.onlySpeaking;
-    if (typeof raw.plate === 'boolean') s.plate = raw.plate;
+    // Старая общая настройка «подложка» (одна на все блоки) переносится на каждый блок, где своей ещё нет.
+    if (raw.plate === true) KEYS.forEach(function (k) { if (!(raw[k] && typeof raw[k].plate === 'boolean')) s[k].plate = true; });
     return s;
   }
   function load() {
@@ -375,7 +376,7 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   ];
 
   function render() {
-    document.body.classList.toggle('plate', !!settings.plate);
+    applyPlates();
     // Выключенный блок вообще не рисуем (ни DOM, ни обновлений). В режиме настройки показываем
     // приглушённым, чтобы его можно было включить обратно.
     var on = function (k) { return settings[k].visible || editing; };
@@ -431,7 +432,12 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     if (editing && hidden) el.classList.add('hidden'); // в edit CSS показывает приглушённым
   }
 
+  function applyPlates() {
+    KEYS.forEach(function (key) { els[key].classList.toggle('plate', !!settings[key].plate); });
+  }
+
   function applyLayout() {
+    applyPlates();
     KEYS.forEach(function (key) {
       var s = settings[key], el = els[key];
       el.style.opacity = String(s.opacity / 100);
@@ -484,13 +490,13 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     document.querySelectorAll('.prow').forEach(function (row) {
       var s = settings[row.getAttribute('data-key')];
       row.querySelector('.c-visible').checked = s.visible;
+      row.querySelector('.c-plate').checked = !!s.plate;
       row.querySelector('.r-opacity').value = s.opacity;
       row.querySelector('.r-scale').value = s.scale;
       row.querySelector('.v-opacity').textContent = s.opacity + '%';
       row.querySelector('.v-scale').textContent = s.scale + '%';
     });
     document.getElementById('c-only-speaking').checked = settings.onlySpeaking;
-    document.getElementById('c-plate').checked = settings.plate;
   }
 
   document.querySelectorAll('.prow').forEach(function (row) {
@@ -498,6 +504,9 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     row.querySelector('.c-visible').addEventListener('change', function (e) {
       settings[key].visible = e.target.checked; save(); render(); applyLayout();
       notifyConfig(); syncVideo();
+    });
+    row.querySelector('.c-plate').addEventListener('change', function (e) {
+      settings[key].plate = e.target.checked; save(); applyPlates(); applyLayout(); notifyConfig();
     });
     row.querySelector('.r-opacity').addEventListener('input', function (e) {
       settings[key].opacity = parseInt(e.target.value, 10);
@@ -510,7 +519,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       applyLayout(); save();
     });
   });
-  document.getElementById('c-plate').addEventListener('change', function (e) { settings.plate = e.target.checked; save(); render(); applyLayout(); });
   document.getElementById('c-only-speaking').addEventListener('change', function (e) {
     settings.onlySpeaking = e.target.checked; save(); render();
   });
