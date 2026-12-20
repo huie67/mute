@@ -2490,10 +2490,31 @@ function loadRemoteVolumes() {
     } catch (e) { remoteVolumesCache = {}; }
     return remoteVolumesCache;
 }
+// Максимум громкости собеседника — 200% (раньше было 500%, ранее сохранённые значения выше обрезаются).
+const REMOTE_VOLUME_MAX = 200;
 function getRemoteVolumePercent(username) {
     const all = loadRemoteVolumes();
     const key = username || '';
-    return (key in all) ? all[key] : 100;
+    const v = (key in all) ? Number(all[key]) : 100;
+    return Math.min(REMOTE_VOLUME_MAX, Math.max(0, Number.isFinite(v) ? v : 100));
+}
+// Участник «беззвучен» для нас: заглушен вручную или громкость на нуле.
+function isRemoteSilenced(username) {
+    return isRemoteLocallyMuted(username) || getRemoteVolumePercent(username) <= 0;
+}
+const SPEAKER_OFF_ICON_SVG = `<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><line x1="16" y1="9" x2="22" y2="15"></line><line x1="22" y1="9" x2="16" y2="15"></line></svg>`;
+// Обновляет у всех участников значок «динамик с крестиком» у аватарки и затемнение строки.
+function refreshLocalMuteUi() {
+    Object.keys(connectedUsers || {}).forEach((id) => {
+        if (id === myPeerId) return;
+        const u = connectedUsers[id];
+        const silenced = !!(u && u.username && isRemoteSilenced(u.username));
+        const badge = document.getElementById(`local-badge-${id}`);
+        if (badge) badge.classList.toggle('visible', silenced);
+        const av = document.getElementById(`avatar-${id}`);
+        const holder = av && av.closest('.voice-user-row, .call-strip-item');
+        if (holder) holder.classList.toggle('local-muted', silenced);
+    });
 }
 let remoteVolumeSaveTimer = null;
 function saveRemoteVolume(username, percent) {
@@ -2580,6 +2601,7 @@ function applyRemoteVoiceGains(username, peerId) {
 function setRemoteVolumeForUser(username, percent, peerId) {
     saveRemoteVolume(username, percent);
     applyRemoteVoiceGains(username, peerId);
+    refreshLocalMuteUi();
     try { if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {}); } catch (e) {}
 }
 // Участнику забрали микрофон — его звук не воспроизводим (на случай, если его клиент всё равно шлёт аудио).
@@ -7161,7 +7183,7 @@ function buildOffCallRows(users, room) {
 // в звонке): без id (чтобы не дублировать id строк основного списка) и без громкости.
 function buildVoiceUserRow(id, user, interactive = true) {
     const row = document.createElement('div');
-    row.className = 'voice-user-row' + (interactive && id !== myPeerId && isRemoteLocallyMuted(user.username) ? ' local-muted' : '');
+    row.className = 'voice-user-row' + (interactive && id !== myPeerId && isRemoteSilenced(user.username) ? ' local-muted' : '');
     const ids = (kind) => interactive ? `id="${kind}-${id}"` : '';
     const nq = (interactive && id !== myPeerId) ? netQualityByPeer[id] : null;
     let netQualityHtml = (interactive && id !== myPeerId)
@@ -7182,6 +7204,7 @@ function buildVoiceUserRow(id, user, interactive = true) {
             <img src="${user.avatar || 'https://api.dicebear.com/7.x/identicon/svg?seed=def'}" class="user-avatar" ${ids('avatar')} alt="">
             <span class="status-badge mic-mute-badge${(user.micMuted && !user.deafened) ? ' visible' : ''}" ${ids('mic-badge')} title="Микрофон выключен">${MIC_OFF_ICON_SVG}</span>
             <span class="status-badge deafen-badge${user.deafened ? ' visible' : ''}" ${ids('deafen-badge')} title="Наушники выключены">${DEAFEN_OFF_ICON_SVG}</span>
+            ${(interactive && id !== myPeerId) ? `<span class="status-badge local-mute-badge${(user.username && isRemoteSilenced(user.username)) ? ' visible' : ''}" id="local-badge-${id}" title="Вы не слышите этого участника">${SPEAKER_OFF_ICON_SVG}</span>` : ''}
         </div>
         ${mainNameHtml}
         ${user.micRevoked ? '<span class="mic-revoked-tag" title="Модератор отключил этому участнику микрофон">без микрофона</span>' : ''}
@@ -7256,7 +7279,7 @@ function renderCallStrip() {
         if (!u) return;
         const name = u.username ? shownName(u.username) : 'Участник';
         const item = document.createElement('div');
-        item.className = 'call-strip-item' + (id !== myPeerId && u.username && isRemoteLocallyMuted(u.username) ? ' local-muted' : '');
+        item.className = 'call-strip-item' + (id !== myPeerId && u.username && isRemoteSilenced(u.username) ? ' local-muted' : '');
         item.dataset.name = name;
         item.dataset.color = u.username ? getUserColor(u.username) : '';
         item.title = id === myPeerId ? `${name} (вы)` : `${name} — нажмите: громкость`;
@@ -7266,6 +7289,7 @@ function renderCallStrip() {
                 <img src="${escapeHtml(u.avatar || 'https://api.dicebear.com/7.x/identicon/svg?seed=def')}" class="user-avatar" id="avatar-${id}" alt="">
                 <span class="status-badge mic-mute-badge${(u.micMuted && !u.deafened) ? ' visible' : ''}" id="mic-badge-${id}">${MIC_OFF_ICON_SVG}</span>
                 <span class="status-badge deafen-badge${u.deafened ? ' visible' : ''}" id="deafen-badge-${id}">${DEAFEN_OFF_ICON_SVG}</span>
+                ${id !== myPeerId ? `<span class="status-badge local-mute-badge${(u.username && isRemoteSilenced(u.username)) ? ' visible' : ''}" id="local-badge-${id}">${SPEAKER_OFF_ICON_SVG}</span>` : ''}
             </div>`;
         item.addEventListener('click', () => {
             if (id === myPeerId) { if (u.username) openProfileCard(u.username, u.avatar || ''); return; }
@@ -7484,7 +7508,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
     pop.className = 'user-volume-popover fade-in';
     pop.innerHTML = `
         <div class="user-volume-popover-title">Громкость: <span style="color:${getUserColor(username)}">${escapeHtml(username)}</span></div>
-        <input type="range" id="user-volume-range" min="0" max="500" step="1" value="${percent}">
+        <input type="range" id="user-volume-range" min="0" max="200" step="1" value="${percent}">
         <div class="user-volume-popover-value">${percent}% · ${volumePercentToDbLabel(percent)}</div>
         <span class="profile-hint">Меняется только у вас — собеседник об этом не узнает</span>
         <button type="button" class="listen-invite-btn" id="user-profile-btn"><span>Открыть профиль</span></button>
@@ -7540,9 +7564,7 @@ function openUserVolumePopover(peerId, anchorEl, username) {
         e.stopPropagation();
         setRemoteLocallyMuted(username, !isRemoteLocallyMuted(username));
         applyRemoteVoiceGains(username, peerId);
-        const av = document.getElementById(`avatar-${peerId}`);
-        const rowEl = av && av.closest('.voice-user-row');
-        if (rowEl) rowEl.classList.toggle('local-muted', isRemoteLocallyMuted(username));
+        refreshLocalMuteUi();
         refreshLocalMuteBtn();
     });
 
@@ -7588,7 +7610,7 @@ var refreshVolumeMixer = null;
                 <div class="vm-line"><span class="vm-name" style="color:${getUserColor(u.name)}">${escapeHtml(u.name)}</span>
                 <span class="vm-val" data-val-for="user:${escapeHtml(u.id)}">${pct}% · ${volumePercentToDbLabel(pct)}</span>
                 <button type="button" class="vm-mute${muted ? ' on' : ''}" data-act="mute" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}" title="${muted ? 'Включить звук' : 'Заглушить для себя'}">${volumeIconSvg(muted ? 0 : 100, 13)}</button></div>
-                ${slider('user', u.id, 0, 500, pct, 'Громкость ' + u.name)}</div>`;
+                ${slider('user', u.id, 0, REMOTE_VOLUME_MAX, pct, 'Громкость ' + u.name)}</div>`;
         });
         h += `</div><div class="vm-section"><div class="vm-title">Музыка</div><div class="vm-row">
             <div class="vm-line"><span class="vm-name">Плейлист</span><span class="vm-val" data-val-for="music:m">${music}%</span></div>
@@ -7605,7 +7627,6 @@ var refreshVolumeMixer = null;
         h += `<div class="vm-section"><div class="vm-title">Мой микрофон</div><div class="vm-row">
             <div class="vm-line"><span class="vm-name">Исходящая громкость</span><span class="vm-val" data-val-for="mic:m">${mic}%</span></div>
             ${slider('mic', 'm', 0, 200, mic, 'Громкость микрофона')}</div></div>`;
-        h += `<div class="vm-note">Громкость участников, музыки и демки меняется только у вас.</div>`;
         return h;
     }
     function signature() {
@@ -7687,15 +7708,19 @@ var refreshVolumeMixer = null;
                 const name = b.dataset.name;
                 setRemoteLocallyMuted(name, !isRemoteLocallyMuted(name));
                 applyRemoteVoiceGains(name, b.dataset.id);
-                const av = document.getElementById(`avatar-${b.dataset.id}`), rowEl = av && av.closest('.voice-user-row');
-                if (rowEl) rowEl.classList.toggle('local-muted', isRemoteLocallyMuted(name));
+                refreshLocalMuteUi();
                 render(true);
             }
         });
         setTimeout(() => { document.addEventListener('mousedown', onDown, true); document.addEventListener('keydown', onKey, true); }, 0);
         timer = setInterval(() => render(false), 1000);
     }
-    btn.addEventListener('click', (e) => { e.stopPropagation(); panel ? close() : open(); });
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.classList.remove('mixer-pop'); void btn.offsetWidth; btn.classList.add('mixer-pop');
+        panel ? close() : open();
+    });
+    btn.addEventListener('animationend', () => btn.classList.remove('mixer-pop'));
     refreshVolumeMixer = () => render(false);
 })();
 

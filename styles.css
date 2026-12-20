@@ -597,7 +597,7 @@
         .net-quality.q-unknown { background: #6b7280; opacity: 0.4; }
         html.no-net-quality .net-quality { display: none; }
         /* Участник, заглушённый только для себя */
-        .voice-user-row.local-muted .voice-user-name { opacity: 0.55; text-decoration: line-through; }
+        .voice-user-row.local-muted .voice-user-name { opacity: 0.55; }
 
         .voice-user-row {
             display: flex;
@@ -5530,3 +5530,28 @@ body .user-volume-popover, body .volume-mixer {
 .vm-mute.on { color: var(--danger); }
 .vm-range { width: 100%; min-width: 0; height: 18px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
 .vm-empty, .vm-note { font-size: 11.5px; color: var(--text-faint); }
+
+/* Значок «динамик с крестиком» — участник заглушён для нас или его громкость на нуле (слева снизу у аватарки) */
+.local-mute-badge { left: -2px; right: auto; }
+
+/* Кнопка микшера: ручки плавно «выезжают» при открытии, при нажатии — упругий отклик */
+#mixer-btn .mx-k { transform-box: fill-box; transform-origin: center; transition: transform 0.38s cubic-bezier(0.3, 1.5, 0.5, 1); }
+#mixer-btn.active { color: var(--accent); }
+#mixer-btn.active .mx-k1 { transform: translateY(-6px); }
+#mixer-btn.active .mx-k2 { transform: translateY(7px); }
+#mixer-btn.active .mx-k3 { transform: translateY(-8px); }
+#mixer-btn:hover .mx-k1 { transform: translateY(-2px); }
+#mixer-btn:hover .mx-k2 { transform: translateY(2px); }
+#mixer-btn:hover .mx-k3 { transform: translateY(-3px); }
+#mixer-btn.active:hover .mx-k1 { transform: translateY(-6px); }
+#mixer-btn.active:hover .mx-k2 { transform: translateY(7px); }
+#mixer-btn.active:hover .mx-k3 { transform: translateY(-8px); }
+#mixer-btn.mixer-pop { animation: mixer-pop 0.34s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mixer-pop { 0% { transform: scale(1); } 35% { transform: scale(0.84); } 100% { transform: scale(1); } }
+.volume-mixer.fade-in { animation: mixer-rise 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); transform-origin: bottom left; }
+@keyframes mixer-rise { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    #mixer-btn .mx-k { transition: none; }
+    #mixer-btn.mixer-pop, .volume-mixer.fade-in { animation: none; }
+}
+html.low-perf-active #mixer-btn .mx-k { transition: none; }
