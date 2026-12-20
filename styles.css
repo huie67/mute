@@ -5476,11 +5476,15 @@ body .ui-tip {
 
         /* Наборы звуков */
         .sound-preset-bar {
-            padding: 10px;
+            padding: 12px;
             margin-bottom: 8px;
-            border-radius: var(--radius-sm);
-            background: var(--bg-input);
-            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-md, 12px);
+            /* Светлая «стеклянная» подложка с блюром — как остальные блоки */
+            background: color-mix(in srgb, var(--text) 12%, var(--glass-bg, transparent));
+            border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+            -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.2);
+            backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.2);
+            box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent);
         }
         .sound-preset-head { display: flex; align-items: center; gap: 10px; }
         .sound-preset-title { font-size: 12.5px; font-weight: 600; color: var(--text); flex-shrink: 0; }
@@ -5491,7 +5495,7 @@ body .ui-tip {
             font-size: 11.5px;
             border-radius: 6px;
             border: 0;
-            background: var(--btn);
+            background: color-mix(in srgb, var(--text) 14%, transparent);
             color: var(--text);
             font-weight: 600;
             cursor: pointer;
@@ -5555,3 +5559,12 @@ body .user-volume-popover, body .volume-mixer {
     #mixer-btn.mixer-pop, .volume-mixer.fade-in { animation: none; }
 }
 html.low-perf-active #mixer-btn .mx-k { transition: none; }
+
+
+/* ---- «Не в звонке» поднимается к самой шапке, если в звонке никого нет ---- */
+.voice-users-list > .voice-offcall-divider:first-child {
+    margin-top: 0; padding-top: 0; border-top: 0;
+}
+.voice-users-list > .voice-offcall-divider:first-child + .voice-offcall-sub { margin-top: 2px; }
+.voice-users-list:empty { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
+#voice-users-container:has(> .voice-offcall-divider:first-child) { padding-top: 0; }

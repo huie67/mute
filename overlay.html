@@ -52,12 +52,17 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   }
   body.edit .widget-label { display: block; }
 
-  /* Подложка цветом окна приложения (включается в настройках оверлея) */
+  /* Подложка цветом окна приложения (включается в настройках оверлея): стекло с блюром */
   body.plate .widget {
-    background: rgba(var(--ov-bg-rgb), 0.82);
-    border: 1px solid rgba(var(--ov-fg-rgb), 0.12);
-    border-radius: 14px;
-    padding: 8px;
+    background:
+      linear-gradient(155deg, rgba(var(--ov-fg-rgb), 0.12), rgba(var(--ov-fg-rgb), 0.03) 60%),
+      rgba(var(--ov-bg-rgb), 0.60);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    backdrop-filter: blur(20px) saturate(1.5);
+    border: 1px solid rgba(var(--ov-fg-rgb), 0.16);
+    border-radius: 18px;
+    padding: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(var(--ov-fg-rgb), 0.12);
     --text: rgb(var(--ov-fg-rgb));
     --muted: rgba(var(--ov-fg-rgb), 0.65);
     color: var(--text);
@@ -69,13 +74,14 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
 
   /* Участники */
   #w-voice { min-width: 190px; max-width: 320px; }
-  .voice-row { display: flex; align-items: center; gap: 10px; padding: 3px 4px; }
+  .voice-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border-radius: 999px; transition: background 0.2s; }
+  .voice-row.speaking { background: rgba(61, 220, 132, 0.14); }
   .voice-row + .voice-row { margin-top: 2px; }
   .voice-avatar-wrap { position: relative; flex: none; width: 36px; height: 36px; }
   .voice-avatar {
     width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block;
     background: #2a2d38;
-    border: 3px solid transparent;
+    border: 3px solid rgba(var(--ov-fg-rgb), 0.12);
   }
   .voice-name {
     font-weight: 600; font-size: 15px;
@@ -83,12 +89,13 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
     min-width: 0;
   }
-  .voice-row.speaking .voice-avatar { border-color: var(--ok); }
+  .voice-row.speaking .voice-avatar { border-color: var(--ok); box-shadow: 0 0 10px rgba(61, 220, 132, 0.55); }
   .voice-row:not(.speaking) .voice-name { opacity: 0.85; }
   .voice-flags { margin-left: auto; display: flex; gap: 4px; flex: none; }
   .flag {
     width: 18px; height: 18px; border-radius: 50%;
     background: var(--danger); display: grid; place-items: center;
+    box-shadow: 0 0 0 2px rgba(var(--ov-bg-rgb), 0.7);
   }
   .flag svg { width: 11px; height: 11px; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .voice-empty { padding: 6px 10px; color: var(--muted); font-size: 13px; }
@@ -108,12 +115,12 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9);
   }
   .music-time.right { text-align: right; }
-  .music-bar { position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); overflow: hidden; }
-  .music-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); border-radius: 2px; }
+  .music-bar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); overflow: hidden; }
+  .music-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #fff)); border-radius: 3px; }
 
   /* Демонстрация экрана */
   #w-video { width: 360px; padding: 0; }
-  #demo-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+  #demo-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: 0 0 0 1px rgba(var(--ov-fg-rgb), 0.14); overflow: hidden; background: rgba(0, 0, 0, 0.35); }
   #demo-video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #demo-video.off { display: none; }
   #demo-name {
@@ -132,17 +139,21 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     --text: rgb(var(--ov-fg-rgb));
     --muted: rgba(var(--ov-fg-rgb), 0.65);
     color: var(--text);
-    background: rgba(var(--ov-bg-rgb), 0.96);
-    border: 1px solid rgba(var(--ov-fg-rgb), 0.14);
-    border-radius: 16px;
-    padding: 14px 16px 14px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+    background:
+      linear-gradient(160deg, rgba(var(--ov-fg-rgb), 0.10), rgba(var(--ov-fg-rgb), 0.02) 55%),
+      rgba(var(--ov-bg-rgb), 0.72);
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    backdrop-filter: blur(28px) saturate(1.5);
+    border: 1px solid rgba(var(--ov-fg-rgb), 0.18);
+    border-radius: 22px;
+    padding: 16px 18px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(var(--ov-fg-rgb), 0.12);
     cursor: default;
   }
   body.edit #panel { display: block; animation: panelIn 0.2s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes panelIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
   @media (prefers-reduced-motion: reduce) { body.edit #panel { animation: none; } }
-  #panel h1 { margin: 0 0 4px; font-size: 16px; }
+  #panel h1 { margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
   #panel .hint { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
 
   /* Настройки каждого блока лежат вместе в одной карточке */
@@ -150,9 +161,10 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   @media (max-width: 560px) { .pgrid { grid-template-columns: 1fr; } }
   .pblock {
     display: flex; flex-direction: column; gap: 10px;
-    padding: 12px; border-radius: 12px;
-    background: rgba(var(--ov-fg-rgb), 0.06);
-    border: 1px solid rgba(var(--ov-fg-rgb), 0.08);
+    padding: 12px; border-radius: 14px;
+    background: rgba(var(--ov-fg-rgb), 0.07);
+    border: 1px solid rgba(var(--ov-fg-rgb), 0.10);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
   .phead, .popt { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
   .phead { font-weight: 700; font-size: 14px; }
@@ -186,11 +198,11 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
 
   button {
     font: inherit; font-weight: 600; color: var(--text);
-    background: rgba(var(--ov-fg-rgb), 0.12); border: 0; border-radius: 9px;
-    padding: 7px 14px; cursor: pointer;
+    background: rgba(var(--ov-fg-rgb), 0.12); border: 1px solid rgba(var(--ov-fg-rgb), 0.08); border-radius: 11px;
+    padding: 7px 14px; cursor: pointer; transition: background 0.15s, filter 0.15s;
   }
   button:hover { background: rgba(var(--ov-fg-rgb), 0.2); }
-  button.primary { background: var(--accent); color: #fff; }
+  button.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)); border-color: transparent; color: #fff; }
   button.primary:hover { filter: brightness(1.1); }
 html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; }
 </style>
