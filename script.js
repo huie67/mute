@@ -2588,21 +2588,43 @@ function updateGateControlsDisabled() {
 // base64 (это было ~1.2 МБ внутри script.js, которые браузер разбирал при каждой загрузке). Файлы
 // скачиваются один раз и кэшируются надолго; при замене файла поднимите SOUNDS_VERSION, чтобы
 // браузеры взяли новую версию. Звук начала созвона — мелодия около 10 секунд (три повтора фразы).
-const SOUNDS_VERSION = 1;
-const soundUrl = (name) => `/sounds/${name}.mp3?v=${SOUNDS_VERSION}`;
-const NOTIFY_SOUNDS = {
-    message: soundUrl('message'),
-    mention: soundUrl('mention'),
-    join: soundUrl('join'),
-    leave: soundUrl('leave'),
-    mute: soundUrl('mute'),
-    unmute: soundUrl('unmute'),
-    deafen: soundUrl('deafen'),
-    undeafen: soundUrl('undeafen'),
-    screenshare: soundUrl('screenshare'),
-    screenshareEnd: soundUrl('screenshareEnd'),
-    callstart: soundUrl('callstart')
-};
+const SOUNDS_VERSION = 2;
+
+// ---------- Наборы звуков ----------
+// Звуки сгруппированы в наборы. Встроенные лежат в /sounds/<набор>/<звук>.mp3:
+//   «Базовый» — новые мягкие синтезированные звуки (по умолчанию);
+//   «Рофло»   — прежние звуки приложения.
+// Свои наборы пользователь создаёт сам и загружает в них файлы; они хранятся в IndexedDB
+// (там лимит куда больше, чем у localStorage), а пустые слоты своего набора играют из «Базового».
+const SOUND_KEYS = ['message', 'mention', 'join', 'leave', 'mute', 'unmute', 'deafen', 'undeafen', 'screenshare', 'screenshareEnd', 'callstart'];
+const BUILTIN_SOUND_PRESETS = [
+    { id: 'basic', name: 'Базовый' },
+    { id: 'rofl', name: 'Рофло' }
+];
+const DEFAULT_SOUND_PRESET = 'basic';
+const SOUND_PRESET_KEY = 'mute:soundPreset';
+const builtinSoundUrl = (presetId, name) => `/sounds/${presetId}/${name}.mp3?v=${SOUNDS_VERSION}`;
+
+let soundCustomPresets = [];      // [{ id, name, sounds: { ключ: Blob }, names: { ключ: имя файла } }]
+let soundCustomUrls = {};         // object URL файлов активного своего набора
+const soundLabelRefreshers = [];  // функции обновления подписей в строках звуков
+
+function getActiveSoundPresetId() {
+    try { return localStorage.getItem(SOUND_PRESET_KEY) || DEFAULT_SOUND_PRESET; } catch (e) { return DEFAULT_SOUND_PRESET; }
+}
+// Активный набор. Если выбран свой, но он ещё не загрузился из IndexedDB (или удалён) — временно «Базовый».
+function getActiveSoundPreset() {
+    const id = getActiveSoundPresetId();
+    const builtin = BUILTIN_SOUND_PRESETS.find((x) => x.id === id);
+    if (builtin) return { id: builtin.id, name: builtin.name, custom: false };
+    const own = soundCustomPresets.find((x) => x.id === id);
+    if (own) return { id: own.id, name: own.name, custom: true, sounds: own.sounds || {}, names: own.names || {}, ref: own };
+    return { id: DEFAULT_SOUND_PRESET, name: BUILTIN_SOUND_PRESETS[0].name, custom: false };
+}
+function refreshAllSoundLabels() { soundLabelRefreshers.forEach((fn) => { try { fn(); } catch (e) {} }); }
+
+// Для «выключить»-звуков (unmute/undeafen/screenshareEnd) у своего набора может быть отдельный файл.
+const SOUND_ALT = { mute: 'unmute', deafen: 'undeafen', screenshare: 'screenshareEnd' };
 
 const notifyAudioCache = {};
 const activeNotifyAudio = {};
@@ -2744,12 +2766,19 @@ function getCustomSound(key) {
 // Пары «включить/выключить»: у второго звука свой встроенный файл, а настройки общие с основным.
 const SOUND_ALIAS = { unmute: 'mute', undeafen: 'deafen', screenshareEnd: 'screenshare' };
 
+// Откуда брать звук: свой набор → его файл (или «Базовый», если слот пуст);
+// встроенный набор → свой файл «поверх набора» (старая настройка), иначе файл набора.
+function resolveSoundSrc(key) {
+    const base = SOUND_ALIAS[key] || key;
+    const preset = getActiveSoundPreset();
+    if (preset.custom) return soundCustomUrls[key] || soundCustomUrls[base] || builtinSoundUrl(DEFAULT_SOUND_PRESET, key);
+    return getCustomSound(base) || builtinSoundUrl(preset.id, key);
+}
+
 function getNotifyAudio(key) {
-    // Источник может смениться в рантайме (загрузили свой файл или сбросили на
-    // стандартный) — поэтому кэш не просто "разово заполнили и забыли", а сверяем
-    // src при каждом обращении.
-    // свой файл, загруженный для основного звука, играет в обоих состояниях
-    const src = getCustomSound(SOUND_ALIAS[key] || key) || NOTIFY_SOUNDS[key];
+    // Источник может смениться в рантайме (другой набор, загрузили свой файл или сбросили) —
+    // поэтому кэш не просто "разово заполнили и забыли", а сверяем src при каждом обращении.
+    const src = resolveSoundSrc(key);
     const cached = notifyAudioCache[key];
     if (!cached || cached.src !== src) {
         const audio = new Audio(src);
@@ -2759,10 +2788,9 @@ function getNotifyAudio(key) {
     return notifyAudioCache[key];
 }
 
-// Прогрев: когда браузер свободен, в фоне подгружаем все встроенные звуки (около 185 КБ, дальше они
-// берутся из кэша). Так загрузка страницы не ждёт звуки, а первое воспроизведение всё равно мгновенное.
+// Прогрев: когда браузер свободен, в фоне подгружаем звуки активного набора (дальше они берутся из кэша). Так загрузка страницы не ждёт звуки, а первое воспроизведение всё равно мгновенное.
 (function warmUpNotifySounds() {
-    const run = () => Object.keys(NOTIFY_SOUNDS).forEach((k) => { try { getNotifyAudio(k); } catch (e) { /* не критично */ } });
+    const run = () => SOUND_KEYS.forEach((k) => { try { getNotifyAudio(k); } catch (e) { /* не критично */ } });
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 4000 });
     else setTimeout(run, 2000);
 })();
@@ -2936,13 +2964,25 @@ function outgoingRingUpdate(othersCount) {
 function setupCustomSoundControls(key, els) {
     const cfg = CUSTOM_SOUND_TYPES[key];
     if (!cfg) return;
+    const altKey = SOUND_ALT[key] || null;
 
     function refreshLabel() {
         if (!els.label) return;
-        const name = loadNotifySettings()[cfg.nameKey];
-        els.label.textContent = name ? `Свой: ${name}` : 'Стандартный';
-        if (els.label) els.label.title = name ? `Свой звук: ${name}` : 'Стандартный звук';
+        const preset = getActiveSoundPreset();
+        let text, title;
+        if (preset.custom) {
+            const nm = preset.names[key];
+            text = nm ? `Свой: ${nm}` : 'Базовый';
+            title = nm ? `Файл из набора «${preset.name}»: ${nm}` : `В наборе «${preset.name}» звук не задан — играет из «Базового»`;
+        } else {
+            const nm = loadNotifySettings()[cfg.nameKey];
+            text = nm ? `Свой: ${nm}` : preset.name;
+            title = nm ? `Свой звук поверх набора «${preset.name}»: ${nm}` : `Набор «${preset.name}»`;
+        }
+        els.label.textContent = text;
+        els.label.title = title;
     }
+    soundLabelRefreshers.push(refreshLabel);
 
     (function applySaved() {
         const percent = Math.round(getSoundVolume(key) * 100);
@@ -2997,44 +3037,60 @@ function setupCustomSoundControls(key, els) {
         });
     }
 
-    if (els.fileInput) {
-        els.fileInput.addEventListener('change', () => {
-            const file = els.fileInput.files && els.fileInput.files[0];
+    // Файл в строке: во встроенном наборе — «свой звук поверх набора» (как раньше, localStorage),
+    // в своём наборе — запись слота в сам набор (IndexedDB).
+    function attachFileInput(input, slotKey) {
+        if (!input) return;
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            input.value = '';
             if (!file) return;
-            // Ограничение размера — звук хранится как base64 в localStorage (лимит там
-            // обычно порядка 5 МБ на весь домен), поэтому даём разумный потолок в 2 МБ
-            // на сам аудиофайл, чтобы не забить хранилище одним звуком уведомления.
+            const preset = getActiveSoundPreset();
+            if (preset.custom) { saveSlotToCustomPreset(preset, slotKey, file); return; }
+            if (slotKey !== key) return;
+            // Звук хранится как base64 в localStorage (лимит там обычно порядка 5 МБ на весь домен),
+            // поэтому для «поверх набора» держим потолок в 2 МБ. В своих наборах лимит выше.
             const MAX_SIZE = 2 * 1024 * 1024;
             if (file.size > MAX_SIZE) {
-                uiAlert('Файл слишком большой (максимум 2 МБ). Выберите более короткий звук.');
-                els.fileInput.value = '';
+                uiAlert('Файл слишком большой (максимум 2 МБ). Выберите более короткий звук или создайте свой набор — там лимит 5 МБ.');
                 return;
             }
             const reader = new FileReader();
             reader.onload = () => {
-                const dataUrl = reader.result;
-                const ok = saveNotifySettings({ [cfg.customKey]: dataUrl, [cfg.nameKey]: file.name });
+                const ok = saveNotifySettings({ [cfg.customKey]: reader.result, [cfg.nameKey]: file.name });
                 if (!ok) {
                     uiAlert('Не удалось сохранить звук — возможно, он слишком большой для локального хранилища браузера.');
                     return;
                 }
                 delete notifyAudioCache[key]; // пересоздаём Audio с новым src при следующем проигрывании
+                if (altKey) delete notifyAudioCache[altKey];
                 refreshLabel();
                 playNotifySound(key, getSoundVolume(key));
             };
             reader.onerror = () => uiAlert('Не удалось прочитать файл.');
             reader.readAsDataURL(file);
-            els.fileInput.value = '';
         });
     }
+    attachFileInput(els.fileInput, key);
+    if (altKey) attachFileInput(els.fileInputAlt, altKey);
 
     if (els.resetBtn) {
-        els.resetBtn.addEventListener('click', () => {
+        els.resetBtn.addEventListener('click', async () => {
+            const preset = getActiveSoundPreset();
+            if (preset.custom) {
+                [key, altKey].forEach((k) => { if (k) { delete preset.ref.sounds[k]; delete preset.ref.names[k]; } });
+                try { await soundDbPut(preset.ref); } catch (e) { uiAlert('Не удалось сохранить набор.'); return; }
+                rebuildSoundUrls();
+                refreshAllSoundLabels();
+                playNotifySound(key, getSoundVolume(key));
+                return;
+            }
             const settings = loadNotifySettings();
             delete settings[cfg.customKey];
             delete settings[cfg.nameKey];
             try { localStorage.setItem(NOTIFY_SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
             delete notifyAudioCache[key];
+            if (altKey) delete notifyAudioCache[altKey];
             refreshLabel();
             playNotifySound(key, getSoundVolume(key));
         });
@@ -3074,6 +3130,7 @@ setupCustomSoundControls('mute', {
     label: muteSoundCurrentLabel,
     testBtn: muteSoundTestBtn,
     fileInput: muteSoundFileInput,
+    fileInputAlt: document.getElementById('mute-off-sound-file-input'),
     resetBtn: muteSoundResetBtn
 });
 
@@ -3083,6 +3140,7 @@ setupCustomSoundControls('deafen', {
     label: deafenSoundCurrentLabel,
     testBtn: deafenSoundTestBtn,
     fileInput: deafenSoundFileInput,
+    fileInputAlt: document.getElementById('deafen-off-sound-file-input'),
     resetBtn: deafenSoundResetBtn
 });
 
@@ -3092,6 +3150,7 @@ setupCustomSoundControls('screenshare', {
     label: screenshareSoundCurrentLabel,
     testBtn: screenshareSoundTestBtn,
     fileInput: screenshareSoundFileInput,
+    fileInputAlt: document.getElementById('screenshare-off-sound-file-input'),
     resetBtn: screenshareSoundResetBtn
 });
 
@@ -3118,6 +3177,231 @@ setupCustomSoundControls('callstart', {
     fileInput: callstartSoundFileInput,
     resetBtn: callstartSoundResetBtn
 });
+
+// ---------- Менеджер наборов звуков ----------
+const SOUND_DB_NAME = 'mute-sound-presets';
+const SOUND_PACK_FORMAT = 'mute-sound-pack';
+const SOUND_PRESET_MAX_FILE = 5 * 1024 * 1024;
+
+function soundDb() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB недоступна')); return; }
+        const req = indexedDB.open(SOUND_DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('presets', { keyPath: 'id' });
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function soundDbAll() {
+    const db = await soundDb();
+    return new Promise((resolve, reject) => {
+        const q = db.transaction('presets', 'readonly').objectStore('presets').getAll();
+        q.onsuccess = () => resolve(q.result || []);
+        q.onerror = () => reject(q.error);
+    });
+}
+async function soundDbPut(preset) {
+    const db = await soundDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('presets', 'readwrite');
+        tx.objectStore('presets').put({ id: preset.id, name: preset.name, sounds: preset.sounds, names: preset.names });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+async function soundDbDelete(id) {
+    const db = await soundDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('presets', 'readwrite');
+        tx.objectStore('presets').delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+// Пересобирает object URL файлов активного своего набора и сбрасывает кэш Audio.
+function rebuildSoundUrls() {
+    Object.values(soundCustomUrls).forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    soundCustomUrls = {};
+    const preset = getActiveSoundPreset();
+    if (preset.custom) {
+        Object.keys(preset.sounds).forEach((k) => {
+            try { soundCustomUrls[k] = URL.createObjectURL(preset.sounds[k]); } catch (e) {}
+        });
+    }
+    Object.keys(notifyAudioCache).forEach((k) => delete notifyAudioCache[k]);
+}
+
+async function saveSlotToCustomPreset(preset, slotKey, file) {
+    if (!SOUND_KEYS.includes(slotKey)) return;
+    if (file.size > SOUND_PRESET_MAX_FILE) {
+        uiAlert('Файл слишком большой (максимум 5 МБ). Выберите более короткий звук.');
+        return;
+    }
+    preset.ref.sounds[slotKey] = new Blob([file], { type: file.type || 'audio/mpeg' });
+    preset.ref.names[slotKey] = file.name;
+    try { await soundDbPut(preset.ref); }
+    catch (e) { uiAlert('Не удалось сохранить звук в набор — возможно, нет места в хранилище браузера.'); return; }
+    rebuildSoundUrls();
+    refreshAllSoundLabels();
+    playNotifySound(slotKey, getSoundVolume(SOUND_ALIAS[slotKey] || slotKey));
+}
+
+function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+    });
+}
+function dataUrlToBlob(url) {
+    const comma = url.indexOf(',');
+    const mime = (url.slice(0, comma).match(/^data:([^;,]+)/) || [])[1] || 'audio/mpeg';
+    const bin = atob(url.slice(comma + 1));
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+}
+
+(function setupSoundPresetManager() {
+    const select = document.getElementById('sound-preset-select');
+    const newBtn = document.getElementById('sound-preset-new-btn');
+    const renameBtn = document.getElementById('sound-preset-rename-btn');
+    const deleteBtn = document.getElementById('sound-preset-delete-btn');
+    const exportBtn = document.getElementById('sound-preset-export-btn');
+    const importBtn = document.getElementById('sound-preset-import-btn');
+    const importInput = document.getElementById('sound-preset-import-input');
+    const hint = document.getElementById('sound-preset-hint');
+    if (!select) return;
+
+    const allNames = () => BUILTIN_SOUND_PRESETS.map((x) => x.name).concat(soundCustomPresets.map((x) => x.name)).map((n) => n.toLowerCase());
+    const validateName = (excludeName) => (v) => {
+        const low = v.trim().toLowerCase();
+        if (low === String(excludeName || '').toLowerCase()) return '';
+        return allNames().includes(low) ? 'Набор с таким названием уже есть' : '';
+    };
+    const uniqueName = (name) => {
+        let n = name, i = 2;
+        while (allNames().includes(n.toLowerCase())) n = `${name} (${i++})`;
+        return n;
+    };
+
+    function refreshUi() {
+        const active = getActiveSoundPreset();
+        select.innerHTML = '';
+        const g1 = document.createElement('optgroup'); g1.label = 'Встроенные';
+        BUILTIN_SOUND_PRESETS.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; g1.appendChild(o); });
+        select.appendChild(g1);
+        if (soundCustomPresets.length) {
+            const g2 = document.createElement('optgroup'); g2.label = 'Мои наборы';
+            soundCustomPresets.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; g2.appendChild(o); });
+            select.appendChild(g2);
+        }
+        select.value = active.id;
+        document.body.classList.toggle('sound-preset-custom', active.custom);
+        [renameBtn, deleteBtn, exportBtn].forEach((b) => { if (b) b.disabled = !active.custom; });
+        if (hint) {
+            hint.textContent = active.custom
+                ? 'Свой набор: загрузите звуки скрепкой в нужных строках. Что не загружено — играет из «Базового».'
+                : 'Встроенный набор. Скрепка в строке заменит звук только у вас поверх набора. Чтобы собрать полностью свой набор — нажмите «Новый».';
+        }
+        refreshAllSoundLabels();
+    }
+
+    async function activate(id, preview = true) {
+        try { localStorage.setItem(SOUND_PRESET_KEY, id); } catch (e) {}
+        rebuildSoundUrls();
+        refreshUi();
+        if (preview) playNotifySound('message', getSoundVolume('message'));
+    }
+
+    select.addEventListener('change', () => activate(select.value));
+
+    if (newBtn) newBtn.addEventListener('click', async () => {
+        const name = await uiPrompt({ title: 'Новый набор звуков', placeholder: 'Например, «Тихий»', maxLength: 30, confirmText: 'Создать', validate: validateName() });
+        if (!name) return;
+        const preset = { id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, sounds: {}, names: {} };
+        try { await soundDbPut(preset); }
+        catch (e) { uiAlert('Не удалось создать набор: хранилище браузера недоступно.'); return; }
+        soundCustomPresets.push(preset);
+        await activate(preset.id, false);
+        showToast('Набор создан. Загрузите свои звуки скрепкой в строках ниже.', 5000);
+    });
+
+    if (renameBtn) renameBtn.addEventListener('click', async () => {
+        const cur = getActiveSoundPreset();
+        if (!cur.custom) return;
+        const name = await uiPrompt({ title: 'Название набора', value: cur.name, maxLength: 30, confirmText: 'Сохранить', validate: validateName(cur.name) });
+        if (!name || name === cur.name) return;
+        cur.ref.name = name;
+        try { await soundDbPut(cur.ref); } catch (e) { uiAlert('Не удалось сохранить набор.'); return; }
+        refreshUi();
+    });
+
+    if (deleteBtn) deleteBtn.addEventListener('click', async () => {
+        const cur = getActiveSoundPreset();
+        if (!cur.custom) return;
+        const ok = await uiConfirm({ title: 'Удалить набор звуков?', text: `Набор «${cur.name}» и все его файлы будут удалены с этого устройства.`, confirmText: 'Удалить', danger: true });
+        if (!ok) return;
+        try { await soundDbDelete(cur.id); } catch (e) { uiAlert('Не удалось удалить набор.'); return; }
+        soundCustomPresets = soundCustomPresets.filter((x) => x.id !== cur.id);
+        await activate(DEFAULT_SOUND_PRESET, false);
+    });
+
+    if (exportBtn) exportBtn.addEventListener('click', async () => {
+        const cur = getActiveSoundPreset();
+        if (!cur.custom) return;
+        try {
+            const sounds = {};
+            for (const k of Object.keys(cur.sounds)) sounds[k] = { name: cur.names[k] || '', data: await blobToDataUrl(cur.sounds[k]) };
+            const blob = new Blob([JSON.stringify({ format: SOUND_PACK_FORMAT, version: 1, name: cur.name, sounds })], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${cur.name.replace(/[\\/:*?"<>|]+/g, '_')}.mutesounds`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            showToast('Набор сохранён в файл.', 3500);
+        } catch (e) { uiAlert('Не удалось сохранить набор в файл.'); }
+    });
+
+    if (importBtn && importInput) {
+        importBtn.addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', async () => {
+            const file = importInput.files && importInput.files[0];
+            importInput.value = '';
+            if (!file) return;
+            try {
+                const pack = JSON.parse(await file.text());
+                if (!pack || pack.format !== SOUND_PACK_FORMAT || typeof pack.sounds !== 'object') throw new Error('format');
+                const preset = { id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: uniqueName(String(pack.name || 'Импортированный').slice(0, 30)), sounds: {}, names: {} };
+                for (const k of SOUND_KEYS) {
+                    const s = pack.sounds[k];
+                    if (!s || typeof s.data !== 'string' || !/^data:audio\//i.test(s.data)) continue;
+                    const blob = dataUrlToBlob(s.data);
+                    if (blob.size > SOUND_PRESET_MAX_FILE) continue;
+                    preset.sounds[k] = blob;
+                    preset.names[k] = String(s.name || k).slice(0, 80);
+                }
+                if (!Object.keys(preset.sounds).length) throw new Error('empty');
+                await soundDbPut(preset);
+                soundCustomPresets.push(preset);
+                await activate(preset.id);
+                showToast(`Набор «${preset.name}» загружен.`, 4000);
+            } catch (e) {
+                uiAlert('Не удалось загрузить набор. Нужен файл .mutesounds, сохранённый из Mute.');
+            }
+        });
+    }
+
+    refreshUi();
+    soundDbAll().then((list) => {
+        soundCustomPresets = list.map((x) => ({ id: x.id, name: x.name, sounds: x.sounds || {}, names: x.names || {} }));
+        rebuildSoundUrls();
+        refreshUi();
+    }).catch(() => { /* IndexedDB недоступна — работают только встроенные наборы */ });
+})();
 
 // ---------- Списки каналов для каждого уведомительного звука ----------
 // Каждый звук получает компактную кнопку со стрелкой. Список по умолчанию скрыт,
@@ -11454,14 +11738,6 @@ function notifyIncomingMessage(payload, room, senderName) {
         const kindLabel = isWhisper ? ' (шёпот)' : (iAmMentioned ? ' (упоминание)' : '');
         showDesktopNotification(`${senderName}${kindLabel}${where}`, text.length > 160 ? text.slice(0, 160) + '…' : text, !isCurrent);
     }
-
-    // Оверлей поверх игр: показываем сообщение на несколько секунд (если включено в настройках).
-    try {
-        if (typeof window.muteOverlayMessage === 'function') {
-            const kind = isWhisper ? 'dm' : ((iAmMentioned || everyoneMentioned) ? 'mention' : 'msg');
-            window.muteOverlayMessage(payload, kind, senderName);
-        }
-    } catch (e) { /* оверлей не должен ломать уведомления */ }
 }
 
 socket.on('chat message', (payload) => {
@@ -13006,35 +13282,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ----- Настройки оверлея. Хранятся в одном ключе (его же читает и сам оверлей), синхронизируются событиями -----
     const CFG_KEY = 'mute_overlay_v1';
-    const BLOCKS = ['voice', 'music', 'messages', 'video'];
-    const BLOCK_DEFAULT_VISIBLE = { voice: true, music: true, messages: true, video: false };
+    const BLOCKS = ['voice', 'music', 'video'];
+    const BLOCK_DEFAULT_VISIBLE = { voice: true, music: true, video: false };
     function readCfg() { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) { return {}; } }
     function writeCfg(c) { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {} }
     function blockVisible(k) {
         const c = readCfg();
         return c[k] && typeof c[k].visible === 'boolean' ? c[k].visible : BLOCK_DEFAULT_VISIBLE[k];
     }
-    function chatFlag(name, def) { const c = readCfg(); return typeof c[name] === 'boolean' ? c[name] : def; }
     function pushCfgToOverlay() { t.event.emit('overlay-config', { cfg: readCfg() }).catch(() => {}); }
     function setBlockVisible(k, v) {
         const c = readCfg();
         c[k] = Object.assign({}, c[k], { visible: !!v });
         writeCfg(c); pushCfgToOverlay(); schedulePush();
     }
-    function setChatFlag(name, v) { const c = readCfg(); c[name] = !!v; writeCfg(c); pushCfgToOverlay(); }
-    const dmCheck = document.getElementById('overlay-msg-dm-check');
-    const allCheck = document.getElementById('overlay-msg-all-check');
     function syncChecks() {
         BLOCKS.forEach((k) => { const el = document.getElementById('overlay-block-' + k); if (el) el.checked = blockVisible(k); });
-        if (dmCheck) dmCheck.checked = chatFlag('chatDm', true);
-        if (allCheck) allCheck.checked = chatFlag('chatAll', false);
     }
     BLOCKS.forEach((k) => {
         const el = document.getElementById('overlay-block-' + k);
         if (el) el.addEventListener('change', () => setBlockVisible(k, el.checked));
     });
-    if (dmCheck) dmCheck.addEventListener('change', () => setChatFlag('chatDm', dmCheck.checked));
-    if (allCheck) allCheck.addEventListener('change', () => setChatFlag('chatAll', allCheck.checked));
     syncChecks();
     // Что-то изменили в панели самого оверлея (режим настройки) — берём его настройки целиком
     t.event.listen('overlay-config-changed', (ev) => {
@@ -13042,22 +13310,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (m && typeof m === 'object') writeCfg(m);
         syncChecks(); schedulePush();
     });
-
-    // ----- Чат в оверлее: показывать ли сообщение, решает сам оверлей по своим настройкам -----
-    window.muteOverlayMessage = (payload, kind, senderName) => {
-        if (!enabled || !payload || !blockVisible('messages')) return;
-        let text = String(payload.text || '').trim();
-        if (!text) text = (payload.image_url || payload.file_url || (payload.attachments && payload.attachments.length)) ? 'вложение' : '';
-        if (!text) return;
-        t.event.emit('overlay-message', {
-            id: String(payload.id || '') + ':' + Date.now(),
-            name: senderName || payload.username || payload.user || 'Участник',
-            text,
-            kind,
-            color: typeof getUserColor === 'function' ? getUserColor(senderName || '') : '',
-            avatar: payload.avatar || ''
-        }).catch(() => {});
-    };
 
     // ----- Видео чужой демонстрации экрана в оверлее -----
     // Оверлей — отдельное окно, поэтому видеотрек передаём ему локальным WebRTC-соединением

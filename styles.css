@@ -5473,3 +5473,33 @@ body .ui-tip {
     background: var(--glass-bg); border: 1px solid var(--card-line, var(--border));
     -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
+
+        /* Наборы звуков */
+        .sound-preset-bar {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            border: 1px solid var(--border-soft);
+        }
+        .sound-preset-head { display: flex; align-items: center; gap: 10px; }
+        .sound-preset-title { font-size: 12.5px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+        .sound-preset-head select { flex: 1; min-width: 0; }
+        .sound-preset-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .sound-preset-btn {
+            padding: 5px 10px;
+            font-size: 11.5px;
+            border-radius: 6px;
+            border: 0;
+            background: var(--btn);
+            color: var(--text);
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .sound-preset-btn:hover:not(:disabled) { background: var(--btn-hover); }
+        .sound-preset-btn:disabled { opacity: 0.4; cursor: default; }
+        .sound-preset-bar .sp-hint { margin: 8px 0 0; }
+        /* Кнопка «своё выключение» видна только при выбранном своём наборе */
+        .sound-alt-only { display: none; width: auto; padding: 0 6px; gap: 3px; }
+        body.sound-preset-custom .sound-alt-only { display: inline-flex; align-items: center; }
+        .sound-alt-mark { font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; }

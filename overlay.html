@@ -64,7 +64,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   }
   body.plate #w-video { padding: 0; overflow: hidden; }
   body.plate .widget * { text-shadow: none !important; }
-  body.plate .msg-text, body.plate .music-kicker, body.plate .music-time { color: var(--text); }
+  body.plate .music-kicker, body.plate .music-time { color: var(--text); }
   body.plate .music-bar { background: rgba(var(--ov-fg-rgb), 0.25); box-shadow: none; }
 
   /* Участники */
@@ -110,22 +110,6 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   .music-time.right { text-align: right; }
   .music-bar { position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); overflow: hidden; }
   .music-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); border-radius: 2px; }
-
-  /* Сообщения */
-  #w-msgs { width: 340px; }
-  .msg-card { display: flex; align-items: flex-start; gap: 10px; padding: 4px; animation: none; }
-  .msg-card + .msg-card { margin-top: 6px; }
-  .msg-avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #2a2d38; }
-  .msg-body { min-width: 0; }
-  .msg-head { display: flex; align-items: center; gap: 6px; }
-  .msg-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); }
-  .msg-tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-    padding: 1px 6px; border-radius: 6px; background: var(--accent); color: #fff; }
-  .msg-tag.mention { background: #e0a526; }
-  .msg-text { font-size: 14px; line-height: 1.3; color: #fff; word-break: break-word;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-    text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); }
 
   /* Демонстрация экрана */
   #w-video { width: 360px; padding: 0; }
@@ -231,11 +215,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   </div>
 </div>
 
-<div class="widget" id="w-msgs" data-key="messages">
-  <div class="widget-label">Сообщения</div>
-  <div id="msg-list"></div>
-</div>
-
 <div class="widget" id="w-video" data-key="video">
   <div class="widget-label">Демонстрация экрана</div>
   <div id="demo-frame">
@@ -259,13 +238,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     <label class="phead"><span>Музыка</span><input type="checkbox" class="c-visible"></label>
     <div class="slider"><span>Прозрачность: <b class="v-opacity"></b></span><input type="range" class="r-opacity" min="20" max="100" step="5"></div>
     <div class="slider"><span>Размер: <b class="v-scale"></b></span><input type="range" class="r-scale" min="60" max="200" step="5"></div>
-  </section>
-  <section class="pblock prow" data-key="messages">
-    <label class="phead"><span>Чат</span><input type="checkbox" class="c-visible"></label>
-    <div class="slider"><span>Прозрачность: <b class="v-opacity"></b></span><input type="range" class="r-opacity" min="20" max="100" step="5"></div>
-    <div class="slider"><span>Размер: <b class="v-scale"></b></span><input type="range" class="r-scale" min="60" max="200" step="5"></div>
-    <label class="popt"><span>Личные (шёпот) и упоминания</span><input type="checkbox" id="c-chat-dm"></label>
-    <label class="popt"><span>Все сообщения</span><input type="checkbox" id="c-chat-all"></label>
   </section>
   <section class="pblock prow" data-key="video">
     <label class="phead"><span>Демонстрация экрана</span><input type="checkbox" class="c-visible"></label>
@@ -292,17 +264,12 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   var DEFAULTS = {
     voice: { x: 0.015, y: 0.30, opacity: 100, scale: 100, visible: true },
     music: { x: 0.015, y: 0.88, opacity: 100, scale: 100, visible: true },
-    messages: { x: 0.70, y: 0.04, opacity: 100, scale: 100, visible: true },
     video: { x: 0.70, y: 0.30, opacity: 100, scale: 100, visible: false },
-    chatDm: true,
-    chatAll: false,
     onlySpeaking: false,
     plate: false
   };
 
-  var KEYS = ['voice', 'music', 'messages', 'video'];
-  var MSG_MS = 5000;
-  var MSG_MAX = 4;
+  var KEYS = ['voice', 'music', 'video'];
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   // Накладывает на s только те поля из raw, которые есть и имеют верный тип. Отсутствующие поля
   // не трогаются — поэтому частичный конфиг (например, из основного окна) больше не сбрасывает
@@ -315,8 +282,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       }
     });
     if (typeof raw.onlySpeaking === 'boolean') s.onlySpeaking = raw.onlySpeaking;
-    if (typeof raw.chatDm === 'boolean') s.chatDm = raw.chatDm;
-    if (typeof raw.chatAll === 'boolean') s.chatAll = raw.chatAll;
     if (typeof raw.plate === 'boolean') s.plate = raw.plate;
     return s;
   }
@@ -359,18 +324,11 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   var els = {
     voice: document.getElementById('w-voice'),
     music: document.getElementById('w-music'),
-    messages: document.getElementById('w-msgs'),
     video: document.getElementById('w-video')
   };
   var demoVideo = document.getElementById('demo-video');
   var demoName = document.getElementById('demo-name');
   var videoLive = false;
-  var msgList = document.getElementById('msg-list');
-  var msgs = [];
-  var DEMO_MSGS = [
-    { id: 'm1', name: 'Участник 1', text: 'Так будут выглядеть личные сообщения', kind: 'dm', color: '', avatar: '' },
-    { id: 'm2', name: 'Участник 2', text: 'А так обычные сообщения из чата', kind: 'msg', color: '', avatar: '' }
-  ];
   var voiceList = document.getElementById('voice-list');
   var musicTitle = document.getElementById('music-title');
   var musicCur = document.getElementById('music-cur');
@@ -443,35 +401,8 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     if (editing && !showMusic) { musicTitle.textContent = 'Название трека'; showMusic = true; }
     else { musicTitle.textContent = on('music') ? (m.title || '—') : ''; }
 
-    // Сообщения
-    msgList.textContent = '';
-    var list = msgs;
-    if (editing && !list.length) list = DEMO_MSGS;
-    if (on('messages')) {
-      list.forEach(function (x) {
-        var card = document.createElement('div'); card.className = 'msg-card';
-        var av = document.createElement('img'); av.className = 'msg-avatar'; av.alt = '';
-        av.src = x.avatar || ('https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(x.name || 'u'));
-        var body = document.createElement('div'); body.className = 'msg-body';
-        var head = document.createElement('div'); head.className = 'msg-head';
-        var nm = document.createElement('span'); nm.className = 'msg-name'; nm.textContent = x.name || 'Участник';
-        nm.style.color = x.color || '#fff';
-        head.appendChild(nm);
-        if (x.kind === 'dm' || x.kind === 'mention') {
-          var tag = document.createElement('span'); tag.className = 'msg-tag' + (x.kind === 'mention' ? ' mention' : '');
-          tag.textContent = x.kind === 'dm' ? 'лично' : '@';
-          head.appendChild(tag);
-        }
-        var tx = document.createElement('div'); tx.className = 'msg-text'; tx.textContent = x.text || '';
-        body.appendChild(head); body.appendChild(tx);
-        card.appendChild(av); card.appendChild(body);
-        msgList.appendChild(card);
-      });
-    }
-
     applyVisibility('voice', users.length > 0);
     applyVisibility('music', showMusic);
-    applyVisibility('messages', list.length > 0);
     applyVisibility('video', videoLive || (state.demo && state.demo.available && settings.video.visible && wantVideo()));
     demoName.textContent = (videoLive && state.demo && state.demo.name) ? state.demo.name : '';
     demoVideo.classList.toggle('off', !videoLive);
@@ -547,8 +478,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       row.querySelector('.v-scale').textContent = s.scale + '%';
     });
     document.getElementById('c-only-speaking').checked = settings.onlySpeaking;
-    document.getElementById('c-chat-dm').checked = settings.chatDm;
-    document.getElementById('c-chat-all').checked = settings.chatAll;
     document.getElementById('c-plate').checked = settings.plate;
   }
 
@@ -569,8 +498,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       applyLayout(); save();
     });
   });
-  document.getElementById('c-chat-dm').addEventListener('change', function (e) { settings.chatDm = e.target.checked; save(); notifyConfig(); });
-  document.getElementById('c-chat-all').addEventListener('change', function (e) { settings.chatAll = e.target.checked; save(); notifyConfig(); });
   document.getElementById('c-plate').addEventListener('change', function (e) { settings.plate = e.target.checked; save(); render(); applyLayout(); });
   document.getElementById('c-only-speaking').addEventListener('change', function (e) {
     settings.onlySpeaking = e.target.checked; save(); render();
@@ -668,26 +595,6 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     });
     tEvent.listen('ov-rtc-none', function () { stopVideo(false); });
     tEvent.listen('ov-rtc-restart', function () { stopVideo(false); syncVideo(); });
-    tEvent.listen('overlay-message', function (ev) {
-      var p = ev && ev.payload;
-      if (!p || typeof p !== 'object' || !settings.messages.visible) return;
-      if (p.kind === 'dm' || p.kind === 'mention' ? !settings.chatDm : !settings.chatAll) return;
-      var item = {
-        id: String(p.id || Date.now() + Math.random()),
-        name: String(p.name || 'Участник').slice(0, 40),
-        text: String(p.text || '').slice(0, 240),
-        kind: p.kind === 'dm' || p.kind === 'mention' ? p.kind : 'msg',
-        color: typeof p.color === 'string' ? p.color : '',
-        avatar: typeof p.avatar === 'string' ? p.avatar : ''
-      };
-      msgs.push(item);
-      if (msgs.length > MSG_MAX) msgs.splice(0, msgs.length - MSG_MAX);
-      render(); applyLayout();
-      setTimeout(function () {
-        var i = msgs.findIndex(function (x) { return x.id === item.id; });
-        if (i >= 0) { msgs.splice(i, 1); render(); applyLayout(); }
-      }, MSG_MS);
-    });
     tEvent.listen('overlay-config', function (ev) {
       var c = ev && ev.payload && ev.payload.cfg;
       if (c && typeof c === 'object') { mergeRaw(settings, c); save(true); }
