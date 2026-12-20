@@ -2762,17 +2762,47 @@ const NOTIFY_SETTINGS_KEY = 'mute:notifySettings';
     } catch (e) { /* не критично */ }
 })();
 
+// V3: громкость уведомлений и саундпада теперь на квадратичной кривой (как у плейлиста), а стартовые
+// значения ещё ниже. Чтобы ручные настройки не поменяли громкость, пересчитываем их (новый % = корень
+// из старого), а значения «по умолчанию» прошлой версии сбрасываем на новые дефолты.
+(function migrateVolumeCurveV3() {
+    const FLAG = 'mute:volumeCurveV3';
+    try {
+        if (localStorage.getItem(FLAG)) return;
+        const PREV_DEFAULTS = { messageVolume: 0.3, joinVolume: 0.35, leaveVolume: 0.35, muteVolume: 0.3, deafenVolume: 0.3, screenshareVolume: 0.3, mentionVolume: 0.45, callstartVolume: 0.25 };
+        const raw = localStorage.getItem('mute:notifySettings');
+        if (raw) {
+            const st = JSON.parse(raw) || {};
+            Object.keys(PREV_DEFAULTS).forEach((k) => {
+                if (typeof st[k] !== 'number') return;
+                if (st[k] === PREV_DEFAULTS[k]) delete st[k];
+                else st[k] = Math.round(Math.sqrt(Math.min(1, Math.max(0, st[k]))) * 100) / 100;
+            });
+            localStorage.setItem('mute:notifySettings', JSON.stringify(st));
+        }
+        const spRaw = localStorage.getItem('mute_soundpad_meta_v1');
+        if (spRaw) {
+            const sp0 = JSON.parse(spRaw);
+            if (sp0 && typeof sp0.master === 'number') {
+                sp0.master = sp0.master === 60 ? 50 : Math.round(Math.sqrt(Math.min(100, Math.max(0, sp0.master)) / 100) * 100);
+                localStorage.setItem('mute_soundpad_meta_v1', JSON.stringify(sp0));
+            }
+        }
+        localStorage.setItem(FLAG, '1');
+    } catch (e) { /* не критично */ }
+})();
+
 // Описание каждого настраиваемого типа звука: под каким ключом хранить громкость,
 // свой файл и его имя в localStorage, и какая громкость по умолчанию.
 const CUSTOM_SOUND_TYPES = {
-    message: { volumeKey: 'messageVolume', customKey: 'customMessageSound', nameKey: 'customMessageSoundName', defaultVolume: 0.3 },
-    join: { volumeKey: 'joinVolume', customKey: 'customJoinSound', nameKey: 'customJoinSoundName', defaultVolume: 0.35 },
-    leave: { volumeKey: 'leaveVolume', customKey: 'customLeaveSound', nameKey: 'customLeaveSoundName', defaultVolume: 0.35 },
-    mute: { volumeKey: 'muteVolume', customKey: 'customMuteSound', nameKey: 'customMuteSoundName', defaultVolume: 0.3 },
-    deafen: { volumeKey: 'deafenVolume', customKey: 'customDeafenSound', nameKey: 'customDeafenSoundName', defaultVolume: 0.3 },
-    screenshare: { volumeKey: 'screenshareVolume', customKey: 'customScreenshareSound', nameKey: 'customScreenshareSoundName', defaultVolume: 0.3 },
-    mention: { volumeKey: 'mentionVolume', customKey: 'customMentionSound', nameKey: 'customMentionSoundName', defaultVolume: 0.45 },
-    callstart: { volumeKey: 'callstartVolume', customKey: 'customCallstartSound', nameKey: 'customCallstartSoundName', defaultVolume: 0.25 }
+    message: { volumeKey: 'messageVolume', customKey: 'customMessageSound', nameKey: 'customMessageSoundName', defaultVolume: 0.4 },
+    join: { volumeKey: 'joinVolume', customKey: 'customJoinSound', nameKey: 'customJoinSoundName', defaultVolume: 0.4 },
+    leave: { volumeKey: 'leaveVolume', customKey: 'customLeaveSound', nameKey: 'customLeaveSoundName', defaultVolume: 0.4 },
+    mute: { volumeKey: 'muteVolume', customKey: 'customMuteSound', nameKey: 'customMuteSoundName', defaultVolume: 0.35 },
+    deafen: { volumeKey: 'deafenVolume', customKey: 'customDeafenSound', nameKey: 'customDeafenSoundName', defaultVolume: 0.35 },
+    screenshare: { volumeKey: 'screenshareVolume', customKey: 'customScreenshareSound', nameKey: 'customScreenshareSoundName', defaultVolume: 0.35 },
+    mention: { volumeKey: 'mentionVolume', customKey: 'customMentionSound', nameKey: 'customMentionSoundName', defaultVolume: 0.5 },
+    callstart: { volumeKey: 'callstartVolume', customKey: 'customCallstartSound', nameKey: 'customCallstartSoundName', defaultVolume: 0.4 }
 };
 
 // ---------- Звук начала созвона: включение/выключение отдельно по каждому каналу ----------
@@ -2855,11 +2885,18 @@ function saveNotifySettings(patch) {
         return false;
     }
 }
-function getSoundVolume(key) {
+// Положение ползунка (0..1), как его видит пользователь.
+function getSoundSliderFraction(key) {
     const cfg = CUSTOM_SOUND_TYPES[key];
-    if (!cfg) return 0.6;
+    if (!cfg) return 0.5;
     const saved = loadNotifySettings()[cfg.volumeKey];
-    return typeof saved === 'number' ? saved : cfg.defaultVolume;
+    const f = typeof saved === 'number' ? saved : cfg.defaultVolume;
+    return Math.min(1, Math.max(0, f));
+}
+// Реальная громкость воспроизведения: квадратичная кривая, чтобы каждый шаг ползунка был слышен.
+function getSoundVolume(key) {
+    const f = getSoundSliderFraction(key);
+    return f * f;
 }
 function getCustomSound(key) {
     const cfg = CUSTOM_SOUND_TYPES[key];
@@ -3089,7 +3126,7 @@ function setupCustomSoundControls(key, els) {
     soundLabelRefreshers.push(refreshLabel);
 
     (function applySaved() {
-        const percent = Math.round(getSoundVolume(key) * 100);
+        const percent = Math.round(getSoundSliderFraction(key) * 100);
         if (els.slider) els.slider.value = percent;
         if (els.valueDisplay) els.valueDisplay.innerText = `${percent}%`;
         refreshLabel();
@@ -13688,7 +13725,7 @@ document.addEventListener('error', (e) => {
 const SP_META_KEY = 'mute_soundpad_meta_v1';
 const SP_MAX_BYTES = 10 * 1024 * 1024;
 const SP_MAX_SOUNDS = 100;
-let sp = { sounds: [], groups: [], master: 60 };
+let sp = { sounds: [], groups: [], master: 50 };
 try {
     const raw = JSON.parse(localStorage.getItem(SP_META_KEY) || 'null');
     if (raw && typeof raw === 'object') {
@@ -13753,6 +13790,8 @@ async function spGetBuffer(id, ctx) {
 }
 function spFindSound(id) { return sp.sounds.find((s) => s.id === id); }
 
+// Общая громкость саундпада — на квадратичной кривой (50% ≈ −12 дБ вместо −6 дБ).
+function spMasterGain() { const m = Math.max(0, Math.min(100, Number(sp.master) || 0)) / 100; return m * m; }
 async function spPlay(id) {
     const snd = spFindSound(id);
     if (!snd) return;
@@ -13765,7 +13804,7 @@ async function spPlay(id) {
         const src = ctx.createBufferSource();
         src.buffer = buf;
         const gain = ctx.createGain();
-        gain.gain.value = (Math.max(0, Math.min(100, snd.vol)) / 100) * (sp.master / 100);
+        gain.gain.value = (Math.max(0, Math.min(100, snd.vol)) / 100) * spMasterGain();
         src.connect(gain);
 
         // Передаём в канал, если вы в звонке и не заглушены; сами слышим, если наушники не выключены.
@@ -13805,7 +13844,7 @@ async function spPlay(id) {
 function spApplyLiveVolumes() {
     spPlaying.forEach((inst) => {
         if (inst.gainNode && inst.sound) {
-            inst.gainNode.gain.value = (Math.max(0, Math.min(100, inst.sound.vol)) / 100) * (sp.master / 100);
+            inst.gainNode.gain.value = (Math.max(0, Math.min(100, inst.sound.vol)) / 100) * spMasterGain();
         }
     });
 }
