@@ -5167,8 +5167,8 @@ let listenDemoPeer = null;
 
 function refreshDemoTiles() {
     if (listenDemoPeer && !document.getElementById(`video-${listenDemoPeer}`)) listenDemoPeer = null;
-    // Две и больше плитки: показываем их все сразу сеткой (как в Discord).
-    remoteVideos.classList.toggle('multi-view', remoteVideos.children.length >= 2);
+    // Плитки сеткой на всю ширину (одна растягивается, несколько — как в Discord).
+    remoteVideos.classList.toggle('multi-view', remoteVideos.children.length >= 1);
     remoteVideos.querySelectorAll('.video-wrapper[id^="video-"]').forEach((w) => {
         const on = w.id === `video-${listenDemoPeer}`;
         w.classList.toggle('demo-listening', on);
@@ -7878,6 +7878,18 @@ const DEMO_BUF_LIMIT = 1500000;    // сколько байт можно дер�
 const DEMO_NET_BPP = { detail: 0.16, auto: 0.12, motion: 0.09 }; // бит на пиксель для потока, который уходит зрителям
 const demoRx = {};                 // зритель: peerId демонстрирующего -> состояние приёма
 
+// Окно не активно: свёрнуто, скрыто или потеряло фокус (кроме случая, когда фокус ушёл в игру внутри Mute).
+function appInactive() {
+    return document.hidden || (!document.hasFocus() && !(document.body && document.body.classList.contains('game-open')));
+}
+// Окно снова активно: просим у демонстрирующих свежий ключевой кадр, чтобы картинка не осталась старой.
+function resumeDemoRx() {
+    Object.keys(demoRx).forEach((id) => {
+        const rx = demoRx[id];
+        if (rx && rx.wasIdle && rx.askKey) { rx.wasIdle = false; rx.askKey(); }
+    });
+}
+
 function demoDirectEnabled() {
     try {
         return loadVideoSettings().demoDirect !== false && !!myPeer && !myPeer.destroyed
@@ -8056,6 +8068,7 @@ function attachDemoRxConn(conn) {
         keyAskAt = now;
         try { conn.send('key'); } catch (e) {}
     };
+    rx.askKey = askKey;
 
     const fail = (why) => {
         console.warn('[Демка] приём напрямую не работает:', why);
@@ -8102,6 +8115,7 @@ function attachDemoRxConn(conn) {
             try { makeDecoder(JSON.parse(new TextDecoder().decode(u8.subarray(9)))); }
             catch (e) { fail(e); }
         } else if ((kind === 2 || kind === 3) && rx.decoder && rx.decoder.state === 'configured') {
+            if (appInactive()) { rx.needKey = true; rx.wasIdle = true; return; } // окно не активно: кадры не декодируем и не рисуем
             const key = kind === 2;
             if (rx.needKey && !key) return;
             if (!key && rx.decoder.decodeQueueSize > 8) { rx.needKey = true; askKey(); return; } // не успеваем: ждём ключевой, чтобы не копить задержку
@@ -8696,16 +8710,46 @@ document.addEventListener('click', () => {
 // периодически пытается разбудить AudioContext через setInterval. Но как
 // только пользователь возвращается в приложение — будим контекст сразу же,
 // не дожидаясь ближайшего тика, чтобы микрофон включался без задержки.
-// GIF-анимации во всём интерфейсе Mute: при неактивном/скрытом окне временно заменяем GIF на 1x1 placeholder.
+// GIF-анимации во всём интерфейсе Mute: при неактивном/скрытом окне GIF заменяются статичным первым кадром.
 // Это касается сообщений, аватарок и GIF-иконок каналов/серверов. Размеры не меняются.
 const GIF_PAUSE_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 let gifsPaused = false;
 function isGifUrl(src) { return typeof src === 'string' && /\.gif(?:[?#]|$)/i.test(src); }
+// Первый кадр GIF (статичная картинка) для неактивного окна. Считается один раз на ссылку и запоминается.
+// Если сервер картинки не разрешает чтение пикселей (CORS), остаётся пустая заглушка, как раньше.
+const gifFrameCache = new Map(); // ссылка -> Promise<blob-ссылка | null>
+function gifFirstFrame(src) {
+    if (gifFrameCache.has(src)) return gifFrameCache.get(src);
+    const p = new Promise((resolve) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => {
+            try {
+                const k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight, 1));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(im.naturalWidth * k));
+                c.height = Math.max(1, Math.round(im.naturalHeight * k));
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                c.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : null), 'image/png');
+            } catch (e) { resolve(null); }
+        };
+        im.onerror = () => resolve(null);
+        im.src = src;
+    });
+    gifFrameCache.set(src, p);
+    if (gifFrameCache.size > 300) { // не копим бесконечно: выкидываем самую старую
+        const oldest = gifFrameCache.keys().next().value;
+        gifFrameCache.get(oldest).then((u) => { if (u) URL.revokeObjectURL(u); });
+        gifFrameCache.delete(oldest);
+    }
+    return p;
+}
 function pauseGifElement(img) {
     if (!(img instanceof HTMLImageElement) || img.dataset.gifSrc) return;
     const src = img.getAttribute('src');
     if (!src || src === GIF_PAUSE_PLACEHOLDER || !isGifUrl(src)) return;
     img.dataset.gifSrc = src; img.src = GIF_PAUSE_PLACEHOLDER;
+    gifFirstFrame(src).then((frame) => { if (frame && img.dataset.gifSrc === src) img.src = frame; });
 }
 function resumeGifElement(img) { const src = img.dataset.gifSrc; if (!src) return; img.src = src; delete img.dataset.gifSrc; }
 function pauseBackgroundGifElement(el) {
@@ -8713,7 +8757,9 @@ function pauseBackgroundGifElement(el) {
     const bg = el.style.backgroundImage || '';
     const match = bg.match(/^url\([\"']?(.*?)[\"']?\)$/i);
     if (!match || !isGifUrl(match[1])) return;
-    el.dataset.gifBgSrc = match[1]; el.style.backgroundImage = `url(\"${GIF_PAUSE_PLACEHOLDER}\")`;
+    const src = match[1];
+    el.dataset.gifBgSrc = src; el.style.backgroundImage = `url(\"${GIF_PAUSE_PLACEHOLDER}\")`;
+    gifFirstFrame(src).then((frame) => { if (frame && el.dataset.gifBgSrc === src) el.style.backgroundImage = `url(\"${frame}\")`; });
 }
 function resumeBackgroundGifElement(el) {
     const src = el.dataset.gifBgSrc; if (!src) return;
@@ -8727,6 +8773,7 @@ function pauseAllGifs() {
     document.querySelectorAll('[style*=\"background-image\"]').forEach(pauseBackgroundGifElement);
 }
 function resumeAllGifs() {
+    resumeDemoRx();
     if (!gifsPaused) return; gifsPaused = false;
     document.querySelectorAll('img[data-gif-src]').forEach(resumeGifElement);
     document.querySelectorAll('[data-gif-bg-src]').forEach(resumeBackgroundGifElement);

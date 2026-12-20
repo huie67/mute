@@ -5464,7 +5464,7 @@ body .stream-modal .modal-footer { margin-top: auto; }
 
 /* Несколько демок сразу: плитки сеткой, звук только у выбранной (клик по плитке) */
 #remote-videos.multi-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-#remote-videos.multi-view .video-wrapper { width: auto; max-width: none; }
+#remote-videos.multi-view .video-wrapper { width: auto; max-width: none; max-height: calc(100vh - 140px); }
 .video-wrapper.demo-listening { outline: 2px solid var(--accent, #5865f2); outline-offset: -2px; }
 .demo-listen-badge { position: absolute; left: 6px; bottom: 6px; z-index: 5; pointer-events: none; font-size: 11px; line-height: 1.3; color: #fff; background: rgba(0,0,0,.65); padding: 2px 8px; border-radius: 4px; }
 
