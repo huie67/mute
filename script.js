@@ -7828,6 +7828,14 @@ const DEMO_BUF_LIMIT = 1500000;    // сколько байт можно дер�
 const DEMO_NET_BPP = { detail: 0.16, auto: 0.12, motion: 0.09 }; // бит на пиксель для потока, который уходит зрителям
 const demoRx = {};                 // зритель: peerId демонстрирующего -> состояние приёма
 
+// Потолок QP кодера (меньше = чётче, но больше битрейт). Для опытов: localStorage.setItem('mute:maxQp', '22') и перезапустить демку.
+function demoMaxQp() {
+    try {
+        const v = parseInt(localStorage.getItem('mute:maxQp'), 10);
+        return v >= 10 && v <= 51 ? v : undefined;
+    } catch (e) { return undefined; }
+}
+
 function demoDirectEnabled() {
     try {
         return loadVideoSettings().demoDirect !== false && !!myPeer && !myPeer.destroyed
@@ -8298,7 +8306,7 @@ function startDesktopCapture(match, opts) {
             };
             const directPath = wantCodec === 'h264' && demoDirectEnabled();
             // netBpp: битрейт потока считается из размера кадра (бит на пиксель), а не «с запасом на повторное сжатие».
-            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec, netBpp: directPath ? (DEMO_NET_BPP[opts.priority] || DEMO_NET_BPP.auto) : undefined });
+            await invoke('wgc_stream', { source: match, sid, width: preset.width, height: preset.height, fps: preset.frameRate, onFrame: ch, codec: wantCodec, netBpp: directPath ? (DEMO_NET_BPP[opts.priority] || DEMO_NET_BPP.auto) : undefined, maxQp: directPath ? demoMaxQp() : undefined });
             let timeoutId = null;
             const timeout = new Promise((_, rej) => { timeoutId = setTimeout(() => rej(new Error('кадры не приходят (окно не обновляется или не поддерживает захват)')), 10000); });
             try { await Promise.race([first, timeout]); } finally { clearTimeout(timeoutId); }
