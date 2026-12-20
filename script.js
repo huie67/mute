@@ -5195,6 +5195,21 @@ remoteVideos.addEventListener('click', (e) => {
 });
 new MutationObserver(refreshDemoTiles).observe(remoteVideos, { childList: true });
 
+// На полном экране стрелки влево/вправо переключают на соседнюю демку.
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const cur = document.fullscreenElement;
+    if (!cur || !cur.id || !cur.id.startsWith('video-')) return;
+    const tiles = Array.from(remoteVideos.querySelectorAll('.video-wrapper[id^="video-"]'));
+    const i = tiles.indexOf(cur);
+    if (tiles.length < 2 || i < 0) return;
+    e.preventDefault();
+    const next = tiles[(i + (e.key === 'ArrowRight' ? 1 : tiles.length - 1)) % tiles.length];
+    next.requestFullscreen().catch(() => {});
+});
+
 // Определяет, чей video-wrapper сейчас на полном экране (или null, если никто)
 function getFullscreenPeerId() {
     const el = document.fullscreenElement;

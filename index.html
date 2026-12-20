@@ -556,12 +556,12 @@
                 <div class="control-group">
                     <label>Юзернейм</label>
                     <input type="text" id="profile-username">
-                    <span class="profile-hint">Уникальное имя, по нему вас находят и упоминают: @юзернейм</span>
+                    <span class="profile-hint">Для поиска и упоминаний: @юзернейм</span>
                 </div>
                 <div class="control-group">
                     <label>Ник <span class="profile-hint" style="display:inline">(необязательно)</span></label>
                     <input type="text" id="profile-display-name" maxlength="32" placeholder="Как вас показывать другим">
-                    <span class="profile-hint">Если указан, показывается вместо юзернейма в чате и в звонках.</span>
+                    <span class="profile-hint">Показывается вместо юзернейма.</span>
                 </div>
                 <div class="control-group" id="activity-group">
                     <label>Игровая активность</label>
@@ -569,7 +569,7 @@
                     <span class="profile-hint" id="activity-status"></span>
                     <details class="activity-details" id="activity-custom-details">
                         <summary>Свои игры (если игра не определяется)</summary>
-                        <span class="profile-hint">Запустите игру, нажмите «Выбрать из запущенных» и укажите её процесс. Или впишите вручную: по одной на строку, <code>файл.exe = Название</code>.</span>
+                        <span class="profile-hint">Нажмите «Выбрать из запущенных» или впишите вручную: <code>файл.exe = Название</code>, по одной на строку.</span>
                         <textarea id="activity-custom" rows="4" spellcheck="false" placeholder="mygame.exe = Моя игра"></textarea>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <button type="button" class="btn-secondary" id="activity-pick-btn" style="padding:6px 12px;">Выбрать из запущенных</button>
@@ -579,7 +579,7 @@
                     </details>
                     <details class="activity-details" id="activity-hidden-details">
                         <summary>Скрытые игры</summary>
-                        <span class="profile-hint">Эти игры не будут показываться в вашем профиле, даже если запущены.</span>
+                        <span class="profile-hint">Не показываются в профиле.</span>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
                             <input type="text" id="activity-hide-input" maxlength="48" placeholder="Название игры" style="flex:1 1 140px;min-width:0;">
                             <button type="button" class="btn-secondary" id="activity-hide-add" style="padding:6px 12px;">Скрыть</button>
@@ -605,7 +605,7 @@
                             <input type="checkbox" id="app-mic-allowed" checked> Разрешить приложению использовать микрофон
                         </label>
                         <span class="profile-hint" id="app-mic-state"></span>
-                        <span class="profile-hint">Без доступа микрофон отключён, собеседники слышат тишину.</span>
+                        <span class="profile-hint">Без доступа собеседники вас не слышат.</span>
                     </div>
                     <div class="theme-actions-row">
                         <button type="button" class="btn-secondary-ghost" id="app-mic-request-btn">Запросить у системы</button>
@@ -678,7 +678,7 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="ptt-enabled-check"> Говорить только по удержанию клавиши
                         </label>
-                        <span class="profile-hint">Микрофон передаёт звук, только пока вы держите клавишу; автоактивация (Voice Gate) при этом не работает. Клавишу назначьте в «Спец. возможности» → «Горячие клавиши» → «Рация».<span id="ptt-key-hint"></span></span>
+                        <span class="profile-hint">Микрофон работает, пока держите клавишу (Voice Gate выключен). Клавиша — «Горячие клавиши» → «Рация». <span id="ptt-key-hint"></span></span>
                     </div>
                 </div>
 
@@ -709,7 +709,7 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="voice-changer-check"> Изменение голоса
                         </label>
-                        <span class="profile-hint" id="voice-changer-hint">Голос меняется на лету — собеседники слышат уже изменённый. Чтобы проверить, включите «Слышать себя» выше (только в наушниках).</span>
+                        <span class="profile-hint" id="voice-changer-hint">Меняется на лету. Проверить: «Слышать себя» выше (в наушниках).</span>
                     </div>
                     <div class="control-group" id="voice-changer-pitch-group">
                         <label>Высота голоса: <span id="voice-changer-pitch-value">+5</span> полутонов</label>
@@ -846,7 +846,7 @@
             <div class="settings-tab-panel media-tab" data-tab-panel="playlist">
                 <div class="settings-section">
                     <div class="settings-section-title">Воспроизведение</div>
-                    <p class="sp-hint">Играет выбранный плейлист: нажмите на любой трек, и его плейлист станет текущим. Треки хранятся только на этом устройстве, до 20 МБ на файл.</p>
+                    <p class="sp-hint">Нажмите на трек, чтобы сделать его плейлист текущим. Файлы хранятся на устройстве, до 20 МБ.</p>
                     <label class="sp-opt media-opt">
                         <span class="media-opt-text"><b>Перемешивать треки</b><small>Только внутри текущего плейлиста</small></span>
                         <input type="checkbox" id="playlist-shuffle-check">
@@ -866,9 +866,9 @@
             <div class="settings-tab-panel media-tab" data-tab-panel="soundpad">
                 <div class="settings-section">
                     <div class="settings-section-title">Воспроизведение</div>
-                    <p class="sp-hint">Нажмите на звук или его горячую клавишу — его услышат участники канала и вы сами. Если вы заглушили микрофон или наушники, другим звук не передаётся.</p>
+                    <p class="sp-hint">Звук слышат все в канале. Без микрофона или наушников он не передаётся.</p>
                     <div class="sp-opt media-opt">
-                        <span class="media-opt-text"><b>Общая громкость</b><small>Для всех звуков саундпада</small></span>
+                        <span class="media-opt-text"><b>Общая громкость</b></span>
                         <span class="media-opt-ctl"><input type="range" id="sp-master-slider" min="0" max="100" step="1" value="100"><span id="sp-master-value" class="media-opt-val">100%</span></span>
                     </div>
                 </div>
@@ -897,10 +897,9 @@
                 <div class="control-group">
                     <label>Видеокодек</label>
                     <select id="video-codec-select">
-                        <option value="h264">H.264 (предпочтительно: кодирует видеокарта)</option>
-                        <option value="auto">Авто (выбирает браузер)</option>
+                        <option value="h264">H.264</option>
+                        <option value="auto">Авто</option>
                     </select>
-                    <div class="profile-hint">Какой кодек работает сейчас, написано на плитке демонстрации. Применяется к новым соединениям.</div>
                 </div>
                 <div class="control-group">
                     <label>Качество камеры</label>
@@ -934,7 +933,7 @@
                     <div class="theme-actions-row">
                         <button type="button" class="btn-secondary-ghost" id="theme-reset-btn">Сбросить до стандартных</button>
                     </div>
-                    <p class="theme-sync-hint" id="theme-sync-hint">Цвет темы сохраняется на этом устройстве и синхронизируется между устройствами, если вы вошли в аккаунт.</p>
+                    <p class="theme-sync-hint" id="theme-sync-hint">Сохраняется на устройстве и в аккаунте.</p>
                 </div>
 
                 <div class="settings-section">
@@ -977,7 +976,7 @@
                             <input type="range" id="ui-scale-range" min="50" max="200" step="5" value="100">
                             <span class="ui-scale-value" id="ui-scale-value">100%</span>
                         </div>
-                        <span class="profile-hint">Увеличивает или уменьшает весь интерфейс целиком. Применяется, когда вы отпустите ползунок. Хранится на этом устройстве.</span>
+                        <span class="profile-hint">Применится, когда отпустите ползунок.</span>
                         <p class="auth-error" id="ui-scale-error" style="display:none"></p>
                     </div>
                     <div class="theme-actions-row">
@@ -994,7 +993,7 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="light-ui-check"> Режим низкой производительности
                         </label>
-                        <span class="profile-hint">Отключает размытие, анимации и тени — постоянно, в том числе внутри игр и оверлея. Меньше нагрузка на процессор и видеокарту, особенно на слабых компьютерах.</span>
+                        <span class="profile-hint">Без размытия, анимаций и теней. Меньше нагрузка на слабых ПК.</span>
                     </div>
                 </div>
 
@@ -1007,12 +1006,12 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="snow-check" checked> Падающий снег и сугробы
                         </label>
-                        <span class="profile-hint">Снег копится на поле ввода чата, нижней панели (мьют и др.), иконках серверов и окнах. В «лёгком интерфейсе» отключается автоматически.</span>
+                        <span class="profile-hint">Снег на панелях и окнах. В лёгком интерфейсе отключён.</span>
                     </div>
                     <div class="control-group">
                         <label>Количество снега: <span id="snow-amount-value">130</span></label>
                         <input type="range" id="snow-amount" min="10" max="400" step="10" value="130">
-                        <span class="profile-hint">Если потрясти окно (быстро подвигать его туда-сюда), снег с панелей осыпается.</span>
+                        <span class="profile-hint">Снег осыпается, если потрясти окно.</span>
                     </div>
                 </div>
 
@@ -1025,13 +1024,13 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="show-offcall-members-check"> Показывать всех участников сервера
                         </label>
-                        <span class="profile-hint">Участники, которых нет в звонке, отображаются под теми, кто в звонке, с отметкой «в сети» или «не в сети».</span>
+                        <span class="profile-hint">Не в звонке — ниже, со статусом «в сети».</span>
                     </div>
                     <div class="control-group">
                         <label class="checkbox-label">
                             <input type="checkbox" id="net-quality-check" checked> Показывать качество связи
                         </label>
-                        <span class="profile-hint">Цветная точка у ника участника в звонке: зелёная — хорошо, жёлтая — заметные задержки, красная — плохо. Наведите курсор, чтобы увидеть пинг и потери.</span>
+                        <span class="profile-hint">Зелёная — хорошо, жёлтая — задержки, красная — плохо. Пинг — при наведении.</span>
                     </div>
                 </div>
 
@@ -1042,7 +1041,7 @@
                     <div class="settings-section-title">Уведомления</div>
                     <div class="control-group">
                         <label class="checkbox-label"><input type="checkbox" id="desktop-notify-check"> Уведомлять о новых сообщениях</label>
-                        <div class="profile-hint">О сообщениях из других каналов — в приложении, при свёрнутом окне — уведомлением системы.</div>
+                        <div class="profile-hint">Из других каналов: в приложении или системным уведомлением.</div>
                     </div>
                 </div>
                 <div class="settings-section tauri-only-setting" id="window-section">
@@ -1061,32 +1060,32 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="overlay-enable-check"> Показывать оверлей поверх игр
                         </label>
-                        <span class="profile-hint">Кто говорит в звонке и какая музыка играет. Работает, если игра запущена в оконном или «безрамочном» режиме (не в эксклюзивном полноэкранном).</span>
+                        <span class="profile-hint">Кто говорит и что играет. Для оконного и безрамочного режима игры.</span>
                     </div>
                     <div class="control-group">
                         <label class="checkbox-label">
                             <input type="checkbox" id="overlay-game-only-check" checked> Только в играх
                         </label>
-                        <span class="profile-hint">Показывать, только когда активно окно на весь экран. На рабочем столе и в обычных окнах оверлей скрыт. Отключите, чтобы он был виден всегда.</span>
+                        <span class="profile-hint">Скрыт на рабочем столе и в обычных окнах.</span>
                     </div>
                     <div class="control-group">
-                        <span class="profile-hint">Что рисовать в оверлее. Выключенный блок не отображается и не обрабатывается совсем. То же самое можно сделать в режиме настройки, прямо в оверлее.</span>
+                        <span class="profile-hint">Выключенные блоки не отображаются. Настроить можно и прямо в оверлее.</span>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-block-voice" checked> Участники звонка (кто говорит)</label>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-block-music" checked> Музыка (что сейчас играет)</label>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-block-messages" checked> Чат (новые сообщения на 5 секунд)</label>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-block-video"> Видео демонстрации экрана</label>
-                        <span class="profile-hint">Видео демонстрации передаётся в оверлей с пониженным качеством (до ~20 кадров/с), но всё равно нагружает компьютер. Включайте, если нужно. Показывается чужая демонстрация, пока вы в игре.</span>
+                        <span class="profile-hint">Качество до ~20 кадров/с, нагружает ПК. Показывается чужая демка, пока вы в игре.</span>
                     </div>
                     <div class="control-group">
                         <div class="settings-section-title" style="margin:0 0 4px">Чат в оверлее</div>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-msg-dm-check" checked> Личные сообщения (шёпот) и упоминания</label>
                         <label class="checkbox-label"><input type="checkbox" id="overlay-msg-all-check"> Все остальные сообщения</label>
                     </div>
-                    <span class="profile-hint">Кнопку для режима настройки можно назначить в разделе «Горячие клавиши».</span>
+                    <span class="profile-hint">Кнопка назначается в «Горячих клавишах».</span>
                     <div class="theme-actions-row">
                         <button type="button" class="btn-secondary-ghost" id="overlay-edit-btn" disabled>Настроить оверлей</button>
                     </div>
-                    <span class="profile-hint">В режиме настройки блоки перетаскиваются мышью, их можно скрыть, изменить прозрачность и размер.</span>
+                    <span class="profile-hint">Перетаскивайте блоки, меняйте размер и прозрачность.</span>
                 </div>
 
                 <div class="settings-section tauri-only-setting" id="shortcut-icon-section">
@@ -1105,7 +1104,7 @@
                         <button type="button" class="btn-secondary-ghost" id="custom-icon-reset-btn" style="display:none">Вернуть иконку по цвету темы</button>
                     </div>
                     <div class="control-group" style="margin-top:12px;">
-                        <span class="profile-hint">Если иконка на панели задач не сменилась — перезапустите Проводник.</span>
+                        <span class="profile-hint">Иконка не сменилась — перезапустите Проводник.</span>
                     </div>
                     <div class="theme-actions-row">
                         <button type="button" class="btn-secondary-ghost" id="shortcut-icon-update-btn">Обновить иконку ярлыков</button>
@@ -1124,7 +1123,7 @@
                             <option value="ru">Русский</option>
                             <option value="en">English</option>
                         </select>
-                        <span class="profile-hint">Переводы пока не подключены — выбор сохраняется на будущее, интерфейс остаётся на русском.</span>
+                        <span class="profile-hint">Пока только русский.</span>
                     </div>
                 </div>
                 <div class="settings-section" id="settings-backup-section">
@@ -1169,7 +1168,7 @@
                             <input type="checkbox" id="keybind-global-check" checked> Работают, когда окно свёрнуто или открыто другое приложение
                         </label>
                     </div>
-                    <span class="profile-hint" id="keybind-hint">Нажмите на кнопку справа от действия, затем — нужную комбинацию клавиш. Esc — отмена.</span>
+                    <span class="profile-hint" id="keybind-hint">Нажмите на кнопку справа, затем на комбинацию. Esc — отмена.</span>
                 </div>
 
                 <div class="settings-section">
@@ -1181,7 +1180,7 @@
                         <label class="checkbox-label">
                             <input type="checkbox" id="callstart-quiet-in-call-check"> Тишина во время разговора
                         </label>
-                        <span class="profile-hint">Пока вы сидите в голосовом канале с кем-то, мелодия начала другого созвона не играет. Пока вы одни в канале или не в звонке — звонки звучат как обычно.</span>
+                        <span class="profile-hint">Мелодия не играет, пока вы в канале с кем-то.</span>
                     </div>
                 </div>
 
@@ -1204,7 +1203,7 @@
                             <span class="chat-cmd-desc">Отметить всех участников сервера.</span>
                         </div>
                     </div>
-                    <span class="profile-hint">Ники подсказываются при вводе <code>@</code> или <code>wh@</code>. Шёпот и отметки работают на серверах с кодом.</span>
+                    <span class="profile-hint">Ники подсказываются при вводе <code>@</code> или <code>wh@</code>. Работает на серверах с кодом.</span>
                 </div>
             </div>
 
