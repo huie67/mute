@@ -15072,11 +15072,21 @@ async function syncMyGifsFromServer() {
     /* Пока открыта игра, всё под ней скрыто и не должно участвовать в композитинге: на части видеокарт
        WebView2 из-за слоёв с размытием под iframe даёт тёмные вспышки и полосы при движении мыши */
     body.game-open .main-content > :not(#game-overlay){visibility:hidden !important}
-    /* Блюр отключён у всего, КРОМЕ плавающих окон поверх игры (настройки, окна, меню, подсказки, саундпад):
-       иначе вместо размытия игры за окном получалась просто полупрозрачная заливка. Их собственные правила
-       стекла из styles.css работают как обычно; в «Лёгком интерфейсе» блюр по-прежнему выключен везде. */
-    body.game-open *:not(.modal-overlay, .modal-card, .un-overlay, .un-card, .un-dialog, .soundpad-pop, .ctx-menu, .ui-tip, .user-volume-popover, .volume-mixer, .us-menu, .uc-pop, .mention-autocomplete, .dw-toolbar){backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+    /* Блюр отключаем только у скрытого под игрой интерфейса (он и вызывал вспышки на части видеокарт).
+       Всё, что рисуется ПОВЕРХ игры — окно настроек и другие окна, меню по правой кнопке, выпадающие списки,
+       саундпад, микшер, подсказки, уведомления, кнопка выхода из игры — сохраняет своё стекло с размытием
+       самой игры. В «Лёгком интерфейсе» блюр по-прежнему выключен везде. */
+    body.game-open .main-content > :not(#game-overlay),
+    body.game-open .main-content > :not(#game-overlay) *,
+    body.game-open .top-bar,
+    body.game-open .top-bar *{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
     body.game-open .top-bar{display:none !important}
+    /* Окно поверх игры: размываем саму игру фильтром на iframe — это настоящий блюр и не зависит от того,
+       захватывает ли backdrop-filter содержимое iframe (в WebView2 оно часто остаётся резким). */
+    #game-overlay{overflow:hidden}
+    #game-overlay iframe{transition:filter .15s}
+    body.game-open.modal-over-game #game-overlay iframe{filter:blur(var(--glass-blur,12px))}
+    html.light-ui body.game-open.modal-over-game #game-overlay iframe{filter:none}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
        а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
@@ -15204,6 +15214,42 @@ async function syncMyGifsFromServer() {
             try { gameOverlay.iframe.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {}
         }
     }
+
+    // Класс modal-over-game на body, пока над игрой открыто какое-либо окно (настройки, диалоги…) или всплывающее
+    // меню (по правой кнопке, саундпад, микшер громкости). Пока класс есть, сама игра размывается (см. стили выше):
+    // backdrop-filter в WebView2 содержимое iframe часто не захватывает, а размытие самого iframe работает всегда.
+    // Подсказки (.ui-tip) сюда не входят — они появляются при каждом наведении, и игра бы мигала.
+    (function watchModalsOverGame() {
+        const WINDOWS = '.modal-overlay:not(.profile-card-overlay), .un-overlay';
+        const MENUS = '.ctx-menu, .soundpad-pop, .volume-mixer, .user-volume-popover, .us-menu, .uc-pop';
+        const watched = new WeakSet();
+        const isShown = (el) => {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || !(parseFloat(cs.opacity) > 0)) return false;
+            return el.getClientRects().length > 0;
+        };
+        const update = () => {
+            let open = false;
+            document.querySelectorAll(WINDOWS + ', ' + MENUS).forEach((el) => {
+                if (!open && isShown(el)) open = true;
+            });
+            document.body.classList.toggle('modal-over-game', open);
+        };
+        const mo = new MutationObserver(update);
+        const attach = () => {
+            document.querySelectorAll('.modal-overlay, .un-overlay, ' + MENUS).forEach((el) => {
+                if (watched.has(el)) return;
+                watched.add(el);
+                mo.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+            });
+            update();
+        };
+        new MutationObserver(attach).observe(document.body, { childList: true });
+        new MutationObserver(attach).observe(document.documentElement, { childList: true });
+        attach();
+        // игра открылась/закрылась — класс game-open меняется, пересчитываем
+        new MutationObserver(update).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    })();
 
     // Окно подтверждения выхода — такое же, как при выходе из лобби внутри игры
     function confirmExitGame(onConfirm) {

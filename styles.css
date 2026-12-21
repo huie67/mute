@@ -5568,3 +5568,13 @@ html.low-perf-active #mixer-btn .mx-k { transition: none; }
 .voice-users-list > .voice-offcall-divider:first-child + .voice-offcall-sub { margin-top: 2px; }
 .voice-users-list:empty { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
 #voice-users-container:has(> .voice-offcall-divider:first-child) { padding-top: 0; }
+
+
+/* ---- Уведомления и мини-окна: стекло с блюром, как у остальных всплывающих блоков ---- */
+body .toast {
+    background: var(--glass-bg);
+    border-color: var(--card-line);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+}
+html.light-ui body .toast { background: var(--bg-card); }
