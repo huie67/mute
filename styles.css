@@ -5578,3 +5578,13 @@ body .toast {
     backdrop-filter: blur(var(--glass-blur));
 }
 html.light-ui body .toast { background: var(--bg-card); }
+
+
+/* ---- Блюр подложки за окнами появляется плавно за 0,15 с — так же, как размытие игры при открытии
+        настроек поверх неё. Анимируется только радиус размытия: сами окна по-прежнему открываются сразу. ---- */
+@keyframes ui-backdrop-blur-in {
+    from { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+    to   { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+}
+body .modal-overlay:not(.profile-card-overlay)::before,
+body .un-overlay::before { animation: ui-backdrop-blur-in .15s ease; }

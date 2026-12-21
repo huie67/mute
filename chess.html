@@ -159,7 +159,7 @@
   #ctrl .wide{grid-column:1/-1}
 
   /* конец партии */
-  #end{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,8,14,.4);backdrop-filter:blur(2px)}
+  #end{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,8,14,.4)}
   #end.on{display:flex}
   .endcard{width:min(380px,92vw);padding:30px 28px 24px;text-align:center;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
   @keyframes pop{from{opacity:0;transform:scale(.8) translateY(24px)}to{opacity:1;transform:none}}
@@ -210,7 +210,7 @@
   .sq .bdg svg{width:100%;height:100%;display:block}
   @keyframes bdpop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
   #revProg{float:right;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent)}
-  .modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4);backdrop-filter:blur(2px)}
+  .modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
   .modal.on{display:flex}
   .modal .card{width:380px;max-width:calc(100vw - 32px);padding:26px 28px 24px;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px}
   .modal h3{margin:0;font-size:18px} .modal p{margin:-8px 0 0;color:var(--text-muted);font-size:13px}
@@ -242,6 +242,7 @@
 </style>
 <script src="tooltips.js"></script>
 <script src="ui-notify.js"></script>
+<script>document.addEventListener("contextmenu",function(e){e.preventDefault();},true);</script>
 </head>
 <body>
 

@@ -15215,6 +15215,12 @@ async function syncMyGifsFromServer() {
         }
     }
 
+    // В играх правая кнопка мыши не работает: меню браузера и приложения над игрой не открываются.
+    (function blockRightClickInGames() {
+        const go = document.getElementById('game-overlay');
+        if (go) go.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+    })();
+
     // Класс modal-over-game на body, пока над игрой открыто какое-либо окно (настройки, диалоги…) или всплывающее
     // меню (по правой кнопке, саундпад, микшер громкости). Пока класс есть, сама игра размывается (см. стили выше):
     // backdrop-filter в WebView2 содержимое iframe часто не захватывает, а размытие самого iframe работает всегда.

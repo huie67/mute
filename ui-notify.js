@@ -37,7 +37,7 @@
         '.un-btn.un-yes{background:var(--accent,#517dda);color:#fff}.un-btn.un-yes:hover{background:var(--accent-hover,#456ab9)}',
         '.un-btn.un-danger{background:#ef4444;color:#fff}.un-btn.un-danger:hover{background:#dc2626}',
         '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
-        '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}',
+        '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}',
         '.un-dialog{width:380px;max-width:100%;gap:16px;padding:22px 24px}',
         '.un-field{position:relative}',
         '.un-input{width:100%;box-sizing:border-box;padding:11px 54px 11px 14px;border:1px solid var(--border,#303137);border-radius:10px;',
@@ -244,4 +244,38 @@
         if (cur && !(e.relatedTarget && cur.contains(e.relatedTarget))) hide();
     }, true);
     ['mousedown', 'keydown', 'wheel', 'scroll', 'blur'].forEach(function (ev) { window.addEventListener(ev, hide, true); });
+})();
+
+/* Размытие фона под окнами внутри игр (шахматы, гео и т.д.). Как и в основном приложении, размывается
+   сама страница под окном (слабо, на 2px) и анимируется за 0,15 с — как при открытии настроек в игре.
+   backdrop-filter в WebView2 такое размытие надёжно не даёт, поэтому размываем сами элементы страницы.
+   Само окно (карточка) остаётся резким стеклом с блюром 16px. Основное приложение (index.html) сюда не
+   попадает: у него своя подложка. */
+(function () {
+    if (document.getElementById('game-overlay')) return;
+    var OVERLAYS = '.un-overlay, .modal, #end, #multiWinScreen, [data-bg-overlay]';
+    var KEEP = ':not(.un-overlay):not(.modal):not(#end):not(#multiWinScreen):not([data-bg-overlay]):not(#un-stack):not(.ui-tip)';
+    var st = document.createElement('style');
+    st.textContent =
+        'body>*{transition:filter .15s}' +
+        'html.mute-bg-blur body>*' + KEEP + '{filter:blur(2px)}' +
+        'html.light-ui.mute-bg-blur body>*{filter:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    function shown(el) {
+        var cs = getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0 && el.getClientRects().length > 0;
+    }
+    var raf = 0;
+    function update() {
+        raf = 0;
+        var open = false, list = document.querySelectorAll(OVERLAYS);
+        for (var i = 0; i < list.length && !open; i++) open = shown(list[i]);
+        document.documentElement.classList.toggle('mute-bg-blur', open);
+    }
+    function schedule() { if (!raf) raf = requestAnimationFrame(update); }
+    function start() {
+        new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        schedule();
+    }
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

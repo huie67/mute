@@ -849,7 +849,6 @@ button:active { transform: scale(0.97); }
   display: none;
   position: fixed; inset: 0; z-index: 999998;
   background: rgba(0,0,0,0.4);
-  backdrop-filter: blur(2px);
   align-items: center; justify-content: center;
 }
 #multiWinScreen.active { display: flex; }
@@ -1306,6 +1305,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 
 <script src="tooltips.js"></script>
 <script src="ui-notify.js"></script>
+<script>document.addEventListener("contextmenu",function(e){e.preventDefault();},true);</script>
 </head>
 <body>
 
