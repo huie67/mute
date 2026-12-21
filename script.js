@@ -15085,7 +15085,7 @@ async function syncMyGifsFromServer() {
        захватывает ли backdrop-filter содержимое iframe (в WebView2 оно часто остаётся резким). */
     #game-overlay{overflow:hidden}
     #game-overlay iframe{transition:filter .15s}
-    body.game-open.modal-over-game #game-overlay iframe{filter:blur(var(--glass-blur,12px))}
+    body.game-open.modal-over-game #game-overlay iframe{filter:blur(2px)}
     html.light-ui body.game-open.modal-over-game #game-overlay iframe{filter:none}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
@@ -15100,8 +15100,8 @@ async function syncMyGifsFromServer() {
     body.game-open .left-col > .bottom-actions{padding:9px 4px !important}
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
-    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(var(--glass-blur,16px));-webkit-backdrop-filter:blur(var(--glass-blur,16px))}
-    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#1f2126);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
+    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:color-mix(in srgb,var(--bg-card,#1f2126) 80%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
     @keyframes gc-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
     .gc-head{display:flex;align-items:center;gap:14px}
     .gc-icon{width:46px;height:46px;flex-shrink:0;border-radius:14px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--danger,#ef4444) 15%,transparent);color:var(--danger,#ef4444)}

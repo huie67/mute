@@ -848,13 +848,14 @@ button:active { transform: scale(0.97); }
 #multiWinScreen {
   display: none;
   position: fixed; inset: 0; z-index: 999998;
-  background: rgba(0,0,0,0.55);
-  backdrop-filter: blur(16px);
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(2px);
   align-items: center; justify-content: center;
 }
 #multiWinScreen.active { display: flex; }
 .multi-win-card {
-  background: linear-gradient(160deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+  background: linear-gradient(160deg, rgba(26,26,46,0.82) 0%, rgba(22,33,62,0.82) 60%, rgba(15,52,96,0.82) 100%);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 24px;
   padding: 36px 32px 28px;
