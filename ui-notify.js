@@ -37,10 +37,21 @@
         '.un-btn.un-yes{background:var(--accent,#517dda);color:#fff}.un-btn.un-yes:hover{background:var(--accent-hover,#456ab9)}',
         '.un-btn.un-danger{background:#ef4444;color:#fff}.un-btn.un-danger:hover{background:#dc2626}',
         '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
-        '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}',
-         /* окно подтверждения — матовое стекло с блюром 16px (фон за ним размывается слабо, см. ниже) */
-         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 70%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}',
+        '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4);animation:un-ov-in .15s ease}',
+         /* окно подтверждения — матовое стекло; радиус блюра окна задаёт ползунок в настройках (--confirm-blur), фон за окном он не трогает */
+         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 70%,transparent);-webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));animation:un-dlg-in .15s ease}',
          'html.light-ui .un-overlay .un-dialog{background:var(--bg-card,#1f2126);-webkit-backdrop-filter:none;backdrop-filter:none}',
+         /* появление: блюр окна нарастает от 0 (без opacity у самой карточки — с ней стекло «мигает»), содержимое проявляется */
+         '@keyframes un-ov-in{from{background-color:rgba(0,0,0,0)}}',
+         '@keyframes un-dlg-in{from{-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);background-color:transparent;border-color:transparent;box-shadow:none;transform:scale(.97)}}',
+         '@keyframes un-dlg-child-in{from{opacity:0}}',
+         '.un-overlay .un-dialog>*{animation:un-dlg-child-in .15s ease}',
+         /* уход: тот же путь в обратную сторону (класс un-closing ставит MuteUI.closeOverlay) */
+         '.un-overlay.un-closing{background-color:rgba(0,0,0,0);pointer-events:none;transition:background-color .15s ease}',
+         '.un-overlay.un-closing .un-dialog{-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);background-color:transparent;border-color:transparent;box-shadow:none;transform:scale(.97);',
+         'transition:backdrop-filter .15s ease,-webkit-backdrop-filter .15s ease,background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;animation:none}',
+         '.un-overlay.un-closing .un-dialog>*{opacity:0;transition:opacity .15s ease;animation:none}',
+         'html.light-ui .un-overlay,html.light-ui .un-overlay .un-dialog,html.light-ui .un-overlay .un-dialog>*{animation:none;transition:none}',
         '.un-dialog{width:380px;max-width:100%;gap:16px;padding:22px 24px}',
         '.un-field{position:relative}',
         '.un-input{width:100%;box-sizing:border-box;padding:11px 54px 11px 14px;border:1px solid var(--border,#303137);border-radius:10px;',
@@ -150,6 +161,14 @@
         return c;
     }
 
+    // Закрыть окно-подложку с анимацией (блюр и фон плавно уходят за 0,15 с), затем убрать из DOM.
+    function closeOverlay(ov) {
+        if (!ov || !ov.parentNode || ov.classList.contains('un-closing')) return;
+        if (document.documentElement.classList.contains('light-ui')) { ov.remove(); return; }
+        ov.classList.add('un-closing');
+        setTimeout(function () { ov.remove(); }, 170);
+    }
+
     // Подтверждение: Promise<true|false>. Enter — подтвердить, Esc / клик мимо — отмена.
     function confirmDialog(o) {
         o = o || {};
@@ -172,7 +191,7 @@
 
             function done(v) {
                 document.removeEventListener('keydown', onKey, true);
-                overlay.remove();
+                closeOverlay(overlay);
                 try { if (prevFocus && prevFocus.focus) prevFocus.focus(); } catch (e) { /* ignore */ }
                 resolve(v);
             }
@@ -189,7 +208,20 @@
         });
     }
 
-    window.MuteUI = { toast: toast, confirm: confirmDialog, card: card, stack: stack, icons: ICONS, ensureStyle: ensureStyle };
+    window.MuteUI = { toast: toast, confirm: confirmDialog, closeOverlay: closeOverlay, card: card, stack: stack, icons: ICONS, ensureStyle: ensureStyle };
+})();
+
+// ---- Размытие окна подтверждения (ползунок в настройках) -> --confirm-blur ----
+// Работает и в играх (iframe того же origin): значение берётся из localStorage и обновляется событием storage.
+(function () {
+    var KEY = 'mute_confirm_blur', root = document.documentElement;
+    function apply() {
+        var v = 16;
+        try { var raw = localStorage.getItem(KEY); if (raw !== null && raw !== '' && isFinite(+raw)) v = Math.max(0, Math.min(40, +raw)); } catch (e) { /* ignore */ }
+        root.style.setProperty('--confirm-blur', v + 'px');
+    }
+    apply();
+    window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
 })();
 
 // ---- Свои подсказки вместо системных (title) ----
@@ -266,6 +298,7 @@
     (document.head || document.documentElement).appendChild(st);
     function shown(el) {
         var cs = getComputedStyle(el);
+        if (el.classList && el.classList.contains('un-closing')) return false;
         return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0 && el.getClientRects().length > 0;
     }
     var raf = 0;

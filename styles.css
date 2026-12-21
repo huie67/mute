@@ -5308,9 +5308,7 @@ html.light-ui body .modal-card.srv-modal { background: var(--bg-card); }
    стекло заметно «светлело». Поэтому появление без анимации. */
 body .modal-overlay,
 body .modal-overlay > .modal-card,
-body .modal-overlay > .modal-card.fade-in,
-body .un-overlay,
-body .un-overlay .un-dialog { animation: none; }
+body .modal-overlay > .modal-card.fade-in { animation: none; }
 
 /* ---- Карточка файла в сообщении: постоянная ширина, имя не сжимается ---- */
 body .msg-part > .chat-file {
@@ -5591,31 +5589,19 @@ body .un-overlay::before { animation: ui-backdrop-blur-in .15s ease; }
 
 
 /* =====================================================================
-   Окна подтверждения (удаление сообщения, выход, выход из игры, ввод текста):
-   размытие фона 16px. Затемнение и блюр рисует ::before, блюр плавно нарастает
-   за 0,15 с — как размытие игры под окнами.
+   Окна подтверждения: ползунок блюра окна и анимация появления/ухода
+   - радиус блюра ОКНА (карточки) задаёт --confirm-blur (ползунок в настройках), фон за окном им не меняется;
+   - появление/уход (фон, блюр, окно) за 0,15 с — как размытие игры под окнами (классы un-closing ставит MuteUI.closeOverlay).
    ===================================================================== */
-@keyframes ui-confirm-blur-in {
-    from { -webkit-backdrop-filter: blur(0);    backdrop-filter: blur(0);    background: rgba(0, 0, 0, 0); }
-    to   { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: rgba(0, 0, 0, 0.4); }
+@keyframes ui-backdrop-blur-out {
+    from { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+    to   { -webkit-backdrop-filter: blur(0);   backdrop-filter: blur(0); }
 }
-body .un-overlay,
-body .gc-overlay,
-body #logout-confirm-modal.modal-overlay {
-    background: transparent;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
+body .un-overlay .un-dialog,
+body #logout-confirm-modal > .modal-card {
+    -webkit-backdrop-filter: blur(var(--confirm-blur, 16px)); backdrop-filter: blur(var(--confirm-blur, 16px));
 }
-body .un-overlay::before,
-body .gc-overlay::before,
-body #logout-confirm-modal.modal-overlay::before {
-    content: ""; position: absolute; inset: 0;
-    z-index: -1; pointer-events: none;
-    background: rgba(0, 0, 0, 0.4);
-    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-    animation: ui-confirm-blur-in .15s ease;
-}
-html.light-ui body .un-overlay::before,
-html.light-ui body .gc-overlay::before,
-html.light-ui body #logout-confirm-modal.modal-overlay::before {
-    -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
-}
+body .un-overlay.un-closing::before { animation: ui-backdrop-blur-out .15s ease forwards; }
+html.light-ui body .un-overlay,
+html.light-ui body .un-overlay .un-dialog,
+html.light-ui body .un-overlay .un-dialog > * { animation: none; transition: none; }

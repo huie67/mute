@@ -1023,6 +1023,21 @@
 
                 <div class="settings-section">
                     <div class="settings-section-title">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"></path></svg>
+                        Размытие окна подтверждения
+                    </div>
+                    <div class="control-group">
+                        <label for="confirm-blur-range">Размытие окна: <span id="confirm-blur-value">16</span> px</label>
+                        <input type="range" id="confirm-blur-range" min="0" max="40" step="1" value="16">
+                        <span class="profile-hint">Только само окно (удаление сообщения, выход, «Сдаться» и т.п.). Фон за ним не меняется. В режиме низкой производительности размытия нет.</span>
+                    </div>
+                    <div class="theme-actions-row">
+                        <button type="button" class="btn-secondary-ghost" id="confirm-blur-reset-btn">Сбросить (16 px)</button>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <div class="settings-section-title">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
                         Снегопад
                     </div>
