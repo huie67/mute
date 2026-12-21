@@ -5592,10 +5592,8 @@ body .un-overlay::before { animation: ui-backdrop-blur-in .15s ease; }
 
 /* =====================================================================
    Окна подтверждения (удаление сообщения, выход, выход из игры, ввод текста):
-   размытие 16px, левая полоса с каналами не затрагивается.
-   Затемнение и блюр рисует ::before, он начинается справа от левой колонки
-   (--left-col-w выставляет script.js). Блюр плавно нарастает за 0,15 с —
-   как размытие игры под окнами.
+   размытие фона 16px. Затемнение и блюр рисует ::before, блюр плавно нарастает
+   за 0,15 с — как размытие игры под окнами.
    ===================================================================== */
 @keyframes ui-confirm-blur-in {
     from { -webkit-backdrop-filter: blur(0);    backdrop-filter: blur(0);    background: rgba(0, 0, 0, 0); }
@@ -5610,8 +5608,7 @@ body #logout-confirm-modal.modal-overlay {
 body .un-overlay::before,
 body .gc-overlay::before,
 body #logout-confirm-modal.modal-overlay::before {
-    content: ""; position: absolute; top: 0; right: 0; bottom: 0;
-    left: var(--left-col-w, 0px);
+    content: ""; position: absolute; inset: 0;
     z-index: -1; pointer-events: none;
     background: rgba(0, 0, 0, 0.4);
     -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);

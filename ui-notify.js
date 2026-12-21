@@ -259,6 +259,7 @@
     st.textContent =
         'body>*{transition:filter .15s}' +
         'html.mute-bg-blur body>*' + KEEP + '{filter:blur(2px)}' +
+        'html.mute-bg-blur-strong body>*' + KEEP + '{filter:blur(16px)}' +
         'html.light-ui.mute-bg-blur body>*{filter:none!important}';
     (document.head || document.documentElement).appendChild(st);
     function shown(el) {
@@ -271,6 +272,10 @@
         var open = false, list = document.querySelectorAll(OVERLAYS);
         for (var i = 0; i < list.length && !open; i++) open = shown(list[i]);
         document.documentElement.classList.toggle('mute-bg-blur', open);
+        // окна подтверждения (выход, сдаться и т.д. — MuteUI.confirm/prompt) размывают фон сильнее: 16px
+        var strong = false, conf = document.querySelectorAll('.un-overlay');
+        for (var j = 0; j < conf.length && !strong; j++) strong = shown(conf[j]);
+        document.documentElement.classList.toggle('mute-bg-blur-strong', strong);
     }
     function schedule() { if (!raf) raf = requestAnimationFrame(update); }
     function start() {

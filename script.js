@@ -15056,21 +15056,6 @@ async function syncMyGifsFromServer() {
 }
 
 
-// Ширина левой колонки (каналы) -> --left-col-w: окна подтверждения размывают только правую часть,
-// левую полосу с каналами не трогают (см. styles.css, «Окна подтверждения»).
-(function trackLeftColWidth() {
-    const col = document.getElementById('left-col');
-    if (!col) return;
-    const root = document.documentElement;
-    const apply = () => {
-        const r = Math.round(col.getBoundingClientRect().right);
-        root.style.setProperty('--left-col-w', Math.max(0, r) + 'px');
-    };
-    apply();
-    if (window.ResizeObserver) new ResizeObserver(apply).observe(col);
-    window.addEventListener('resize', apply);
-})();
-
 // =====================================================================
 // ИГРЫ В MUTE: /game открывает экран выбора, /geo и /chess запускают игру сразу
 // =====================================================================
@@ -15102,7 +15087,7 @@ async function syncMyGifsFromServer() {
     #game-overlay iframe{transition:filter .15s}
     body.game-open.modal-over-game #game-overlay iframe{filter:blur(2px)}
     html.light-ui body.game-open.modal-over-game #game-overlay iframe{filter:none}
-    /* Окно подтверждения поверх игры — размытие 16px (та же плавность .15s, что и у 2px выше) */
+    /* Окно подтверждения поверх игры — размытие 16px (плавность .15s берётся из transition выше) */
     body.game-open.confirm-over-game #game-overlay iframe{filter:blur(16px)}
     html.light-ui body.game-open.confirm-over-game #game-overlay iframe{filter:none}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
