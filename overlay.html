@@ -453,24 +453,29 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
   var lastBlurJson = '';
   function sendBlur() {
     if (!tCore) return;
-    var dpr = window.devicePixelRatio || 1, rects = [];
-    function add(el, radiusCss) {
+    var dpr = window.devicePixelRatio || 1, blur = [], shape = [];
+    function rectOf(el, radiusCss, pad) {
       var b = el.getBoundingClientRect();
-      if (b.width < 2 || b.height < 2) return;
-      rects.push([Math.round(b.left * dpr), Math.round(b.top * dpr), Math.round(b.width * dpr), Math.round(b.height * dpr), Math.round(radiusCss * 2 * dpr)]);
+      if (b.width < 2 || b.height < 2) return null;
+      var p = pad * dpr;
+      return [Math.round(b.left * dpr - p), Math.round(b.top * dpr - p), Math.round(b.width * dpr + 2 * p), Math.round(b.height * dpr + 2 * p), Math.round((radiusCss + pad) * 2 * dpr)];
     }
     if (!document.body.classList.contains('away')) {
       KEYS.forEach(function (k) {
         var el = els[k];
-        if (!el.classList.contains('plate') || el.classList.contains('hidden')) return;
-        add(el, (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * (settings[k].scale / 100));
+        if (el.classList.contains('hidden')) return;
+        var rad = (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * (settings[k].scale / 100);
+        // форма окна — с запасом 10px, чтобы рост списка между обновлениями не обрезался
+        var sh = rectOf(el, rad, 10);
+        if (sh) shape.push(sh);
+        if (el.classList.contains('plate')) { var bl = rectOf(el, rad, 0); if (bl) blur.push(bl); }
       });
-      if (editing) add(document.getElementById('panel'), 20);
+      if (editing) { var pr = rectOf(document.getElementById('panel'), 20, 0); if (pr) blur.push(pr); }
     }
-    var json = JSON.stringify(rects);
+    var json = JSON.stringify([editing, blur, shape]);
     if (json === lastBlurJson) return;
     lastBlurJson = json;
-    tCore.invoke('overlay_set_blur', { rects: rects }).catch(function () { lastBlurJson = ''; });
+    tCore.invoke('overlay_set_blur', { rects: blur, shape: shape }).catch(function () { lastBlurJson = ''; });
   }
   var blurRaf = 0;
   function scheduleBlur() {
@@ -478,7 +483,7 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
     blurRaf = requestAnimationFrame(function () { blurRaf = 0; sendBlur(); });
   }
   window.addEventListener('resize', scheduleBlur);
-  setInterval(sendBlur, 500); // размер списка участников меняется сам
+  setInterval(sendBlur, 250); // размер списка участников меняется сам
 
   function positionWidget(key) {
     var s = settings[key], el = els[key];

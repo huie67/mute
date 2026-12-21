@@ -15100,7 +15100,7 @@ async function syncMyGifsFromServer() {
     body.game-open .left-col > .bottom-actions{padding:9px 4px !important}
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
-    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(var(--glass-blur,16px));-webkit-backdrop-filter:blur(var(--glass-blur,16px))}
     .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--bg-card,#1f2126);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
     @keyframes gc-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
     .gc-head{display:flex;align-items:center;gap:14px}
@@ -15220,7 +15220,7 @@ async function syncMyGifsFromServer() {
     // backdrop-filter в WebView2 содержимое iframe часто не захватывает, а размытие самого iframe работает всегда.
     // Подсказки (.ui-tip) сюда не входят — они появляются при каждом наведении, и игра бы мигала.
     (function watchModalsOverGame() {
-        const WINDOWS = '.modal-overlay:not(.profile-card-overlay), .un-overlay';
+        const WINDOWS = '.modal-overlay:not(.profile-card-overlay), .un-overlay, .gc-overlay';
         const MENUS = '.ctx-menu, .soundpad-pop, .volume-mixer, .user-volume-popover, .us-menu, .uc-pop';
         const watched = new WeakSet();
         const isShown = (el) => {
@@ -15237,7 +15237,7 @@ async function syncMyGifsFromServer() {
         };
         const mo = new MutationObserver(update);
         const attach = () => {
-            document.querySelectorAll('.modal-overlay, .un-overlay, ' + MENUS).forEach((el) => {
+            document.querySelectorAll('.modal-overlay, .un-overlay, .gc-overlay, ' + MENUS).forEach((el) => {
                 if (watched.has(el)) return;
                 watched.add(el);
                 mo.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
