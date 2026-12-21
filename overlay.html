@@ -438,6 +438,7 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
 
   function applyLayout() {
     applyPlates();
+    scheduleBlur();
     KEYS.forEach(function (key) {
       var s = settings[key], el = els[key];
       el.style.opacity = String(s.opacity / 100);
@@ -445,6 +446,39 @@ html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filt
       positionWidget(key);
     });
   }
+
+  // Блюр того, что под окном оверлея: прямоугольники блоков с подложкой (и панели в режиме настройки) уходят
+  // в Rust, а тот просит у Windows размыть фон только в этих областях. На старых сборках приложения без этой
+  // команды вызов просто не срабатывает, остаётся полупрозрачная подложка.
+  var lastBlurJson = '';
+  function sendBlur() {
+    if (!tCore) return;
+    var dpr = window.devicePixelRatio || 1, rects = [];
+    function add(el, radiusCss) {
+      var b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2) return;
+      rects.push([Math.round(b.left * dpr), Math.round(b.top * dpr), Math.round(b.width * dpr), Math.round(b.height * dpr), Math.round(radiusCss * 2 * dpr)]);
+    }
+    if (!document.body.classList.contains('away')) {
+      KEYS.forEach(function (k) {
+        var el = els[k];
+        if (!el.classList.contains('plate') || el.classList.contains('hidden')) return;
+        add(el, (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * (settings[k].scale / 100));
+      });
+      if (editing) add(document.getElementById('panel'), 20);
+    }
+    var json = JSON.stringify(rects);
+    if (json === lastBlurJson) return;
+    lastBlurJson = json;
+    tCore.invoke('overlay_set_blur', { rects: rects }).catch(function () { lastBlurJson = ''; });
+  }
+  var blurRaf = 0;
+  function scheduleBlur() {
+    if (blurRaf) return;
+    blurRaf = requestAnimationFrame(function () { blurRaf = 0; sendBlur(); });
+  }
+  window.addEventListener('resize', scheduleBlur);
+  setInterval(sendBlur, 500); // размер списка участников меняется сам
 
   function positionWidget(key) {
     var s = settings[key], el = els[key];

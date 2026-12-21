@@ -15072,7 +15072,10 @@ async function syncMyGifsFromServer() {
     /* Пока открыта игра, всё под ней скрыто и не должно участвовать в композитинге: на части видеокарт
        WebView2 из-за слоёв с размытием под iframe даёт тёмные вспышки и полосы при движении мыши */
     body.game-open .main-content > :not(#game-overlay){visibility:hidden !important}
-    body.game-open *{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+    /* Блюр отключён у всего, КРОМЕ плавающих окон поверх игры (настройки, окна, меню, подсказки, саундпад):
+       иначе вместо размытия игры за окном получалась просто полупрозрачная заливка. Их собственные правила
+       стекла из styles.css работают как обычно; в «Лёгком интерфейсе» блюр по-прежнему выключен везде. */
+    body.game-open *:not(.modal-overlay, .modal-card, .un-overlay, .un-card, .un-dialog, .soundpad-pop, .ctx-menu, .ui-tip, .user-volume-popover, .volume-mixer, .us-menu, .uc-pop, .mention-autocomplete, .dw-toolbar){backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
     body.game-open .top-bar{display:none !important}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
