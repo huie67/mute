@@ -38,6 +38,9 @@
         '.un-btn.un-danger{background:#ef4444;color:#fff}.un-btn.un-danger:hover{background:#dc2626}',
         '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
         '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}',
+         /* окно подтверждения — матовое стекло с блюром 16px (фон за ним размывается слабо, см. ниже) */
+         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 70%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}',
+         'html.light-ui .un-overlay .un-dialog{background:var(--bg-card,#1f2126);-webkit-backdrop-filter:none;backdrop-filter:none}',
         '.un-dialog{width:380px;max-width:100%;gap:16px;padding:22px 24px}',
         '.un-field{position:relative}',
         '.un-input{width:100%;box-sizing:border-box;padding:11px 54px 11px 14px;border:1px solid var(--border,#303137);border-radius:10px;',
@@ -259,7 +262,6 @@
     st.textContent =
         'body>*{transition:filter .15s}' +
         'html.mute-bg-blur body>*' + KEEP + '{filter:blur(2px)}' +
-        'html.mute-bg-blur-strong body>*' + KEEP + '{filter:blur(16px)}' +
         'html.light-ui.mute-bg-blur body>*{filter:none!important}';
     (document.head || document.documentElement).appendChild(st);
     function shown(el) {
@@ -272,10 +274,6 @@
         var open = false, list = document.querySelectorAll(OVERLAYS);
         for (var i = 0; i < list.length && !open; i++) open = shown(list[i]);
         document.documentElement.classList.toggle('mute-bg-blur', open);
-        // окна подтверждения (выход, сдаться и т.д. — MuteUI.confirm/prompt) размывают фон сильнее: 16px
-        var strong = false, conf = document.querySelectorAll('.un-overlay');
-        for (var j = 0; j < conf.length && !strong; j++) strong = shown(conf[j]);
-        document.documentElement.classList.toggle('mute-bg-blur-strong', strong);
     }
     function schedule() { if (!raf) raf = requestAnimationFrame(update); }
     function start() {
