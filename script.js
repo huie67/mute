@@ -15056,6 +15056,21 @@ async function syncMyGifsFromServer() {
 }
 
 
+// Ширина левой колонки (каналы) -> --left-col-w: окна подтверждения размывают только правую часть,
+// левую полосу с каналами не трогают (см. styles.css, «Окна подтверждения»).
+(function trackLeftColWidth() {
+    const col = document.getElementById('left-col');
+    if (!col) return;
+    const root = document.documentElement;
+    const apply = () => {
+        const r = Math.round(col.getBoundingClientRect().right);
+        root.style.setProperty('--left-col-w', Math.max(0, r) + 'px');
+    };
+    apply();
+    if (window.ResizeObserver) new ResizeObserver(apply).observe(col);
+    window.addEventListener('resize', apply);
+})();
+
 // =====================================================================
 // ИГРЫ В MUTE: /game открывает экран выбора, /geo и /chess запускают игру сразу
 // =====================================================================
@@ -15087,6 +15102,9 @@ async function syncMyGifsFromServer() {
     #game-overlay iframe{transition:filter .15s}
     body.game-open.modal-over-game #game-overlay iframe{filter:blur(2px)}
     html.light-ui body.game-open.modal-over-game #game-overlay iframe{filter:none}
+    /* Окно подтверждения поверх игры — размытие 16px (та же плавность .15s, что и у 2px выше) */
+    body.game-open.confirm-over-game #game-overlay iframe{filter:blur(16px)}
+    html.light-ui body.game-open.confirm-over-game #game-overlay iframe{filter:none}
     #game-server-icon{font-size:22px;flex-shrink:0;user-select:none}
     /* Пока игра открыта: левая колонка сжимается до узкой полоски серверов, участники канала и плеер скрыты,
        а кнопки микрофона/звука/саундпада/настроек выстраиваются в вертикальный столбик под иконками. */
@@ -15100,7 +15118,7 @@ async function syncMyGifsFromServer() {
     body.game-open .left-col > .bottom-actions{padding:9px 4px !important}
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
-    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+    .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center}
     .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:color-mix(in srgb,var(--bg-card,#1f2126) 80%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-pop .22s cubic-bezier(.2,.8,.2,1)}
     @keyframes gc-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
     .gc-head{display:flex;align-items:center;gap:14px}
@@ -15227,6 +15245,7 @@ async function syncMyGifsFromServer() {
     // Подсказки (.ui-tip) сюда не входят — они появляются при каждом наведении, и игра бы мигала.
     (function watchModalsOverGame() {
         const WINDOWS = '.modal-overlay:not(.profile-card-overlay), .un-overlay, .gc-overlay';
+        const CONFIRMS = '.un-overlay, .gc-overlay, #logout-confirm-modal';
         const MENUS = '.ctx-menu, .soundpad-pop, .volume-mixer, .user-volume-popover, .us-menu, .uc-pop';
         const watched = new WeakSet();
         const isShown = (el) => {
@@ -15240,6 +15259,11 @@ async function syncMyGifsFromServer() {
                 if (!open && isShown(el)) open = true;
             });
             document.body.classList.toggle('modal-over-game', open);
+            let confirmOpen = false;
+            document.querySelectorAll(CONFIRMS).forEach((el) => {
+                if (!confirmOpen && isShown(el)) confirmOpen = true;
+            });
+            document.body.classList.toggle('confirm-over-game', confirmOpen);
         };
         const mo = new MutationObserver(update);
         const attach = () => {
