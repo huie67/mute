@@ -429,8 +429,8 @@ button:active { transform: scale(0.97); }
   padding: 5px 12px;
   font-size: 13px;
   font-weight: bold;
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
   border: 1px solid var(--game-hud-border);
   box-shadow: var(--game-hud-shadow);
   white-space: nowrap;
@@ -462,8 +462,8 @@ button:active { transform: scale(0.97); }
   background: var(--game-hud-bg);
   border: 1px solid var(--game-hud-border);
   box-shadow: var(--game-hud-shadow);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -505,8 +505,8 @@ button:active { transform: scale(0.97); }
   color: var(--game-hud-text);
   background: var(--game-hud-bg);
   border: 1px solid var(--game-hud-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1)));
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1)));
   border-radius: 8px;
   padding: 1px 6px;
   letter-spacing: 0.5px;
@@ -522,8 +522,8 @@ button:active { transform: scale(0.97); }
   flex-direction: column;
   gap: 8px;
   color: var(--game-panel-text);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
   box-shadow: 0 4px 20px rgba(0,0,0,0.12);
   transition: opacity 0.3s ease;
   pointer-events: none;
@@ -600,8 +600,8 @@ button:active { transform: scale(0.97); }
   border: 1px solid var(--game-panel-border);
   border-radius: 14px;
   padding: 8px 10px;
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
   box-shadow: 0 4px 20px rgba(0,0,0,0.5);
   min-width: 140px;
   max-width: 220px;
@@ -654,8 +654,8 @@ button:active { transform: scale(0.97); }
   position: relative;
   box-shadow: var(--game-hud-shadow);
   color: var(--game-hud-text);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
 }
 .hud-player-pill .hp-avatar-wrap {
   position: relative; width: 22px; height: 22px; flex-shrink: 0;
@@ -689,8 +689,8 @@ button:active { transform: scale(0.97); }
   white-space: nowrap;
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
 }
 #confirmBtn { background: linear-gradient(135deg,#2471d1,#3d82f0); color: white; }
 @media (min-width: 769px) {#right { bottom: 24px; right: 22px; gap: 12px; }#map-container { width: 320px; height: 240px; }#map-container.hover-expand, #map-container.ui-hovered { width: 384px; height: 288px; }#ui { width: 320px; }#map-container.hover-expand ~ #ui, #map-container.ui-hovered ~ #ui, #ui:hover { width: 384px; }}
@@ -854,7 +854,7 @@ button:active { transform: scale(0.97); }
 #multiWinScreen.active { display: flex; }
 .multi-win-card {
   background: linear-gradient(160deg, rgba(26,26,46,0.82) 0%, rgba(22,33,62,0.82) 60%, rgba(15,52,96,0.82) 100%);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(calc(16px * var(--blur-k, 1)));
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 24px;
   padding: 36px 32px 28px;
@@ -945,8 +945,8 @@ button:active { transform: scale(0.97); }
   border: 1px solid var(--toast-border);
   background: var(--toast-bg);
   color: var(--toast-text);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(calc(14px * var(--blur-k, 1))) saturate(1.5);
+  -webkit-backdrop-filter: blur(calc(14px * var(--blur-k, 1))) saturate(1.5);
   box-shadow: var(--toast-shadow);
   animation: toastIn 0.35s cubic-bezier(.22,.8,.44,1) forwards;
   position: relative;
@@ -1215,7 +1215,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 .hp-card {
   position: relative; display: flex; align-items: center; gap: 9px; width: 220px; padding: 7px 12px 7px 7px;
   background: var(--game-hud-bg); border: 1px solid var(--game-hud-border); border-radius: 14px;
-  box-shadow: var(--game-hud-shadow); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: var(--game-hud-shadow); backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4); -webkit-backdrop-filter: blur(calc(12px * var(--blur-k, 1))) saturate(1.4);
   color: var(--game-hud-text); transition: opacity .3s, filter .3s;
 }
 .hp-card.me { border-color: color-mix(in srgb, var(--nick) 70%, transparent); }
@@ -1304,7 +1304,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 </style>
 
 <script src="tooltips.js"></script>
-<script src="ui-notify.js?v=66"></script>
+<script src="ui-notify.js?v=67"></script>
 <script>document.addEventListener("contextmenu",function(e){e.preventDefault();},true);</script>
 </head>
 <body>

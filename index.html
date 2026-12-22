@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mute</title>
-    <link rel="stylesheet" href="styles.css?v=66">
+    <link rel="stylesheet" href="styles.css?v=67">
 </head>
 <body>
     <!-- Баннер "переподключение" — виден при разрыве socket.io (сон ПК, обрыв сети,
@@ -1024,12 +1024,12 @@
                 <div class="settings-section">
                     <div class="settings-section-title">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"></path></svg>
-                        Размытие окна подтверждения
+                        Размытие и прозрачность окон
                     </div>
                     <div class="control-group">
-                        <label for="confirm-blur-range">Размытие окна: <span id="confirm-blur-value">25</span> %</label>
+                        <label for="confirm-blur-range">Размытие окон: <span id="confirm-blur-value">25</span> %</label>
                         <input type="range" id="confirm-blur-range" min="0" max="100" step="1" value="25">
-                        <span class="profile-hint">Только само окно (удаление сообщения, выход, «Сдаться» и т.п.), фон за ним не меняется. 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px, 100 % — максимально прозрачное и размытое (64 px). В режиме низкой производительности размытия нет.</span>
+                        <span class="profile-hint">Касается самих окон, меню, панелей и чата (настройки, подтверждения, меню управления, всплывающие карточки) — фон за окнами не меняется. 0 % — окна непрозрачные и без блюра, 25 % — как раньше, 100 % — блюр в 4 раза сильнее и окна прозрачнее. В режиме «Лёгкий интерфейс» размытия нет.</span>
                     </div>
                     <div class="theme-actions-row">
                         <button type="button" class="btn-secondary-ghost" id="confirm-blur-reset-btn">Сбросить (25 %)</button>
@@ -1281,8 +1281,8 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <script src="tooltips.js"></script>
-    <script src="ui-notify.js?v=66"></script>
+    <script src="ui-notify.js?v=67"></script>
     <script src="ui-pickers.js"></script>
-    <script src="script.js?v=66"></script>
+    <script src="script.js?v=67"></script>
 </body>
 </html>

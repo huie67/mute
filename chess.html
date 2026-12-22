@@ -118,7 +118,7 @@
 
   /* карточки игроков — как HP-карточки в GeoGame */
   #hp{flex:none;align-self:flex-start;margin-top:14px;display:flex;flex-direction:column;gap:6px;z-index:50}
-  .hp-card{position:relative;display:flex;align-items:center;gap:9px;width:220px;padding:7px 12px 7px 7px;background:var(--hud-bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);transition:border-color .2s,box-shadow .2s}
+  .hp-card{position:relative;display:flex;align-items:center;gap:9px;width:220px;padding:7px 12px 7px 7px;background:var(--hud-bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(calc(12px * var(--blur-k, 1))) saturate(1.4);-webkit-backdrop-filter:blur(calc(12px * var(--blur-k, 1))) saturate(1.4);transition:border-color .2s,box-shadow .2s}
   .hp-card.turn{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 2px 14px color-mix(in srgb,var(--accent) 45%,transparent)}
   .hp-av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--nick,var(--line));background:var(--bg-input);display:block}
   .hp-body{flex:1;min-width:0}
@@ -136,12 +136,12 @@
   .mini+b,.hp-cap b{margin-left:9px}
   #hudTop{display:none}
   #hudTop.show{display:block}
-  #hudTop{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:50;padding:7px 16px;border-radius:12px;background:var(--hud-bg);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);font-weight:700;letter-spacing:.01em;white-space:nowrap}
+  #hudTop{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:50;padding:7px 16px;border-radius:12px;background:var(--hud-bg);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(calc(12px * var(--blur-k, 1))) saturate(1.4);-webkit-backdrop-filter:blur(calc(12px * var(--blur-k, 1))) saturate(1.4);font-weight:700;letter-spacing:.01em;white-space:nowrap}
   #hudTop.me{background:var(--accent);border-color:var(--accent);color:#fff}
   #hudTop.bad{background:var(--danger);border-color:var(--danger);color:#fff}
 
   #panel{flex:none;width:260px;height:var(--colh);display:flex;flex-direction:column;gap:10px;z-index:50}
-  .box{background:color-mix(in srgb,var(--bg-card) 90%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .box{background:color-mix(in srgb,var(--bg-card) 90%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(calc(12px * var(--blur-k, 1)));-webkit-backdrop-filter:blur(calc(12px * var(--blur-k, 1)))}
   #movesBox{flex:1;min-height:0;display:flex;flex-direction:column}
   #movesBox h4{margin:0;padding:12px 16px 8px;font-size:12px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
   #moves{flex:1;overflow:auto;padding:0 8px 8px;display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);align-content:start;gap:2px 2px}
@@ -161,7 +161,7 @@
   /* конец партии */
   #end{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,8,14,.4)}
   #end.on{display:flex}
-  .endcard{width:min(380px,92vw);padding:30px 28px 24px;text-align:center;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+  .endcard{width:min(380px,92vw);padding:30px 28px 24px;text-align:center;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(calc(16px * var(--blur-k, 1)));border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
   @keyframes pop{from{opacity:0;transform:scale(.8) translateY(24px)}to{opacity:1;transform:none}}
   .endcard h3{margin:0 0 4px;font-size:28px;font-weight:800}
   .endcard h3.win{color:var(--success)} .endcard h3.lose{color:var(--danger)}
@@ -212,7 +212,7 @@
   #revProg{float:right;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent)}
   .modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
   .modal.on{display:flex}
-  .modal .card{width:380px;max-width:calc(100vw - 32px);padding:26px 28px 24px;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px}
+  .modal .card{width:380px;max-width:calc(100vw - 32px);padding:26px 28px 24px;background:color-mix(in srgb,var(--bg-card) 80%,transparent);backdrop-filter:blur(calc(16px * var(--blur-k, 1)));border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px}
   .modal h3{margin:0;font-size:18px} .modal p{margin:-8px 0 0;color:var(--text-muted);font-size:13px}
   .modal .row button{flex:1;padding:12px;font-size:14px}
 
@@ -241,7 +241,7 @@
   }
 </style>
 <script src="tooltips.js"></script>
-<script src="ui-notify.js?v=66"></script>
+<script src="ui-notify.js?v=67"></script>
 <script>document.addEventListener("contextmenu",function(e){e.preventDefault();},true);</script>
 </head>
 <body>

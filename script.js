@@ -15067,7 +15067,7 @@ async function syncMyGifsFromServer() {
     .main-content{position:relative}
     #game-overlay{position:absolute;inset:0;z-index:30;background:var(--bg-app,#0e1016);display:flex;flex-direction:column;min-width:0}
     #game-overlay iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg-app,#0e1016)}
-    #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:9px 20px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(20,22,28,.45);color:rgba(255,255,255,.78);font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 4px 20px rgba(0,0,0,.18);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
+    #game-overlay-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;padding:9px 20px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(20,22,28,.45);color:rgba(255,255,255,.78);font:600 13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(calc(12px * var(--blur-k,1))) saturate(1.4);-webkit-backdrop-filter:blur(calc(12px * var(--blur-k,1))) saturate(1.4);box-shadow:0 4px 20px rgba(0,0,0,.18);transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
     #game-overlay-close:hover{background:rgba(231,76,60,.92);border-color:#e74c3c;color:#fff;box-shadow:0 0 20px rgba(231,76,60,.6)}
     #game-overlay-close{display:none}
     #game-overlay.in-game #game-overlay-close{display:block}

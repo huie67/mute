@@ -11,7 +11,7 @@
     var CSS = [
         '#un-stack{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;pointer-events:none;align-items:flex-end}',
         '.un-card{--un-c:var(--accent,#517dda);pointer-events:auto;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;position:relative;overflow:hidden;',
-        'background:var(--glass-bg,var(--bg-card,#1f2126));-webkit-backdrop-filter:blur(var(--glass-blur,16px));backdrop-filter:blur(var(--glass-blur,16px));',
+        'background:var(--glass-bg,var(--bg-card,#1f2126));-webkit-backdrop-filter:blur(var(--glass-blur,calc(16px * var(--blur-k,1))));backdrop-filter:blur(var(--glass-blur,calc(16px * var(--blur-k,1))));',
         'color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:18px 20px;',
         'box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:14px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;',
         'animation:un-in .3s cubic-bezier(.2,.8,.2,1)}',
@@ -62,7 +62,7 @@
         '.un-error{min-height:0;margin-top:-6px;font-size:12.5px;color:#ef4444}.un-error:empty{display:none}',
         '#un-stack{gap:8px}',
         '#un-stack .un-card{width:300px;padding:10px 14px;gap:8px;border-radius:14px;border:1px solid rgba(255,255,255,.08);',
-        'background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 28px rgba(0,0,0,.35)}',
+        'background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(calc(16px * var(--blur-k,1)));backdrop-filter:blur(calc(16px * var(--blur-k,1)));box-shadow:0 10px 28px rgba(0,0,0,.35)}',
         '#un-stack .un-head{gap:10px}',
         '#un-stack .un-icon{width:32px;height:32px;border-radius:10px}#un-stack .un-icon svg{width:18px;height:18px}',
         '#un-stack .un-title{font-size:14px}#un-stack .un-sub{font-size:12.5px;margin-top:1px}',
@@ -224,6 +224,10 @@
     }
     function apply(p) {
         root.style.setProperty('--confirm-blur', (Math.round(p * 0.64 * 10) / 10) + 'px');
+        // общий масштаб для ВСЕХ окон, меню, панелей и чата: 25 % = как раньше, 0 % = без блюра и непрозрачные, 100 % = в 4 раза сильнее и прозрачнее
+        root.style.setProperty('--blur-k', String(Math.round(p / 25 * 100) / 100));
+        root.style.setProperty('--glass-open', String(Math.round(Math.max(0, 1 - p / 25) * 1000) / 1000));
+        root.style.setProperty('--glass-clear', String(Math.round(Math.max(0, (p - 25) / 75) * 1000) / 1000));
         root.style.setProperty('--confirm-mix', (p <= 0 ? 100 : Math.max(45, 100 - 2 * p)) + '%');
     }
     function sync(p) {
