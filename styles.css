@@ -5167,7 +5167,7 @@ body .chat-input-area { margin-bottom: 8px; min-height: 50px; box-sizing: border
    больше нет отдельной подложки, поэтому сквозь размытие видно содержимое.
    Высоту блоков меряет скрипт (--chat-dock-h, --left-dock-h), чтобы лента не пряталась под ними.
    ===================================================================== */
-:root { --glass-bg: color-mix(in srgb, var(--bg-card) calc(50% + 50% * var(--glass-open, 0) - 10% * var(--glass-clear, 0)), transparent); --glass-blur: calc(12px * var(--blur-k, 1)); }
+:root { --glass-bg: color-mix(in srgb, var(--bg-card) var(--confirm-mix, 50%), transparent); --glass-blur: var(--confirm-blur, 16px); }
 
 /* ---- Чат ---- */
 .chat-panel { position: relative; }
@@ -5207,8 +5207,8 @@ html.light-ui { --glass-bg: var(--bg-elevated); }
 :root {
     /* тот же цвет, что у карточки настроек: 6% цвета текста поверх фона окна */
     --block-color: color-mix(in srgb, var(--text) 6%, var(--bg-card));
-    --glass-bg: color-mix(in srgb, var(--block-color) calc(68% + 32% * var(--glass-open, 0) - 28% * var(--glass-clear, 0)), transparent);
-    --glass-blur: calc(16px * var(--blur-k, 1));
+    --glass-bg: color-mix(in srgb, var(--block-color) var(--confirm-mix, 50%), transparent);
+    --glass-blur: var(--confirm-blur, 16px);
 }
 
 /* ---- Нижний блок слева, ввод чата, смайлики и GIF ---- */
@@ -5228,7 +5228,7 @@ body #settings-modal.modal-overlay {
     background: rgba(0, 0, 0, 0.35);
     -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
-body #settings-modal .modal-card.settings-modal-card { background: color-mix(in srgb, var(--bg-card) 70%, transparent); }
+body #settings-modal .modal-card.settings-modal-card { background: color-mix(in srgb, var(--bg-card) var(--confirm-mix, 50%), transparent); }
 body #settings-modal .settings-sidebar { background: color-mix(in srgb, var(--bg-raised) 50%, transparent); }
 body #settings-modal .settings-content,
 body #settings-modal .settings-content-head,
@@ -5264,7 +5264,7 @@ body .un-overlay {
     background: rgba(0, 0, 0, 0.35);
     -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
-body .modal-overlay:not(.profile-card-overlay) > .modal-card { background: color-mix(in srgb, var(--bg-card) 70%, transparent); }
+body .modal-overlay:not(.profile-card-overlay) > .modal-card { background: color-mix(in srgb, var(--bg-card) var(--confirm-mix, 50%), transparent); }
 body #un-stack .un-card,
 body .un-overlay .un-dialog {
     background: var(--glass-bg); border: 1px solid var(--card-line);
@@ -5289,7 +5289,7 @@ body .un-overlay::before {
 body .modal-overlay:not(.profile-card-overlay) > .modal-card,
 body #settings-modal .modal-card.settings-modal-card,
 body .modal-card.srv-modal {
-    background: color-mix(in srgb, var(--bg-card) 80%, transparent);
+    background: color-mix(in srgb, var(--bg-card) var(--confirm-mix, 50%), transparent);
     -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 
@@ -5306,9 +5306,10 @@ html.light-ui body .modal-card.srv-modal { background: var(--bg-card); }
 /* ---- Окна открываются сразу в готовом виде ----
    Пока шла анимация прозрачности, браузер не видел сквозь окно приложение, и после неё
    стекло заметно «светлело». Поэтому появление без анимации. */
-body .modal-overlay,
+body .modal-overlay { animation: ui-dim-in .15s ease; }
 body .modal-overlay > .modal-card,
-body .modal-overlay > .modal-card.fade-in { animation: none; }
+body .modal-overlay > .modal-card.fade-in { animation: ui-card-in .15s ease; }
+body .modal-overlay > .modal-card > * { animation: ui-card-child-in .15s ease; }
 
 /* ---- Карточка файла в сообщении: постоянная ширина, имя не сжимается ---- */
 body .msg-part > .chat-file {
@@ -5607,3 +5608,37 @@ body .un-overlay.un-closing::before { animation: ui-backdrop-blur-out .15s ease 
 html.light-ui body .un-overlay,
 html.light-ui body .un-overlay .un-dialog,
 html.light-ui body .un-overlay .un-dialog > * { animation: none; transition: none; }
+
+
+/* =====================================================================
+   Единая система блюра окон — как у окон подтверждения
+   - радиус блюра окна и прозрачность задаёт один ползунок (--confirm-blur / --confirm-mix, см. ui-notify.js);
+   - окно появляется и уходит одинаково: блюр, фон и содержимое нарастают/сходят за 0,15 с;
+   - размытие фона за окном (2px) от ползунка не зависит.
+   Уход обеспечивает closeModal() в script.js (класс modal-closing).
+   ===================================================================== */
+@keyframes ui-dim-in { from { background-color: rgba(0, 0, 0, 0); } }
+@keyframes ui-card-in {
+    from { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); background-color: transparent; border-color: transparent; box-shadow: none; transform: scale(.97); }
+}
+@keyframes ui-card-child-in { from { opacity: 0; } }
+
+body .modal-overlay.modal-closing {
+    background-color: rgba(0, 0, 0, 0) !important; pointer-events: none;
+    transition: background-color .15s ease !important;
+}
+body .modal-overlay.modal-closing::before { animation: ui-backdrop-blur-out .15s ease forwards; }
+body .modal-overlay.modal-closing > .modal-card,
+body #settings-modal.modal-closing .modal-card.settings-modal-card,
+body .modal-overlay.modal-closing .modal-card.srv-modal {
+    -webkit-backdrop-filter: blur(0) !important; backdrop-filter: blur(0) !important;
+    background-color: transparent !important; border-color: transparent !important; box-shadow: none !important;
+    transform: scale(.97) !important; animation: none !important;
+    transition: backdrop-filter .15s ease, -webkit-backdrop-filter .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease !important;
+}
+body .modal-overlay.modal-closing > .modal-card > * {
+    opacity: 0 !important; animation: none !important; transition: opacity .15s ease !important;
+}
+html.light-ui body .modal-overlay,
+html.light-ui body .modal-overlay > .modal-card,
+html.light-ui body .modal-overlay > .modal-card > * { animation: none !important; transition: none !important; }

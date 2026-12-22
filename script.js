@@ -6070,8 +6070,24 @@ function tryResumeVoice(attempt = 0) {
 
 connectRoomBtn.addEventListener('click', connectToSelectedRoom);
 
-function openModal(modal) { if (modal) modal.style.display = 'flex'; }
-function closeModal(modal) { if (modal) modal.style.display = 'none'; }
+function openModal(modal) {
+    if (!modal) return;
+    clearTimeout(modal._closeTimer);
+    modal.classList.remove('modal-closing');
+    modal.style.display = 'flex';
+}
+// Закрытие окна с анимацией: блюр, фон и содержимое плавно уходят за 0,15 с (см. «Единая система блюра окон» в styles.css).
+function closeModal(modal) {
+    if (!modal) return;
+    if (modal.style.display === 'none' || modal.classList.contains('modal-closing')) return;
+    if (document.documentElement.classList.contains('light-ui') || !modal.classList.contains('modal-overlay')) { modal.style.display = 'none'; return; }
+    modal.classList.add('modal-closing');
+    clearTimeout(modal._closeTimer);
+    modal._closeTimer = setTimeout(() => {
+        modal.style.display = 'none';
+        modal.classList.remove('modal-closing');
+    }, 170);
+}
 function showServerError(el, text) {
     if (!el) return;
     el.innerText = text || '';
@@ -15240,7 +15256,7 @@ async function syncMyGifsFromServer() {
         const MENUS = '.ctx-menu, .soundpad-pop, .volume-mixer, .user-volume-popover, .us-menu, .uc-pop';
         const watched = new WeakSet();
         const isShown = (el) => {
-            if (el.classList && el.classList.contains('un-closing')) return false;
+            if (el.classList && (el.classList.contains('un-closing') || el.classList.contains('modal-closing'))) return false;
             const cs = getComputedStyle(el);
             if (cs.display === 'none' || cs.visibility === 'hidden' || !(parseFloat(cs.opacity) > 0)) return false;
             return el.getClientRects().length > 0;
