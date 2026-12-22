@@ -215,15 +215,38 @@
 // Работает и в играх (iframe того же origin): значение берётся из localStorage и обновляется событием storage.
 (function () {
     // Ползунок в процентах: 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px, 100 % = 64 px и максимум прозрачности.
-    var KEY = 'mute_confirm_blur_pct', root = document.documentElement;
-    function apply() {
-        var p = 25;
-        try { var raw = localStorage.getItem(KEY); if (raw !== null && raw !== '' && isFinite(+raw)) p = Math.max(0, Math.min(100, +raw)); } catch (e) { /* ignore */ }
+    // Логика живёт здесь (а не в script.js), чтобы работала и в играх, и независимо от кэша script.js.
+    var KEY = 'mute_confirm_blur_pct', DEF = 25, root = document.documentElement;
+    function clamp(n) { n = Math.round(+n); return isFinite(n) ? Math.max(0, Math.min(100, n)) : DEF; }
+    function read() {
+        try { var raw = localStorage.getItem(KEY); if (raw !== null && raw !== '') return clamp(raw); } catch (e) { /* ignore */ }
+        return DEF;
+    }
+    function apply(p) {
         root.style.setProperty('--confirm-blur', (Math.round(p * 0.64 * 10) / 10) + 'px');
         root.style.setProperty('--confirm-mix', (p <= 0 ? 100 : Math.max(45, 100 - 2 * p)) + '%');
     }
-    apply();
-    window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
+    function sync(p) {
+        var r = document.getElementById('confirm-blur-range'), l = document.getElementById('confirm-blur-value');
+        if (r && +r.value !== p) r.value = String(p);
+        if (l) l.textContent = String(p);
+    }
+    function set(p, save) {
+        p = clamp(p); apply(p); sync(p);
+        if (save) { try { localStorage.setItem(KEY, String(p)); } catch (e) { /* ignore */ } }
+    }
+    apply(read());
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { sync(read()); });
+    else sync(read());
+    // делегирование: работает, даже если панель настроек перерисуется
+    document.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'confirm-blur-range') set(e.target.value, true);
+    }, true);
+    document.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('#confirm-blur-reset-btn') : null;
+        if (b) set(DEF, true);
+    }, true);
+    window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) { var p = read(); apply(p); sync(p); } });
 })();
 
 // ---- Полное отключение системных подсказок ----

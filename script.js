@@ -425,32 +425,7 @@ let lightUiEnabled = false;
 try { lightUiEnabled = localStorage.getItem(LIGHT_UI_KEY) === '1'; } catch (e) { /* ignore */ }
 document.documentElement.classList.toggle('light-ui', lightUiEnabled);
 
-// Ползунок «Размытие окна подтверждения», в процентах: 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px,
-// 100 % = 64 px и максимум прозрачности. Меняет только само окно (стекло карточки), не фон за ним.
-// Значение лежит в localStorage: игры (iframe) и ui-notify.js подхватывают его событием storage.
-(function initConfirmBlurSlider() {
-    const KEY = 'mute_confirm_blur_pct', DEF = 25, MAX = 100;
-    const clamp = (n) => Math.max(0, Math.min(MAX, Math.round(Number.isFinite(n) ? n : DEF)));
-    let v = DEF;
-    try { const raw = localStorage.getItem(KEY); if (raw !== null && raw !== '') v = clamp(+raw); } catch (e) { /* ignore */ }
-    const apply = (p) => {
-        const st = document.documentElement.style;
-        st.setProperty('--confirm-blur', (Math.round(p * 0.64 * 10) / 10) + 'px');
-        st.setProperty('--confirm-mix', (p <= 0 ? 100 : Math.max(45, 100 - 2 * p)) + '%');
-    };
-    apply(v);
-    const range = document.getElementById('confirm-blur-range');
-    const label = document.getElementById('confirm-blur-value');
-    const reset = document.getElementById('confirm-blur-reset-btn');
-    const show = (n) => { if (range) range.value = String(n); if (label) label.textContent = String(n); };
-    show(v);
-    const set = (n, save) => {
-        n = clamp(n); apply(n); show(n);
-        if (save) { try { localStorage.setItem(KEY, String(n)); } catch (e) { /* ignore */ } }
-    };
-    if (range) range.addEventListener('input', () => set(+range.value, true));
-    if (reset) reset.addEventListener('click', () => set(DEF, true));
-})();
+// Ползунок «Размытие окна подтверждения» живёт в ui-notify.js (работает и в играх).
 
 function applyLowPerfState() {
     document.documentElement.classList.toggle('low-perf-active', lowPerfActive());
