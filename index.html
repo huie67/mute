@@ -1027,12 +1027,12 @@
                         Размытие окна подтверждения
                     </div>
                     <div class="control-group">
-                        <label for="confirm-blur-range">Размытие окна: <span id="confirm-blur-value">16</span> px</label>
-                        <input type="range" id="confirm-blur-range" min="0" max="40" step="1" value="16">
-                        <span class="profile-hint">Только само окно (удаление сообщения, выход, «Сдаться» и т.п.). Фон за ним не меняется. В режиме низкой производительности размытия нет.</span>
+                        <label for="confirm-blur-range">Размытие окна: <span id="confirm-blur-value">25</span> %</label>
+                        <input type="range" id="confirm-blur-range" min="0" max="100" step="1" value="25">
+                        <span class="profile-hint">Только само окно (удаление сообщения, выход, «Сдаться» и т.п.), фон за ним не меняется. 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px, 100 % — максимально прозрачное и размытое (64 px). В режиме низкой производительности размытия нет.</span>
                     </div>
                     <div class="theme-actions-row">
-                        <button type="button" class="btn-secondary-ghost" id="confirm-blur-reset-btn">Сбросить (16 px)</button>
+                        <button type="button" class="btn-secondary-ghost" id="confirm-blur-reset-btn">Сбросить (25 %)</button>
                     </div>
                 </div>
 

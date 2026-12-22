@@ -5601,7 +5601,7 @@ body .un-overlay .un-dialog,
 body #logout-confirm-modal > .modal-card {
     -webkit-backdrop-filter: blur(var(--confirm-blur, 16px)); backdrop-filter: blur(var(--confirm-blur, 16px));
 }
-body .un-overlay .un-dialog { background: color-mix(in srgb, var(--block-color, var(--bg-card)) 55%, transparent); }
+body .un-overlay .un-dialog { background: color-mix(in srgb, var(--block-color, var(--bg-card)) var(--confirm-mix, 50%), transparent); }
 html.light-ui body .un-overlay .un-dialog { background: var(--glass-bg); }
 body .un-overlay.un-closing::before { animation: ui-backdrop-blur-out .15s ease forwards; }
 html.light-ui body .un-overlay,

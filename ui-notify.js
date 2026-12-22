@@ -39,7 +39,7 @@
         '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
         '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4);animation:un-ov-in .15s ease}',
          /* окно подтверждения — матовое стекло; радиус блюра окна задаёт ползунок в настройках (--confirm-blur), фон за окном он не трогает */
-         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 55%,transparent);-webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));animation:un-dlg-in .15s ease}',
+         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) var(--confirm-mix,50%),transparent);-webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));animation:un-dlg-in .15s ease}',
          'html.light-ui .un-overlay .un-dialog{background:var(--bg-card,#1f2126);-webkit-backdrop-filter:none;backdrop-filter:none}',
          /* появление: блюр окна нарастает от 0 (без opacity у самой карточки — с ней стекло «мигает»), содержимое проявляется */
          '@keyframes un-ov-in{from{background-color:rgba(0,0,0,0)}}',
@@ -214,11 +214,13 @@
 // ---- Размытие окна подтверждения (ползунок в настройках) -> --confirm-blur ----
 // Работает и в играх (iframe того же origin): значение берётся из localStorage и обновляется событием storage.
 (function () {
-    var KEY = 'mute_confirm_blur', root = document.documentElement;
+    // Ползунок в процентах: 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px, 100 % = 64 px и максимум прозрачности.
+    var KEY = 'mute_confirm_blur_pct', root = document.documentElement;
     function apply() {
-        var v = 16;
-        try { var raw = localStorage.getItem(KEY); if (raw !== null && raw !== '' && isFinite(+raw)) v = Math.max(0, Math.min(40, +raw)); } catch (e) { /* ignore */ }
-        root.style.setProperty('--confirm-blur', v + 'px');
+        var p = 25;
+        try { var raw = localStorage.getItem(KEY); if (raw !== null && raw !== '' && isFinite(+raw)) p = Math.max(0, Math.min(100, +raw)); } catch (e) { /* ignore */ }
+        root.style.setProperty('--confirm-blur', (Math.round(p * 0.64 * 10) / 10) + 'px');
+        root.style.setProperty('--confirm-mix', (p <= 0 ? 100 : Math.max(45, 100 - 2 * p)) + '%');
     }
     apply();
     window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });

@@ -425,14 +425,19 @@ let lightUiEnabled = false;
 try { lightUiEnabled = localStorage.getItem(LIGHT_UI_KEY) === '1'; } catch (e) { /* ignore */ }
 document.documentElement.classList.toggle('light-ui', lightUiEnabled);
 
-// Ползунок «Размытие окна подтверждения» -> --confirm-blur. Меняет только само окно (стекло карточки), не фон за ним.
+// Ползунок «Размытие окна подтверждения», в процентах: 0 % — окно непрозрачное и без блюра, 25 % ≈ 16 px,
+// 100 % = 64 px и максимум прозрачности. Меняет только само окно (стекло карточки), не фон за ним.
 // Значение лежит в localStorage: игры (iframe) и ui-notify.js подхватывают его событием storage.
 (function initConfirmBlurSlider() {
-    const KEY = 'mute_confirm_blur', DEF = 16, MAX = 40;
+    const KEY = 'mute_confirm_blur_pct', DEF = 25, MAX = 100;
     const clamp = (n) => Math.max(0, Math.min(MAX, Math.round(Number.isFinite(n) ? n : DEF)));
     let v = DEF;
     try { const raw = localStorage.getItem(KEY); if (raw !== null && raw !== '') v = clamp(+raw); } catch (e) { /* ignore */ }
-    const apply = (n) => document.documentElement.style.setProperty('--confirm-blur', n + 'px');
+    const apply = (p) => {
+        const st = document.documentElement.style;
+        st.setProperty('--confirm-blur', (Math.round(p * 0.64 * 10) / 10) + 'px');
+        st.setProperty('--confirm-mix', (p <= 0 ? 100 : Math.max(45, 100 - 2 * p)) + '%');
+    };
     apply(v);
     const range = document.getElementById('confirm-blur-range');
     const label = document.getElementById('confirm-blur-value');
@@ -15123,7 +15128,7 @@ async function syncMyGifsFromServer() {
     body.game-open .bottom-actions .icon-btn{height:36px !important;min-height:36px}
     /* окно подтверждения выхода из игры (в стиле окон приложения) */
     .gc-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:gc-ov-in .15s ease}
-    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:color-mix(in srgb,var(--bg-card,#1f2126) 80%,transparent);backdrop-filter:blur(var(--confirm-blur,16px));-webkit-backdrop-filter:blur(var(--confirm-blur,16px));color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-dlg-in .15s ease}
+    .gc-card{width:380px;max-width:calc(100vw - 32px);box-sizing:border-box;background:color-mix(in srgb,var(--bg-card,#1f2126) var(--confirm-mix,50%),transparent);backdrop-filter:blur(var(--confirm-blur,16px));-webkit-backdrop-filter:blur(var(--confirm-blur,16px));color:var(--text,#f3f4f6);border:1px solid var(--border,#303137);border-radius:18px;padding:26px 28px 24px;box-shadow:0 20px 45px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px;animation:gc-dlg-in .15s ease}
     @keyframes gc-ov-in{from{background-color:rgba(0,0,0,0);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}
     @keyframes gc-dlg-in{from{backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);background-color:transparent;border-color:transparent;box-shadow:none;transform:scale(.97)}}
     @keyframes gc-child-in{from{opacity:0}}
