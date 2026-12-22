@@ -39,7 +39,7 @@
         '.un-btn:focus-visible{outline:2px solid var(--un-c);outline-offset:2px}',
         '.un-overlay{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4);animation:un-ov-in .15s ease}',
          /* окно подтверждения — матовое стекло; радиус блюра окна задаёт ползунок в настройках (--confirm-blur), фон за окном он не трогает */
-         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 70%,transparent);-webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));animation:un-dlg-in .15s ease}',
+         '.un-overlay .un-dialog{background:color-mix(in srgb,var(--bg-card,#1f2126) 55%,transparent);-webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));animation:un-dlg-in .15s ease}',
          'html.light-ui .un-overlay .un-dialog{background:var(--bg-card,#1f2126);-webkit-backdrop-filter:none;backdrop-filter:none}',
          /* появление: блюр окна нарастает от 0 (без opacity у самой карточки — с ней стекло «мигает»), содержимое проявляется */
          '@keyframes un-ov-in{from{background-color:rgba(0,0,0,0)}}',
@@ -222,6 +222,67 @@
     }
     apply();
     window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
+})();
+
+// ---- Полное отключение системных подсказок ----
+// Любой title (в разметке, через .title = / setAttribute, в innerHTML, <title> внутри svg) сразу переносится в
+// data-mute-tip, поэтому системная подсказка браузера не успевает появиться — остаются только свои (ниже).
+(function () {
+    if (window.__muteNoNativeTips) return;
+    window.__muteNoNativeTips = true;
+    var setAttr = Element.prototype.setAttribute, rmAttr = Element.prototype.removeAttribute;
+    function setTip(el, v) {
+        v = v == null ? '' : String(v);
+        if (v) {
+            setAttr.call(el, 'data-mute-tip', v);
+            if (!el.getAttribute('aria-label') && !(el.textContent || '').trim()) setAttr.call(el, 'aria-label', v);
+        } else {
+            rmAttr.call(el, 'data-mute-tip');
+        }
+        rmAttr.call(el, 'title');
+    }
+    try {
+        Object.defineProperty(HTMLElement.prototype, 'title', {
+            configurable: true,
+            get: function () { return this.getAttribute('data-mute-tip') || ''; },
+            set: function (v) { setTip(this, v); }
+        });
+        Element.prototype.setAttribute = function (n, v) {
+            if (typeof n === 'string' && n.toLowerCase() === 'title' && this instanceof HTMLElement) { setTip(this, v); return; }
+            return setAttr.apply(this, arguments);
+        };
+        Element.prototype.removeAttribute = function (n) {
+            if (typeof n === 'string' && n.toLowerCase() === 'title' && this instanceof HTMLElement) rmAttr.call(this, 'data-mute-tip');
+            return rmAttr.apply(this, arguments);
+        };
+    } catch (e) { /* без перехвата — остаётся наблюдатель ниже */ }
+    function take(el) {
+        if (!el || el.nodeType !== 1) return;
+        var t = el.getAttribute('title');
+        if (t !== null) setTip(el, t);
+        if (el.localName === 'title' && el.parentNode && el.parentNode.namespaceURI === 'http://www.w3.org/2000/svg') {
+            var p = el.parentNode;
+            if (el.textContent) setTip(p, el.textContent);
+            el.remove();
+        }
+    }
+    function sweep(root) {
+        if (!root || root.nodeType !== 1) return;
+        take(root);
+        var list = root.querySelectorAll('[title],svg title');
+        for (var i = 0; i < list.length; i++) take(list[i]);
+    }
+    function start() {
+        sweep(document.documentElement);
+        new MutationObserver(function (ms) {
+            for (var i = 0; i < ms.length; i++) {
+                var m = ms[i];
+                if (m.type === 'attributes') take(m.target);
+                else for (var j = 0; j < m.addedNodes.length; j++) sweep(m.addedNodes[j]);
+            }
+        }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+    }
+    start();
 })();
 
 // ---- Свои подсказки вместо системных (title) ----

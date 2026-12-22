@@ -15291,6 +15291,17 @@ async function syncMyGifsFromServer() {
     // Окно подтверждения выхода — такое же, как при выходе из лобби внутри игры
     function confirmExitGame(onConfirm) {
         if (document.querySelector('.gc-overlay')) return;
+        // Окно рисуем ВНУТРИ игры тем же MuteUI.confirm, что и «Сдаться»: стекло окна видит страницу игры,
+        // поэтому ползунок блюра окна работает (поверх iframe backdrop-filter в WebView2 игру не захватывает).
+        try {
+            const w = gameOverlay && gameOverlay.iframe && gameOverlay.iframe.contentWindow;
+            if (w && w.MuteUI && typeof w.MuteUI.confirm === 'function' && w.document && w.document.body) {
+                if (w.document.querySelector('.un-overlay')) return;
+                w.MuteUI.confirm({ title: 'Выйти из игры?', text: 'Вы покинете игру и вернётесь в Mute', icon: 'exit', yes: 'Выйти', no: 'Отмена', danger: true })
+                    .then((ok) => { if (ok) onConfirm(); });
+                return;
+            }
+        } catch (e) { /* игра ещё не загрузилась / недоступна — окно ниже */ }
         const overlay = document.createElement('div');
         overlay.className = 'gc-overlay';
         const card = document.createElement('div');
