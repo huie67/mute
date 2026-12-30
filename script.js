@@ -715,7 +715,7 @@ const SCREEN_BTN_TITLE = 'Демонстрация экрана / веб-кам�
 function setScreenBtnState(sharing) {
     screenBtn.innerHTML = sharing ? SCREEN_STOP_ICON_SVG : SCREEN_ICON_SVG;
     screenBtn.className = sharing ? 'btn-primary btn-danger call-action-btn screen-action-btn' : 'btn-primary call-action-btn screen-action-btn';
-    const label = sharing ? 'Остановить демонстрацию' : SCREEN_BTN_TITLE;
+    const label = sharing ? 'Остановить трансляцию' : SCREEN_BTN_TITLE;
     screenBtn.setAttribute('aria-label', label);
     if (!screenBtn.disabled) screenBtn.title = label;
 }
@@ -5664,7 +5664,7 @@ function refreshDemoTiles() {
     remoteVideos.querySelectorAll('.video-wrapper[id^="video-"]').forEach((w) => {
         const on = w.id === `video-${listenDemoPeer}`;
         w.classList.toggle('demo-listening', on);
-        w.title = on ? 'Нажмите, чтобы выключить звук' : 'Нажмите, чтобы слушать эту демонстрацию';
+        w.title = on ? 'Нажмите, чтобы выключить звук' : 'Нажмите, чтобы слушать эту демку';
         let badge = w.querySelector('.demo-listen-badge');
         if (on && !badge) {
             badge = document.createElement('div');
@@ -5826,8 +5826,8 @@ function setConnectRoomButtonState(connected) {
     if (!connectRoomBtn) return;
     connectRoomBtn.innerHTML = connected ? DISCONNECT_PHONE_SVG : CONNECT_PHONE_SVG;
     connectRoomBtn.className = connected ? 'btn-primary btn-danger call-action-btn' : 'btn-primary call-action-btn';
-    connectRoomBtn.setAttribute('aria-label', connected ? 'Покинуть звонок' : 'Подключиться к голосовому каналу');
-    connectRoomBtn.title = connected ? 'Покинуть звонок' : 'Подключиться к голосовому каналу';
+    connectRoomBtn.setAttribute('aria-label', connected ? 'Покинуть голосовой канал' : 'Подключиться к голосовому каналу');
+    connectRoomBtn.title = connected ? 'Покинуть голосовой канал' : 'Подключиться к голосовому каналу';
 }
 
 setConnectRoomButtonState(false);
@@ -6034,7 +6034,7 @@ function joinVoiceRoom(room, resume) {
         renderPreviewUsers();
     }
     screenBtn.disabled = false;
-    screenBtn.title = activeVideoStream ? 'Остановить демонстрацию' : SCREEN_BTN_TITLE;
+    screenBtn.title = activeVideoStream ? 'Остановить трансляцию' : SCREEN_BTN_TITLE;
 
     socket.emit('join room', { room, peerId: myPeerId, micMuted: isMuted, deafened: isDeafened });
     sendGateInfo(true);
@@ -7183,7 +7183,7 @@ function renderRemoteVideoState(peerId) {
                 </svg>
             </button>
             <div class="demo-volume-popup" id="demo-vol-popup-${peerId}">
-                <span>Громкость демонстрации: <span id="demo-vol-value-${peerId}">${demoVolumes[peerId] ?? 100}%</span></span>
+                <span>Громкость демки: <span id="demo-vol-value-${peerId}">${demoVolumes[peerId] ?? 100}%</span></span>
                 <input type="range" id="demo-vol-slider-${peerId}" min="0" max="150" step="1" value="${demoVolumes[peerId] ?? 100}">
             </div>
             <video autoplay playsinline muted></video>
@@ -7346,7 +7346,7 @@ function buildVoiceUserRow(id, user, interactive = true) {
         <div class="user-avatar-wrap">
             <img src="${user.avatar || 'https://api.dicebear.com/7.x/identicon/svg?seed=def'}" class="user-avatar" ${ids('avatar')} alt="">
             <span class="status-badge mic-mute-badge${(user.micMuted && !user.deafened) ? ' visible' : ''}" ${ids('mic-badge')} title="Микрофон выключен">${MIC_OFF_ICON_SVG}</span>
-            <span class="status-badge deafen-badge${user.deafened ? ' visible' : ''}" ${ids('deafen-badge')} title="Звук выключен">${DEAFEN_OFF_ICON_SVG}</span>
+            <span class="status-badge deafen-badge${user.deafened ? ' visible' : ''}" ${ids('deafen-badge')} title="Наушники выключены">${DEAFEN_OFF_ICON_SVG}</span>
             ${(interactive && id !== myPeerId) ? `<span class="status-badge local-mute-badge${(user.username && isRemoteSilenced(user.username)) ? ' visible' : ''}" id="local-badge-${id}" title="Вы не слышите этого участника">${SPEAKER_OFF_ICON_SVG}</span>` : ''}
         </div>
         ${mainNameHtml}
@@ -7763,7 +7763,7 @@ var refreshVolumeMixer = null;
             ss.forEach((id) => {
                 const v = demoVolumes[id] ?? 100;
                 h += `<div class="vm-row"><div class="vm-line"><span class="vm-name" style="color:${getUserColor(connectedUsers[id].username)}">${escapeHtml(connectedUsers[id].username)}</span><span class="vm-val" data-val-for="demo:${escapeHtml(id)}">${v}%</span></div>
-                ${slider('demo', id, 0, 150, v, 'Громкость демонстрации')}</div>`;
+                ${slider('demo', id, 0, 150, v, 'Громкость демки')}</div>`;
             });
             h += `</div>`;
         }
@@ -12438,7 +12438,7 @@ profileAvatarFileInput.addEventListener('change', () => {
 saveProfileBtn.addEventListener('click', async () => {
     const newUsername = profileUsernameInput.value.trim();
     if (!newUsername) {
-        uiAlert('Введите юзернейм');
+        uiAlert('Введите никнейм');
         return;
     }
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mute</title>
-    <link rel="stylesheet" href="styles.css?v=70">
+    <link rel="stylesheet" href="styles.css?v=68">
 </head>
 <body>
     <!-- Баннер "переподключение" — виден при разрыве socket.io (сон ПК, обрыв сети,
@@ -124,7 +124,7 @@
                     </div>
                 </div>
                 <div class="action-row">
-                    <button class="icon-btn" id="mute-btn" title="Микрофон">
+                    <button class="icon-btn" id="mute-btn" title="Микрофон (Мьют)">
                         <svg class="icon-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="9" y="2" width="6" height="12" rx="3"></rect>
                             <path d="M5 10a7 7 0 0 0 14 0"></path>
@@ -139,7 +139,7 @@
                             <line x1="3" y1="3" x2="21" y2="21"></line>
                         </svg>
                     </button>
-                    <button class="icon-btn" id="deafen-btn" title="Выключить звук">
+                    <button class="icon-btn" id="deafen-btn" title="Заглушить всех">
                         <svg class="icon-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 14v-2a8 8 0 0 1 16 0v2"></path>
                             <rect x="2" y="14" width="5" height="7" rx="2"></rect>
@@ -384,7 +384,7 @@
     <div id="stream-select-modal" class="modal-overlay">
         <div class="modal-card fade-in stream-modal">
             <div class="modal-card-head">
-                <h3>Начать демонстрацию</h3>
+                <h3>Начать трансляцию</h3>
                 <button type="button" class="settings-close" id="close-stream-modal" title="Закрыть" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
 
@@ -447,7 +447,7 @@
 
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" id="stream-cancel-btn">Отмена</button>
-                <button type="button" class="btn-primary" id="stream-start-btn">Начать демонстрацию</button>
+                <button type="button" class="btn-primary" id="stream-start-btn">Начать трансляцию</button>
             </div>
         </div>
     </div>
@@ -575,8 +575,8 @@
                         <span class="profile-hint">Нажмите «Выбрать из запущенных» или впишите вручную: <code>файл.exe = Название</code>, по одной на строку.</span>
                         <textarea id="activity-custom" rows="4" spellcheck="false" placeholder="mygame.exe = Моя игра"></textarea>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            <button type="button" class="btn-secondary" id="activity-pick-btn">Выбрать из запущенных</button>
-                            <button type="button" class="btn-secondary" id="activity-save-btn">Сохранить список</button>
+                            <button type="button" class="btn-secondary" id="activity-pick-btn" style="padding:6px 12px;">Выбрать из запущенных</button>
+                            <button type="button" class="btn-secondary" id="activity-save-btn" style="padding:6px 12px;">Сохранить список</button>
                         </div>
                         <div id="activity-pick-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
                     </details>
@@ -585,15 +585,15 @@
                         <span class="profile-hint">Не показываются в профиле.</span>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
                             <input type="text" id="activity-hide-input" maxlength="48" placeholder="Название игры" style="flex:1 1 140px;min-width:0;">
-                            <button type="button" class="btn-secondary" id="activity-hide-add">Скрыть</button>
-                            <button type="button" class="btn-secondary" id="activity-hide-current" hidden>Скрыть текущую</button>
+                            <button type="button" class="btn-secondary" id="activity-hide-add" style="padding:6px 12px;">Скрыть</button>
+                            <button type="button" class="btn-secondary" id="activity-hide-current" style="padding:6px 12px;" hidden>Скрыть текущую</button>
                         </div>
                         <div id="activity-hidden-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
                     </details>
                 </div>
                 <div class="control-group" id="password-group">
                     <label>Пароль</label>
-                    <button type="button" class="btn-secondary" id="change-password-btn" style="align-self:flex-start;">Сменить пароль</button>
+                    <button type="button" class="btn-secondary" id="change-password-btn" style="padding:10px 14px;align-self:flex-start;">Сменить пароль</button>
                     <span class="profile-hint" id="password-hint"></span>
                 </div>
                 <button class="btn-primary" id="save-profile-btn">Сохранить профиль</button>
@@ -756,7 +756,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg></span>
-                            <span class="sound-row-name">Вход в звонок</span>
+                            <span class="sound-row-name">Вход в войс</span>
                             <span class="sound-row-badge" id="join-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -771,7 +771,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="22" y1="11" x2="16" y2="11"></line></svg></span>
-                            <span class="sound-row-name">Выход из звонка</span>
+                            <span class="sound-row-name">Выход из войса</span>
                             <span class="sound-row-badge" id="leave-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -786,7 +786,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg></span>
-                            <span class="sound-row-name">Начало звонка</span>
+                            <span class="sound-row-name">Начало созвона</span>
                             <span class="sound-row-badge" id="callstart-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -801,7 +801,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><line x1="12" y1="19" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg></span>
-                            <span class="sound-row-name">Выключение микрофона</span>
+                            <span class="sound-row-name">Мьют микрофона</span>
                             <span class="sound-row-badge" id="mute-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -818,7 +818,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="2" y="14" width="5" height="7" rx="2"></rect><rect x="17" y="14" width="5" height="7" rx="2"></rect></svg></span>
-                            <span class="sound-row-name">Выключение звука</span>
+                            <span class="sound-row-name">Дефен</span>
                             <span class="sound-row-badge" id="deafen-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -1011,11 +1011,11 @@
                 <div class="settings-section">
                     <div class="settings-section-title">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        Лёгкий интерфейс
+                        Режим низкой производительности
                     </div>
                     <div class="control-group">
                         <label class="checkbox-label">
-                            <input type="checkbox" id="light-ui-check"> Лёгкий интерфейс
+                            <input type="checkbox" id="light-ui-check"> Режим низкой производительности
                         </label>
                         <span class="profile-hint">Без размытия, анимаций и теней. Меньше нагрузка на слабых ПК.</span>
                     </div>
@@ -1283,6 +1283,6 @@
     <script src="tooltips.js"></script>
     <script src="ui-notify.js?v=68"></script>
     <script src="ui-pickers.js"></script>
-    <script src="script.js?v=71"></script>
+    <script src="script.js?v=70"></script>
 </body>
 </html>
