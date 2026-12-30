@@ -5666,3 +5666,34 @@ label.btn-file-label { display: inline-flex; align-items: center; justify-conten
 .sound-icon-btn:hover, .playlist-ctrl-btn:hover, .sp-sec-btn:hover, .sp-pop-icon:hover, .settings-close:hover {
     background: var(--bg-elevated-hover); color: var(--text);
 }
+
+/* ===== Всплывашки громкости: один вид ===== */
+body .demo-volume-popup, body .volume-mixer, body .user-volume-popover {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--card-line, var(--border)); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card); padding: 12px 14px;
+}
+body .demo-volume-popup { width: 220px; font-size: 13px; }
+
+/* ===== Вкладки: один вид (образец — окно входа) ===== */
+body .auth-tab, body .settings-tab, body .emoji-tab, body .stream-src-tab, body .stream-kind-btn {
+    border-radius: var(--radius-sm); font-weight: 600;
+}
+body .auth-tab.active, body .settings-tab.active, body .emoji-tab.active,
+body .stream-src-tab.active, body .stream-kind-btn.active {
+    background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1;
+}
+body .settings-tab.active svg, body .stream-kind-btn.active :is(svg, b, span) { color: #fff; }
+
+/* ===== Два плеера выглядят как один блок, когда вы ведёте совместное прослушивание ===== */
+body .bottom-actions .listen-session-bar.active:has(+ .playlist-widget.has-tracks:not(.hidden-by-listen)) {
+    margin-bottom: -6px; border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-bottom: 1px solid var(--border);
+}
+body .bottom-actions .listen-session-bar.active + .playlist-widget.has-tracks:not(.hidden-by-listen) {
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+body .bottom-actions .listen-session-bar, body .bottom-actions .playlist-widget {
+    background: var(--bg-elevated); padding: 9px 10px;
+}
