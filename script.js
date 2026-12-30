@@ -302,12 +302,12 @@ function renderServerMembers(members) {
             }
             // Модератор не может выгнать другого модератора — только владелец.
             if (iAmOwner || !m.isAdmin) {
-                actions.appendChild(srvBtn('Выгнать', 'danger', async () => {
-                    if (!(await uiConfirm({ title: 'Выгнать участника?', text: `«${m.username}» будет исключён с сервера. Он сможет зайти снова по коду или ссылке.`, confirmText: 'Выгнать', danger: true }))) return;
+                actions.appendChild(srvBtn('Исключить', 'danger', async () => {
+                    if (!(await uiConfirm({ title: 'Исключить участника?', text: `«${m.username}» будет исключён с сервера. Он сможет зайти снова по коду или ссылке.`, confirmText: 'Исключить', danger: true }))) return;
                     socket.emit('kick server member', { code: currentServerInfo.code, username: m.username });
                 }));
                 // «В ЧС»: выгнать и закрыть возможность вернуться на сервер.
-                actions.appendChild(srvBtn('В ЧС', 'danger', async () => {
+                actions.appendChild(srvBtn('В чёрный список', 'danger', async () => {
                     if (!(await uiConfirm({ title: 'Добавить в чёрный список?', text: `«${m.username}» будет исключён и не сможет зайти на сервер, пока вы не уберёте его из списка.`, confirmText: 'В чёрный список', danger: true }))) return;
                     socket.emit('ban server member', { code: currentServerInfo.code, username: m.username });
                 }, 'Добавить в чёрный список: выгнать и не пускать обратно'));
@@ -358,7 +358,7 @@ function renderServerBans(bans) {
         sub.textContent = [b.bannedBy ? `добавил(а): ${b.bannedBy}` : '', when].filter(Boolean).join(' · ');
         info.appendChild(sub);
         row.appendChild(info);
-        row.appendChild(srvBtn('Убрать из ЧС', '', () => {
+        row.appendChild(srvBtn('Убрать из списка', '', () => {
             socket.emit('unban server member', { code: currentServerInfo.code, username: b.username });
         }));
         serverBansListEl.appendChild(row);
@@ -6466,7 +6466,7 @@ serverInfoCode?.addEventListener('click', async () => {
     try {
         await navigator.clipboard.writeText(code);
         const old = serverInfoCode.innerText;
-        serverInfoCode.innerText = 'СКОПИРОВАНО!';
+        serverInfoCode.innerText = 'Скопировано';
         setTimeout(() => { serverInfoCode.innerText = old; }, 900);
     } catch (_) {
         const area = document.createElement('textarea');
@@ -6514,7 +6514,7 @@ createdServerCode?.addEventListener('click', async () => {
     try {
         await navigator.clipboard.writeText(code);
         const old = createdServerCode.innerText;
-        createdServerCode.innerText = 'СКОПИРОВАНО!';
+        createdServerCode.innerText = 'Скопировано';
         setTimeout(() => { createdServerCode.innerText = old; }, 900);
     } catch (_) {
         const area = document.createElement('textarea');

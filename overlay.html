@@ -39,7 +39,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   .widget.hidden { display: none; }
   body.edit .widget {
     background: rgba(255, 255, 255, 0.06);
-    border-radius: 12px;
+    border-radius: 10px;
     outline: 2px dashed rgba(255, 255, 255, 0.55);
     outline-offset: 2px;
     cursor: move;
@@ -61,13 +61,13 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(var(--glass-blur));
     backdrop-filter: blur(var(--glass-blur));
-    border-radius: 16px;
+    border-radius: 14px;
     box-shadow: 0 0 0 1px rgba(var(--ov-fg-rgb), 0.10), 0 8px 24px rgba(0, 0, 0, 0.28);
     --text: rgb(var(--ov-fg-rgb));
     --muted: rgba(var(--ov-fg-rgb), 0.65);
     color: var(--text);
   }
-  #w-video.plate { border-radius: 12px; }
+  #w-video.plate { border-radius: 10px; }
   .widget.plate *:not(#demo-name) { text-shadow: none !important; }
   .widget.plate .music-kicker, .widget.plate .music-time { color: var(--text); }
   .widget.plate .music-bar { background: rgba(var(--ov-fg-rgb), 0.25); box-shadow: none; }
@@ -120,15 +120,15 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
 
   /* Демонстрация экрана */
   #w-video { width: 360px; padding: 0; }
-  #demo-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: 0 0 0 1px rgba(var(--ov-fg-rgb), 0.14); overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+  #demo-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; box-shadow: 0 0 0 1px rgba(var(--ov-fg-rgb), 0.14); overflow: hidden; background: rgba(0, 0, 0, 0.35); }
   #demo-video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #demo-video.off { display: none; }
   #demo-name {
     position: absolute; left: 8px; bottom: 6px; font-weight: 600; font-size: 13px; color: #f2f4f8;
     text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.9);
   }
-  #demo-name:not(:empty) { padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); }
-  #demo-ph { display: none; position: absolute; inset: 0; place-items: center; color: #cfd4df; font-size: 14px; }
+  #demo-name:not(:empty) { padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.45); }
+  #demo-ph { display: none; position: absolute; inset: 0; place-items: center; color: #cfd4df; font-size: 13px; }
   body.edit #demo-ph { display: grid; }
 
   /* ---------- Панель настройки ---------- */
@@ -145,7 +145,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     -webkit-backdrop-filter: blur(var(--glass-blur));
     backdrop-filter: blur(var(--glass-blur));
     border: 1px solid rgba(var(--ov-fg-rgb), 0.14);
-    border-radius: 20px;
+    border-radius: 14px;
     padding: 16px 18px;
     box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
     cursor: default;
@@ -153,8 +153,8 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   body.edit #panel { display: block; animation: panelIn 0.2s cubic-bezier(0.2, 0, 0, 1); }
   @keyframes panelIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
   @media (prefers-reduced-motion: reduce) { body.edit #panel { animation: none; } }
-  #panel h1 { margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-  #panel .hint { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+  #panel h1 { margin: 0 0 4px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  #panel .hint { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 
   /* Настройки каждого блока лежат вместе в одной карточке */
   .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -166,7 +166,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
     border: 1px solid rgba(var(--ov-fg-rgb), 0.10);
   }
   .phead, .popt { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
-  .phead { font-weight: 700; font-size: 14px; }
+  .phead { font-weight: 700; font-size: 13px; }
   .popt { font-size: 13px; }
   .slider { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   .slider span b { color: var(--text); font-weight: 600; }
@@ -197,7 +197,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
 
   button {
     font: inherit; font-weight: 600; color: var(--text);
-    background: rgba(var(--ov-fg-rgb), 0.12); border: 1px solid rgba(var(--ov-fg-rgb), 0.08); border-radius: 11px;
+    background: rgba(var(--ov-fg-rgb), 0.12); border: 1px solid rgba(var(--ov-fg-rgb), 0.08); border-radius: 10px;
     padding: 7px 14px; cursor: pointer; transition: background 0.15s, filter 0.15s;
   }
   button:hover { background: rgba(var(--ov-fg-rgb), 0.2); }
@@ -205,6 +205,7 @@ try { if (localStorage.getItem('mute_light_ui') === '1') document.documentElemen
   button.primary:hover { filter: brightness(1.1); }
 html.light-ui *, html.light-ui *::before, html.light-ui *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; }
 </style>
+    <link rel="stylesheet" href="unify.css">
 </head>
 <body>
 

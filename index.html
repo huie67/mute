@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mute</title>
     <link rel="stylesheet" href="styles.css?v=68">
+    <link rel="stylesheet" href="unify.css">
 </head>
 <body>
     <!-- Баннер "переподключение" — виден при разрыве socket.io (сон ПК, обрыв сети,
@@ -57,7 +58,7 @@
         <div class="left-col" id="left-col">
             <div class="left-top">
             <div class="servers-rail" id="servers-rail">
-                <div class="server-icon server-add-btn" id="add-server-btn" title="Создать сервер" aria-label="Создать сервер">
+                <div class="server-icon server-add-btn" id="add-server-btn" title="Добавить сервер" aria-label="Добавить сервер">
                     <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -139,7 +140,7 @@
                             <line x1="3" y1="3" x2="21" y2="21"></line>
                         </svg>
                     </button>
-                    <button class="icon-btn" id="deafen-btn" title="Заглушить всех">
+                    <button class="icon-btn" id="deafen-btn" title="Выключить наушники">
                         <svg class="icon-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 14v-2a8 8 0 0 1 16 0v2"></path>
                             <rect x="2" y="14" width="5" height="7" rx="2"></rect>
@@ -325,7 +326,7 @@
                             <div class="srv-card-title">Код входа на сервер</div>
                             <div class="srv-code-row">
                                 <div id="server-info-code" class="room-code-box" title="Копировать код"></div>
-                                <button type="button" class="btn-secondary srv-copy-btn" id="srv-copy-code">Скопировать</button>
+                                <button type="button" class="btn-secondary srv-copy-btn" id="srv-copy-code">Копировать</button>
                             </div>
                         </div>
 
@@ -485,8 +486,8 @@
                 <div class="be-tools"><button type="button" class="be-tool active" data-tool="brush" title="Кисть"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3l3 3-9.5 9.5-4-4z"/><path d="M7.5 11.5C5 12 4 14 4 16c0 2-1 3-1 3 3 1 6 0 7-2.5"/></svg></button><button type="button" class="be-tool" data-tool="eraser" title="Ластик"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H9l-5-5a2 2 0 010-3L13 3a2 2 0 013 0l5 5a2 2 0 010 3l-9 9"/><path d="M7 11l6 6"/></svg></button><button type="button" class="be-tool" data-tool="line" title="Линия (Shift — ровная)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/></svg></button><button type="button" class="be-tool" data-tool="rect" title="Прямоугольник"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button><button type="button" class="be-tool" data-tool="ellipse" title="Овал / круг"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></svg></button><button type="button" class="be-tool" data-tool="fill" title="Заливка"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15s2 2.2 2 3.5a2 2 0 01-4 0c0-1.3 2-3.5 2-3.5z"/></svg></button><button type="button" class="be-tool" data-tool="text" title="Текст"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/></svg></button><button type="button" class="be-tool" data-tool="picker" title="Пипетка"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5a2.1 2.1 0 00-3 0L14 7l-1-1-2 2 1 1-7 7v3h3l7-7 1 1 2-2-1-1 3.5-3.5a2.1 2.1 0 000-3z"/></svg></button></div>
                 <label class="be-fill-shape-wrap" style="visibility:hidden"><input type="checkbox" id="be-fill-shape"> Закрасить фигуру</label>
                 <div class="be-history">
-                    <button type="button" class="btn-file-label" id="be-undo" title="Отменить (Ctrl+Z)" disabled>↶</button>
-                    <button type="button" class="btn-file-label" id="be-redo" title="Повторить (Ctrl+Y)" disabled>↷</button>
+                    <button type="button" class="btn-file-label" id="be-undo" title="Отменить (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+                    <button type="button" class="btn-file-label" id="be-redo" title="Повторить (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
                     <button type="button" class="btn-file-label" id="be-clear" title="Стереть всё">Очистить</button>
                 </div>
             </div>
@@ -542,7 +543,7 @@
                     <div class="profile-banner-actions">
                         <button type="button" class="btn-file-label" id="banner-draw-btn">Нарисовать баннер</button>
                         <button type="button" class="btn-file-label" id="banner-remove-btn">Убрать</button>
-                        <button type="button" class="btn-file-label" id="profile-view-self-btn" title="Как вас видят другие">👁 Посмотреть профиль</button>
+                        <button type="button" class="btn-file-label" id="profile-view-self-btn" title="Как вас видят другие">Посмотреть профиль</button>
                     </div>
                 </div>
                 <div class="profile-row">
@@ -756,7 +757,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg></span>
-                            <span class="sound-row-name">Вход в войс</span>
+                            <span class="sound-row-name">Вход в голосовой канал</span>
                             <span class="sound-row-badge" id="join-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
@@ -771,7 +772,7 @@
                     <div class="sound-row">
                         <div class="sound-row-top">
                             <span class="sound-row-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="22" y1="11" x2="16" y2="11"></line></svg></span>
-                            <span class="sound-row-name">Выход из войса</span>
+                            <span class="sound-row-name">Выход из голосового канала</span>
                             <span class="sound-row-badge" id="leave-sound-current-label">Стандартный</span>
                         </div>
                         <div class="sound-row-bottom">
