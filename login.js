@@ -155,7 +155,7 @@
         var username = usernameInput.value.trim();
         var password = passwordInput.value;
         showError('');
-        if (!username) { showError('Введите ник'); return; }
+        if (!username) { showError('Введите юзернейм'); return; }
         if (!password) { showError('Введите пароль'); return; }
 
         submitBtn.disabled = true;

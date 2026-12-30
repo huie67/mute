@@ -5642,3 +5642,27 @@ body .modal-overlay.modal-closing > .modal-card > * {
 html.light-ui body .modal-overlay,
 html.light-ui body .modal-overlay > .modal-card,
 html.light-ui body .modal-overlay > .modal-card > * { animation: none !important; transition: none !important; }
+
+/* ===== Единые кнопки (образец — окно входа) ===== */
+.btn-primary:not(.call-action-btn), .btn-secondary, .btn-secondary-ghost, .btn-danger-ghost,
+.btn-file-label, .btn-inline, .sound-preset-btn, .listen-invite-btn, .listen-session-bar-stop {
+    min-height: 38px; box-sizing: border-box; padding: 8px 14px;
+    border-radius: var(--radius-sm); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
+}
+label.btn-file-label { display: inline-flex; align-items: center; justify-content: center; }
+.btn-secondary, .btn-secondary-ghost, .btn-file-label, .btn-inline, .sound-preset-btn, .listen-invite-btn {
+    background: var(--bg-elevated); border: 1px solid transparent; color: var(--text);
+}
+.btn-secondary:hover, .btn-secondary-ghost:hover, .btn-file-label:hover, .btn-inline:hover,
+.sound-preset-btn:hover:not(:disabled), .listen-invite-btn:hover { background: var(--bg-elevated-hover); }
+
+/* ===== Единые кнопки-иконки: 28px в строках, 34px в шапках ===== */
+.sound-icon-btn, .playlist-ctrl-btn, .sp-sec-btn, .sp-pop-icon, .settings-close {
+    height: 28px; min-width: 28px; border-radius: var(--radius-sm);
+    border: 0; background: transparent; color: var(--text-muted);
+}
+.sound-icon-btn, .playlist-ctrl-btn { width: 28px; }
+.sp-pop-icon, .settings-close { width: 34px; height: 34px; }
+.sound-icon-btn:hover, .playlist-ctrl-btn:hover, .sp-sec-btn:hover, .sp-pop-icon:hover, .settings-close:hover {
+    background: var(--bg-elevated-hover); color: var(--text);
+}
