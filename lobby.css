@@ -1,0 +1,23 @@
+/* Общее лобби для шахмат и GeoGame */
+html body :is(#lobby,#botSetup){--text:#e8eaf0;--text-muted:#9aa0ad;--text-faint:#6d7380;--line:rgba(255,255,255,.09);--tile:#1f222a;--field:#14161b;--acc:var(--accent,#517dda);background:#0e1016;color:var(--text)}
+html body :is(#lobby,#botSetup) .lobby-card{width:min(440px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:24px;background:#181a21;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:left}
+html body :is(#lobby,#botSetup) h2{margin:0 0 4px;font-size:19px;font-weight:700;color:var(--text);text-align:left}
+html body #lobby #lobbyCount{margin:0 0 14px!important;font-size:13px!important;font-weight:500!important;color:var(--text-muted)!important}
+html body #lobby .lobby-invite{gap:8px;margin:0 0 12px;flex-wrap:wrap}
+html body :is(#lobby,#botSetup) :is(input,select){height:38px;box-sizing:border-box;padding:0 10px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;font:500 13px Inter,sans-serif}
+html body #lobby .lobby-invite input{flex:1;min-width:0;width:auto;margin:0}
+html body :is(#lobby,#botSetup) button{height:38px;margin:0;padding:0 14px;border:0;border-radius:8px;font:600 13px Inter,sans-serif;background:#2a2e38;color:var(--text);box-shadow:none;width:auto}
+html body :is(#lobby,#botSetup) :is(#startBtn,#botStart,#lobbyStartBtn){background:var(--acc);color:#fff}
+html body :is(#lobby,#botSetup) button:disabled{opacity:.45}
+html body #lobby .timer-settings-row{display:block;margin:0}
+html body :is(#lobby,#botSetup) :is(.field,.city-box){display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px;padding:0;background:none;border:0;text-align:left}
+html body :is(#lobby,#botSetup) :is(.field,.city-box) label{margin:0;font-size:13px;font-weight:500;color:var(--text-muted)}
+html body :is(#lobby,#botSetup) :is(.field,.city-box) select{width:190px;margin:0}
+html body #lobby :is(#slots,#lobbyPlayersContainer){display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}
+html body #lobby :is(.slot,.lobby-player-row){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:128px;margin:0;padding:14px 8px;background:var(--tile);border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:600}
+html body #lobby .slot.empty{border-style:dashed;color:var(--text-faint)}
+html body #lobby :is(.slot .av,.lobby-player-avatar-wrap,.lobby-player-avatar-wrap img){width:56px;height:56px;border-radius:50%}
+html body :is(#lobby,#botSetup) .lobby-btns{display:flex;gap:8px;margin-top:14px}
+html body :is(#lobby,#botSetup) .lobby-btns button{flex:1}
+html body :is(#lobby,#botSetup) :is(label,.field label,.city-box label){text-transform:none;letter-spacing:0}
+html body :is(#lobby,#botSetup) .lobby-card .lobby-btns{flex-direction:row}

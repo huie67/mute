@@ -5686,18 +5686,6 @@ body .stream-src-tab.active, body .stream-kind-btn.active {
 }
 body .settings-tab.active svg, body .stream-kind-btn.active :is(svg, b, span) { color: #fff; }
 
-/* ===== Два плеера выглядят как один блок, когда вы ведёте совместное прослушивание ===== */
-body .bottom-actions .listen-session-bar.active:has(+ .playlist-widget.has-tracks:not(.hidden-by-listen)) {
-    margin-bottom: -6px; border-radius: var(--radius-md) var(--radius-md) 0 0;
-    border-bottom: 1px solid var(--border);
-}
-body .bottom-actions .listen-session-bar.active + .playlist-widget.has-tracks:not(.hidden-by-listen) {
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
-}
-body .bottom-actions .listen-session-bar, body .bottom-actions .playlist-widget {
-    background: var(--bg-elevated); padding: 9px 10px;
-}
-
 /* ===== Меню и подсказки: одна панель ===== */
 body .ctx-menu, body .soundpad-pop, body .us-menu, body .gif-add-menu, body .profile-popover {
     background: var(--glass-bg);
@@ -5705,11 +5693,6 @@ body .ctx-menu, body .soundpad-pop, body .us-menu, body .gif-add-menu, body .pro
     border: 1px solid var(--card-line, var(--border)); border-radius: var(--radius-md);
     box-shadow: var(--shadow-card);
 }
-/* ===== Звуки: компактные строки ===== */
-body .sound-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }
-body .sound-row-top { flex: 1 1 150px; min-width: 0; }
-body .sound-row-bottom { flex: 2 1 220px; min-width: 0; }
-body .sound-settings-list { gap: 4px; }
 /* ===== Заголовки настроек без иконок, единая скорость переходов ===== */
 body .settings-tab-panel :is([class*="section-title"], [class*="sec-title"]) svg { display: none; }
 body button, body .btn-file-label { transition: background .15s, color .15s, border-color .15s, opacity .15s, transform .15s; }
@@ -5717,5 +5700,51 @@ body button, body .btn-file-label { transition: background .15s, color .15s, bor
 /* ===== Исправления после проверки ===== */
 body #settings-tabs .settings-tab.active { background: var(--accent); color: #fff; }
 body #settings-tabs .settings-tab.active svg { color: #fff; }
-body .sound-row { display: flex; }
-body .sound-row-top { flex-basis: 215px; } body .sound-row-name { white-space: nowrap; }
+
+/* ===== Один набор: карточка, строка, кнопка-иконка, переключатель ===== */
+body .sound-row, body .sound-preset-bar, body .sp-section,
+body [data-tab-panel="soundpad"] .settings-section > .control-group,
+body [data-tab-panel="playlist"] .settings-section > .control-group {
+  background: var(--bg-elevated); border: 1px solid var(--card-line, var(--border));
+  border-radius: var(--radius-md); box-shadow: none; padding: 12px; margin: 0;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body [data-tab-panel="soundpad"] .settings-section, body [data-tab-panel="playlist"] .settings-section { background: none; border: 0; box-shadow: none; padding: 0; }
+body .sp-section + .sp-section { margin-top: 8px; }
+body .sp-sec-body { padding: 8px 0 0; gap: 6px; }
+body .sound-settings-list { display: flex; flex-direction: column; gap: 8px; }
+body .sound-row-top { display: flex; align-items: center; gap: 10px; }
+body .sound-row-icon, body .sp-row .sp-play {
+  width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-muted);
+}
+body .sound-row-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+body .sound-row-name, body .sound-row-badge { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body .sound-row-name { flex: none; font-size: 13px; }
+body .sound-row-badge { font-size: 11.5px; }
+body .sound-row-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+body .sound-row-bottom { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-left: 44px; }
+body .sound-row-value { width: 38px; font-size: 12px; }
+body .sp-row { background: var(--bg-card); border-radius: var(--radius-sm); padding: 6px 8px; }
+body .sound-icon-btn, body .sound-channel-toggle, body .sp-sec-btn, body .sp-del {
+  height: 30px; min-width: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted);
+}
+body .sound-alt-only { display: none; }
+body.sound-preset-custom .sound-alt-only { display: inline-flex; }
+body .sound-icon-btn:hover, body .sound-channel-toggle:hover, body .sp-sec-btn:hover, body .sp-del:hover { background: var(--bg-elevated-hover); color: var(--text); }
+body .sound-preset-bar .sound-preset-btn:disabled { display: none; }
+body #sound-preset-new-btn { background: var(--accent); color: #fff; }
+/* плееры в нижней панели: без рамки в рамке */
+body .bottom-actions .playlist-widget.playlist-widget, body .bottom-actions .listen-session-bar.listen-session-bar {
+  background: transparent; border: 0; border-bottom: 1px solid var(--card-line, var(--border));
+  border-radius: 0; padding: 2px 2px 10px; margin: 0; box-shadow: none;
+}
+/* смайлики и GIF */
+body .emoji-picker .emoji-sections, body .emoji-picker .gif-source-switch {
+  display: flex; gap: 4px; padding: 4px; margin: 6px 6px 0; background: var(--bg-input); border-radius: var(--radius-sm);
+}
+body .emoji-picker .emoji-section, body .emoji-picker .gif-source-btn {
+  flex: 1; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); opacity: 1; font-weight: 600;
+}
+body .emoji-picker .emoji-section.active, body .emoji-picker .gif-source-btn.active { background: var(--accent); color: #fff; }

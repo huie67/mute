@@ -1310,6 +1310,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 button,.btn{border-radius:8px}
 .btn,#close{font-size:13px;font-weight:600;padding:10px 14px}
 </style>
+<link rel="stylesheet" href="lobby.css">
 </head>
 <body>
 
@@ -1335,7 +1336,7 @@ button,.btn{border-radius:8px}
 
 <div id="lobby">
   <div class="lobby-card">
-    <h2 style="margin-top:0; font-size: 20px;">Ожидание игроков</h2>
+    <h2 style="margin-top:0; font-size: 20px;">GeoGame — ожидание игроков</h2>
     <div id="lobbyCount" style="font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 12px;">Игроков: 1 / 10</div>
     <div id="lobbyInviteBox" class="lobby-invite" style="display:none;">
       <input id="lobbyInviteInput" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Юзернейм игрока">
@@ -1388,8 +1389,8 @@ button,.btn{border-radius:8px}
       </div>
     </div>
     
-    <button id="lobbyStartBtn" class="btn-wide">Запустить игру</button>
-    <button id="lobbyLeaveBtn" class="btn-wide">Выйти из игры</button>
+    <div class="lobby-btns"><button id="lobbyStartBtn" class="btn-wide">Начать игру</button>
+    <button id="lobbyLeaveBtn" class="btn-wide">Выйти</button></div>
   </div>
 </div>
 
@@ -2069,7 +2070,7 @@ document.getElementById("lobbyStartBtn").addEventListener("click", async () => {
     console.error("Ошибка при генерации точек:", error);
     showProfileToast("", "Не удалось сгенерировать панорамы", "Попробуйте ещё раз", "#ef4444");
   } finally {
-    document.getElementById("lobbyStartBtn").innerText = "Запустить игру";
+    document.getElementById("lobbyStartBtn").innerText = "Начать игру";
     document.getElementById("lobbyStartBtn").disabled = false;
   }
 });
