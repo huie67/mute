@@ -21,3 +21,15 @@ html body :is(#lobby,#botSetup) .lobby-btns{display:flex;gap:8px;margin-top:14px
 html body :is(#lobby,#botSetup) .lobby-btns button{flex:1}
 html body :is(#lobby,#botSetup) :is(label,.field label,.city-box label){text-transform:none;letter-spacing:0}
 html body :is(#lobby,#botSetup) .lobby-card .lobby-btns{flex-direction:row}
+html body #lobby .lobby-player-row{animation:none}
+html body #lobby .lobby-name-line span{color:var(--text)!important}
+html body #lobby .lobby-player-avatar-wrap{border:3px solid var(--nick,var(--line));overflow:hidden;box-sizing:content-box}
+html body #lobby .lobby-player-avatar-wrap img{object-fit:cover;border:0}
+html body #lobby .lobby-player-row:has(>.lobby-player-avatar-wrap[style*="none"]){border-style:dashed;opacity:1}
+html body #lobby .lobby-player-row:has(>.lobby-player-avatar-wrap[style*="none"])::before{content:"?";width:56px;height:56px;border:3px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--text-faint)}
+html body #lobby .lobby-player-row:has(>.lobby-player-avatar-wrap[style*="none"]) .lobby-name-line span{color:var(--text-faint)!important}
+html body #lobby .lobby-hint{margin:10px 0 0;text-align:center;font-size:13px;color:var(--text-muted)}
+html body #lobby .geo-hint{display:none}
+html body #lobby .lobby-card:has(#lobbyStartBtn:disabled) .geo-hint{display:block}
+html body #lobby #lobbyLeaveBtn{background:#2a2e38!important;border:0!important;color:#e8eaf0!important}
+html body #lobby #lobbyStartBtn{color:#fff!important}

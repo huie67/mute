@@ -1336,7 +1336,7 @@ button,.btn{border-radius:8px}
 
 <div id="lobby">
   <div class="lobby-card">
-    <h2 style="margin-top:0; font-size: 20px;">GeoGame — ожидание игроков</h2>
+    <h2>GeoGame — ожидание игроков</h2>
     <div id="lobbyCount" style="font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 12px;">Игроков: 1 / 10</div>
     <div id="lobbyInviteBox" class="lobby-invite" style="display:none;">
       <input id="lobbyInviteInput" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Юзернейм игрока">
@@ -1345,6 +1345,14 @@ button,.btn{border-radius:8px}
 
     
 
+    <!-- Слоты игроков (до 4) -->
+    <div id="lobbyPlayersContainer" data-count="2">
+      <div class="player-slot lobby-player-row" id="lobbySlot_host">
+        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_host"><img id="lobbyAvatarImg_host" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
+        <div class="lobby-name-line"><svg class="host-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 7.5l4.6 4.1L12 4.5l4.4 7.1L21 7.5 19.2 19H4.8L3 7.5zm2.2 13.2h13.6v1.6H5.2v-1.6z"/></svg><span id="lobbyName_host">Инициализация...</span></div>
+      </div>
+    </div>
+    
     <div class="city-box">
       <label for="lobbyMoveLimitSelect">Радиус ходьбы:</label>
       <select id="lobbyMoveLimitSelect" disabled>
@@ -1381,14 +1389,7 @@ button,.btn{border-radius:8px}
       </div>
     </div>
 
-    <!-- Слоты игроков (до 4) -->
-    <div id="lobbyPlayersContainer" data-count="2">
-      <div class="player-slot lobby-player-row" id="lobbySlot_host">
-        <div class="lobby-player-avatar-wrap" id="lobbyAvatar_host"><img id="lobbyAvatarImg_host" src="https://www.gstatic.com/images/branding/product/2x/avatar_128dp.png" alt=""></div>
-        <div class="lobby-name-line"><svg class="host-crown" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 7.5l4.6 4.1L12 4.5l4.4 7.1L21 7.5 19.2 19H4.8L3 7.5zm2.2 13.2h13.6v1.6H5.2v-1.6z"/></svg><span id="lobbyName_host">Хост: Инициализация...</span></div>
-      </div>
-    </div>
-    
+    <div class="lobby-hint geo-hint">Пригласите соперника по юзернейму</div>
     <div class="lobby-btns"><button id="lobbyStartBtn" class="btn-wide">Начать игру</button>
     <button id="lobbyLeaveBtn" class="btn-wide">Выйти</button></div>
   </div>
@@ -1855,12 +1856,12 @@ function openLobbyUI() {
   // Настройки меняет только хост
   [roundTimer, panoTimer, moveLimit].forEach(el => { el.disabled = myRole !== "host"; });
 
-  document.getElementById("lobbyStartBtn").style.display = "none";
+  const sb = document.getElementById("lobbyStartBtn"); sb.style.display = myRole === "host" ? "block" : "none"; sb.disabled = true;
   if (myRole === "host" && roomId) {
     get(ref(rtdb, `rooms/${roomId}`)).then(snap => {
       if (!snap.exists()) return;
       const d = snap.val();
-      if (NON_HOST_ROLES.some(r => d[r] && d[r].name)) document.getElementById("lobbyStartBtn").style.display = "block";
+      if (NON_HOST_ROLES.some(r => d[r] && d[r].name)) sb.disabled = false;
     }).catch(() => {});
   }
 }
@@ -2137,7 +2138,7 @@ function listenToRoom() {
 
     // Хост
     if (data.host) {
-      document.getElementById("lobbyName_host").innerText = `Хост: ${data.host.name}`;
+      document.getElementById("lobbyName_host").innerText = data.host.name; document.getElementById("lobbySlot_host").style.setProperty("--nick", ROLE_COLORS.host);
       document.getElementById("lobbyName_host").style.color = ROLE_COLORS.host;
       setLobbyPlayerAvatar("host", data.host.avatar || "");
     }
@@ -2154,7 +2155,7 @@ function listenToRoom() {
       if (pd && pd.name) {
         slotEl.classList.remove("pulse-text");
         nameEl.innerText = pd.name;
-        nameEl.style.color = ROLE_COLORS[role];
+        nameEl.style.color = ROLE_COLORS[role]; slotEl.style.setProperty("--nick", ROLE_COLORS[role]);
         setLobbyPlayerAvatar(role, pd.avatar || "");
         if (avatarWrapEl) avatarWrapEl.style.display = "";
         if (myRole === "host" && role === "p2") lastGuestUid = pd.uid;
@@ -2207,7 +2208,7 @@ function listenToRoom() {
     if (myRole === "host") {
       const hasEnough = NON_HOST_ROLES.some(r => data[r] && data[r].name);
       const lobbyActive = data.status === "ready" || data.status === "waiting" || data.status === "finished_lobby";
-      document.getElementById("lobbyStartBtn").style.display = (hasEnough && lobbyActive) ? "block" : "none";
+      const startBtn = document.getElementById("lobbyStartBtn"); startBtn.style.display = "block"; if (startBtn.textContent !== "Генерация панорам...") startBtn.disabled = !(hasEnough && lobbyActive);
     }
     
     if (data.status === "playing") {
@@ -4508,7 +4509,7 @@ async function createRoom() {
 
   openLobbyUI();
   initMapContainersOnly();
-  document.getElementById("lobbyName_host").innerText = `Хост: ${user.displayName || "Игрок 1"}`;
+  document.getElementById("lobbyName_host").innerText = user.displayName || "Игрок 1";
   setLobbyPlayerAvatar("host", user.photoURL || "");
 
   try {
