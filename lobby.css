@@ -4,9 +4,9 @@ html body :is(#lobby,#botSetup) .lobby-card{width:min(440px,calc(100vw - 24px));
 html body :is(#lobby,#botSetup) h2{margin:0 0 4px;font-size:19px;font-weight:700;color:var(--text);text-align:left}
 html body #lobby #lobbyCount{margin:0 0 14px!important;font-size:13px!important;font-weight:500!important;color:var(--text-muted)!important}
 html body #lobby .lobby-invite{gap:8px;margin:0 0 12px;flex-wrap:wrap}
-html body :is(#lobby,#botSetup) :is(input,select){height:38px;box-sizing:border-box;padding:0 10px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;font:500 13px Inter,sans-serif}
+html body :is(#lobby,#botSetup) :is(input,select){height:38px;box-sizing:border-box;padding:0 10px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;font:500 13px 'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
 html body #lobby .lobby-invite input{flex:1;min-width:0;width:auto;margin:0}
-html body :is(#lobby,#botSetup) button{height:38px;margin:0;padding:0 14px;border:0;border-radius:8px;font:600 13px Inter,sans-serif;background:#2a2e38;color:var(--text);box-shadow:none;width:auto}
+html body :is(#lobby,#botSetup) button{height:38px;margin:0;padding:0 14px;border:0;border-radius:8px;font:600 14px 'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:#2a2e38;color:var(--text);box-shadow:none;width:auto}
 html body :is(#lobby,#botSetup) :is(#startBtn,#botStart,#lobbyStartBtn){background:var(--acc);color:#fff}
 html body :is(#lobby,#botSetup) button:disabled{opacity:.45}
 html body #lobby .timer-settings-row{display:block;margin:0}
@@ -33,3 +33,4 @@ html body #lobby .geo-hint{display:none}
 html body #lobby .lobby-card:has(#lobbyStartBtn:disabled) .geo-hint{display:block}
 html body #lobby #lobbyLeaveBtn{background:#2a2e38!important;border:0!important;color:#e8eaf0!important}
 html body #lobby #lobbyStartBtn{color:#fff!important}
+html body #lobby #lobbyStartBtn,html body #lobby #lobbyLeaveBtn{font-size:14px!important;padding:0 14px!important;height:38px}

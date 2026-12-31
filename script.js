@@ -14094,7 +14094,14 @@ function spBuildRow(s) {
         spSave(); renderSoundpad();
     });
 
-    row.append(grip, play, nameWrap, vol, keys, del);
+    const volWrap = document.createElement('div');
+    volWrap.className = 'sp-vol';
+    const volValue = document.createElement('span');
+    volValue.className = 'sound-row-value';
+    volValue.textContent = s.vol + '%';
+    vol.addEventListener('input', () => { volValue.textContent = vol.value + '%'; });
+    volWrap.append(vol, volValue);
+    row.append(grip, play, nameWrap, volWrap, keys, del);
     return row;
 }
 
