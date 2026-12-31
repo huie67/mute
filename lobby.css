@@ -34,3 +34,6 @@ html body #lobby .lobby-card:has(#lobbyStartBtn:disabled) .geo-hint{display:bloc
 html body #lobby #lobbyLeaveBtn{background:#2a2e38!important;border:0!important;color:#e8eaf0!important}
 html body #lobby #lobbyStartBtn{color:#fff!important}
 html body #lobby #lobbyStartBtn,html body #lobby #lobbyLeaveBtn{font-size:14px!important;padding:0 14px!important;height:38px}
+/* Выход из лобби — как «Выйти из профиля» */
+html body :is(#lobby,#botSetup) :is(#lobbyLeave,#botLeave,#lobbyLeaveBtn){background:rgba(239,68,68,.14)!important;color:#ef4444!important;border:0!important}
+html body :is(#lobby,#botSetup) :is(#lobbyLeave,#botLeave,#lobbyLeaveBtn):hover{background:rgba(239,68,68,.24)!important}

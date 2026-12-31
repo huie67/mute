@@ -5793,3 +5793,12 @@ body .sound-row-bottom { padding-left: 44px; margin-top: 8px; }
 body .sound-channel-toggle { margin-left: -8px; }
 body :is(.sp-vol, .sound-row-bottom) { height: 18px; } body :is(.sp-vol, .sound-row-bottom) input[type="range"] { height: 18px; margin: 0; }
 body .settings-tab-panel .sp-section { background: transparent !important; border: 1px solid var(--card-line, var(--border)) !important; box-shadow: none !important; padding: 8px 12px 12px !important; } body .settings-tab-panel .sp-section .sp-sec-head { background: transparent; }
+
+/* ===== Один полупрозрачный фон у всех блоков ===== */
+body .sound-preset-head,
+body [data-tab-panel="soundpad"] .settings-section > .control-group,
+body [data-tab-panel="playlist"] .settings-section > .control-group,
+body .sp-section .sp-row, body .sp-section .sound-row {
+  background: var(--card-fill) !important; border: 1px solid var(--card-line) !important;
+}
+body .sp-section .sp-row.playing { border-color: var(--accent) !important; }
