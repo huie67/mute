@@ -939,7 +939,7 @@ function profileFromUserRow(user) {
 }
 
 function validateUsername(username) {
-    if (typeof username !== 'string') return 'Введите ник';
+    if (typeof username !== 'string') return 'Введите юзернейм';
     const trimmed = username.trim();
     if (trimmed.length < USERNAME_MIN || trimmed.length > USERNAME_MAX) {
         return `Ник должен быть от ${USERNAME_MIN} до ${USERNAME_MAX} символов`;
@@ -1000,7 +1000,7 @@ app.post('/auth/login', async (req, res) => {
     const password = (req.body && req.body.password) || '';
 
     if (!username || !password) {
-        return res.status(400).json({ error: 'Введите ник и пароль' });
+        return res.status(400).json({ error: 'Введите юзернейм и пароль' });
     }
 
     try {
