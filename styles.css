@@ -5806,7 +5806,7 @@ body .sp-section .sp-row.playing { border-color: var(--accent) !important; }
 /* ===== Настройки: фон плавно размывается при открытии ===== */
 @keyframes settings-blur-in { from { opacity: 0; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
 @keyframes settings-blur-out { to { opacity: 0; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
-body #settings-modal.modal-overlay::before { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: settings-blur-in .4s ease both; }
+body #settings-modal.modal-overlay::before { -webkit-backdrop-filter: blur(calc(var(--glass-blur) * .4)); backdrop-filter: blur(calc(var(--glass-blur) * .4)); animation: settings-blur-in .4s ease both; }
 body #settings-modal.modal-overlay.modal-closing::before { animation: settings-blur-out .3s ease forwards; }
 @media (prefers-reduced-motion: reduce) { body #settings-modal.modal-overlay::before { animation: none; } }
 body #settings-modal.modal-overlay.modal-closing { background-color: transparent !important; transition: background-color .3s ease !important; }
