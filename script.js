@@ -4353,7 +4353,7 @@ playlistVolumeBtn.addEventListener('click', (e) => {
 });
 playlistWidgetInfo.addEventListener('click', () => {
     switchSettingsTab('playlist');
-    settingsModal.style.display = 'flex';
+    openModal(settingsModal);
 });
 
 async function addPlaylistTracks(files, targetFolderId) {
@@ -6083,7 +6083,7 @@ function closeModal(modal) {
     modal._closeTimer = setTimeout(() => {
         modal.style.display = 'none';
         modal.classList.remove('modal-closing');
-    }, 170);
+    }, modal.id === 'settings-modal' ? 320 : 170);
 }
 function showServerError(el, text) {
     if (!el) return;
@@ -9217,7 +9217,7 @@ settingsBtn.addEventListener('click', () => {
     renderBannerPreview();
     updatePasswordGroup();
     switchSettingsTab('profile');
-    settingsModal.style.display = 'flex';
+    openModal(settingsModal);
 });
 
 // ---------- Вкладки в окне настроек ----------
@@ -9316,16 +9316,16 @@ settingsTabButtons.forEach(btn => {
 });
 
 closeSettings.addEventListener('click', () => {
-    settingsModal.style.display = 'none';
+    closeModal(settingsModal);
 });
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && settingsModal.style.display === 'flex') settingsModal.style.display = 'none';
+    if (e.key === 'Escape' && settingsModal.style.display === 'flex') closeModal(settingsModal);
 });
 
 window.addEventListener('click', (event) => {
     if (event.target === settingsModal) {
-        settingsModal.style.display = 'none';
+        closeModal(settingsModal);
     }
 });
 
