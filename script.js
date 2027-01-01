@@ -6455,6 +6455,8 @@ socket.on('custom room deleted', ({ code } = {}) => {
 });
 
 document.getElementById('close-server-info')?.addEventListener('click', () => closeModal(serverInfoModal));
+// клик по пустому пространству вокруг окна закрывает настройки канала
+serverInfoModal.addEventListener('mousedown', (e) => { if (e.target === serverInfoModal) closeModal(serverInfoModal); });
 
 document.getElementById('srv-copy-code')?.addEventListener('click', () => serverInfoCode.click());
 serverInfoCode?.addEventListener('click', async () => {

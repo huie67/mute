@@ -1,0 +1,6 @@
+/* Элементы внутри партии GeoGame */
+:is(.hud-pill:not(.danger):not(.pano-done),.multi-win-card,.hp-card,.invite-list,#map-hint,#spectatorMapLabel,#spectatorBanner,#spectateWidget,.theme-toggle,.map-type-toggle){
+  background:color-mix(in srgb,var(--bg-card,#1f2126) var(--confirm-mix,50%),transparent)!important;
+  -webkit-backdrop-filter:blur(var(--confirm-blur,16px));backdrop-filter:blur(var(--confirm-blur,16px));
+}
+:is(.hud-pill,.multi-win-card,.hp-card,.invite-list,#map-hint,#spectatorMapLabel,#spectatorBanner,#spectateWidget,.win-player-row){animation:mute-in .3s ease backwards}
