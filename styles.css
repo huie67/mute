@@ -5807,7 +5807,7 @@ body .sp-section .sp-row.playing { border-color: var(--accent) !important; }
    Размывается само приложение (filter), а не «то, что за окном»: так работает на любой машине. */
 #app-container { transition: filter .35s ease; }
 html:not(.light-ui) body:has(> #settings-modal[style*="display: flex"]:not(.modal-closing)) > #app-container {
-  filter: blur(max(6px, calc(var(--glass-blur, 16px) * .4)));
+  filter: blur(6px);
 }
 body #settings-modal.modal-overlay::before { -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
 body #settings-modal.modal-overlay.modal-closing { background-color: transparent !important; transition: background-color .3s ease !important; }
