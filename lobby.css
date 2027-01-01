@@ -37,3 +37,7 @@ html body #lobby #lobbyStartBtn,html body #lobby #lobbyLeaveBtn{font-size:14px!i
 /* Выход из лобби — как «Выйти из профиля» */
 html body :is(#lobby,#botSetup) :is(#lobbyLeave,#botLeave,#lobbyLeaveBtn){background:rgba(239,68,68,.14)!important;color:#ef4444!important;border:0!important}
 html body :is(#lobby,#botSetup) :is(#lobbyLeave,#botLeave,#lobbyLeaveBtn):hover{background:rgba(239,68,68,.24)!important}
+/* Матовое стекло, как у окон приложения. Мягкие цветные пятна сзади, чтобы стекло было видно */
+html body :is(#lobby,#botSetup){background:radial-gradient(60% 55% at 22% 18%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 70%),radial-gradient(50% 50% at 82% 85%,rgba(139,92,246,.18),transparent 70%),#0e1016}
+html body :is(#lobby,#botSetup) .lobby-card{background:color-mix(in srgb,#1f2126 50%,transparent);-webkit-backdrop-filter:blur(calc(16px * var(--blur-k,1))) saturate(1.4);backdrop-filter:blur(calc(16px * var(--blur-k,1))) saturate(1.4)}
+html body #lobby :is(.slot,.lobby-player-row){background:rgba(232,234,240,.06)}
